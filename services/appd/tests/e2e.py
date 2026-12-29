@@ -42,6 +42,11 @@ def call(method, *a, sig=""):
     return json.loads(data[0]) if data else None
 
 
+def profiles(method, *a, sig=""):
+    out = json.loads(sh("busctl", "--user", "--json=short", "call", "org.tvos.Profiles1", "/org/tvos/Profiles1", "org.tvos.Profiles1", method, *([sig] if sig else []), *a) or "{}")
+    return out.get("data", [None])[0]
+
+
 def launch(id, options="{}"):
     call("Launch", id, options, sig="ss")
 
@@ -135,7 +140,7 @@ def close(id):
 # ---- set-up ----
 
 def start_services():
-    sh("systemctl", "--user", "stop", "t-appd", "t-sway", "t-monitor", check=False)
+    sh("systemctl", "--user", "stop", "t-appd", "t-sway", "t-monitor", "t-settingsd", check=False)
     for u in sh("systemctl", "--user", "list-units", "--plain", "--no-legend", "app-*", check=False).splitlines():
         sh("systemctl", "--user", "stop", u.split()[0], check=False)
     sh("systemctl", "--user", "reset-failed", check=False)
@@ -160,6 +165,7 @@ def start_services():
         "crasher": dict(name="Crasher", kind="native", category="tools", exec=["/bin/sh", "-c", "sleep 1; exit 3"]),
         "silent": dict(name="Silent", kind="native", category="tools", exec=["/bin/sh", "-c", "sleep 1000"]),
         "missing": dict(name="Missing", kind="native", category="tools", exec=["/nonexistent"]),
+        "flat": dict(name="Flat", kind="flatpak", category="tools", ref="org.tvos.TestApp"),
         "chrome": dict(name="Google Chrome", kind="runtime", category="system"),
         "broken": dict(name="Broken", kind="web", category="video", url="file:///etc/passwd"),
     }
@@ -169,7 +175,7 @@ def start_services():
         (d / "manifest.json").write_text(json.dumps(dict(m, id=id)))
     run = ["systemd-run", "--user", "--quiet", "--collect"]
     env = {"TVOS_DATA_DIR": DATA, "SWAYSOCK": f"{RUN}/t-sway.sock", "WAYLAND_DISPLAY": "wayland-1",
-           "TVOS_CHROME_REPO": f"file://{CHROME}/repo", "TVOS_CHROME_KEY": f"{CHROME}/key.gpg", "TVOS_OPEN_TIMEOUT": "8", "TVOS_BROWSER_FLAGS": "--disable-gpu"}
+           "TVOS_CHROME_REPO": f"file://{CHROME}/repo", "TVOS_CHROME_KEY": f"{CHROME}/key.gpg", "TVOS_OPEN_TIMEOUT": "8", "TVOS_FLATPAK_REMOTE": "/var/tmp/fp/test.flatpakrepo", "TVOS_BROWSER_FLAGS": "--disable-gpu"}
     for f in pathlib.Path(RUN).glob("wayland-*"):
         f.unlink()
     sh(*run, "--unit=t-sway", "-EWLR_BACKENDS=headless", "-EWLR_RENDERER=pixman", "-EWLR_LIBINPUT_NO_DEVICES=1", f"-ESWAYSOCK={RUN}/t-sway.sock", "sway", "-c", "/var/tmp/sway.conf")
@@ -177,6 +183,8 @@ def start_services():
     wait("sway", lambda: workspace() == "home")
     pathlib.Path("/var/tmp/monitor.log").write_text("")
     sh(*run, "--unit=t-monitor", "-pStandardOutput=append:/var/tmp/monitor.log", "busctl", "--user", "--json=short", "--match=type=signal,interface=org.tvos.Apps1", "monitor")
+    sh(*run, "--unit=t-settingsd", f"-ETVOS_DATA_DIR=/usr/share/tvos", "/usr/libexec/tvos/tvos-settingsd")
+    wait("settingsd", lambda: profiles("List"))
     sh(*run, "--unit=t-appd", "-pRestart=always", *[f"-E{k}={v}" for k, v in env.items()], "/usr/libexec/tvos/tvos-appd")
     wait("appd", lambda: call("List"))
 
@@ -185,7 +193,7 @@ def start_services():
 
 def test_catalogue():
     apps = {a["id"]: a for a in call("List")}
-    assert "broken" not in apps and len(apps) == 12, sorted(apps)
+    assert "broken" not in apps and len(apps) == 13, sorted(apps)
     assert apps["site"]["installed"] and not apps["extra"]["installed"] and apps["site"]["needs"] == "chrome"
     refused("no app", get, "../etc")
     refused("needs Google Chrome", launch, "site")
@@ -251,7 +259,7 @@ def test_launch_and_sandbox():
     top = f"/proc/{pid}/root"
     assert os.path.isdir(f"{top}/usr") and not os.path.exists(f"{top}/home"), os.listdir(top)
     assert os.listdir(f"{top}/var/lib/tvos") == ["profiles", "runtimes"] or set(os.listdir(f"{top}/var/lib/tvos")) == {"profiles", "runtimes"}
-    assert os.listdir(f"{top}/var/lib/tvos/profiles/default/apps") == ["site"]
+    assert os.listdir(f"{top}/var/lib/tvos/profiles/{active()}/apps") == ["site"]
     assert set(os.listdir(f"{top}{RUN}")) <= {"wayland-0", "pipewire-0", "pulse"}
     status = pathlib.Path(f"/proc/{pid}/status").read_text()
     assert re.search(r"CapEff:\s+0+\n", status) and re.search(r"NoNewPrivs:\s+1", status), status
@@ -447,7 +455,7 @@ def test_install_uninstall():
     call("Install", "extra", sig="s")
     signal("InstallProgress", '"extra",100', since=since)
     open_app("extra")
-    data = STATE / "profiles/default/apps/extra"
+    data = STATE / "profiles" / active() / "apps/extra"
     assert data.is_dir()
     since = len(monitor_lines())
     call("Uninstall", "extra", sig="s")
@@ -476,6 +484,44 @@ def test_codecs():
     open_app("codecs", page="codecs vp9=")
     wait("light codecs", lambda: any("vp9=false short=false av1=false vp8=true" in l for l in log))
     close("codecs")
+
+
+def test_flatpak():
+    since = len(monitor_lines())
+    call("Install", "flat", sig="s")
+    signal("InstallProgress", '"flat",100', since=since, timeout=30)
+    assert get("flat")["installed"]
+    launch("flat")
+    ran = STATE / "profiles" / active() / "apps/flat/.var/app/org.tvos.TestApp"
+    wait("it ran in its own home", lambda: (ran / "data/ran").exists())
+    call("Close", "flat", sig="s")
+    wait("stopped", lambda: get("flat")["state"] == "stopped")
+    assert not sh("pgrep", "-f", "/app/bin/run", check=False)
+    call("Uninstall", "flat", sig="s")
+    wait("removed", lambda: not get("flat")["installed"] and not get("flat")["installing"])
+    assert not (STATE / "profiles" / active() / "apps/flat").exists()
+
+
+def active():
+    return json.loads(sh("busctl", "--user", "--json=short", "get-property", "org.tvos.Profiles1", "/org/tvos/Profiles1", "org.tvos.Profiles1", "Active"))["data"]
+
+
+def test_profiles():
+    first = active()
+    open_app("site")
+    kid = profiles("Create", json.dumps({"name": "Kid", "kids": True}), sig="s")
+    profiles("Update", kid, json.dumps({"allowed_apps": ["tunes"]}), sig="ss")
+    profiles("Activate", kid, "", sig="ss")
+    wait("the first person's app closed", lambda: get("site")["state"] == "stopped" and workspace() == "home")
+    refused("not allowed", launch, "site")
+    assert get("site")["allowed"] is False and call("Search", "test site", "5", sig="su") == []
+    open_app("tunes")
+    assert (STATE / "profiles" / kid / "apps/tunes/chrome").is_dir()
+    profiles("Activate", first, "", sig="ss")
+    wait("the child's app closed", lambda: get("tunes")["state"] == "stopped")
+    launch("site")
+    wait("allowed again", lambda: foreground() == "site")
+    close("site")
 
 
 def test_search():
@@ -510,7 +556,7 @@ def main():
             for u in ("site", "form", "video", "frame", "tunes", "offline", "extra"):
                 sh("systemctl", "--user", "stop", f"app-{u}", check=False)
             time.sleep(1)
-    sh("systemctl", "--user", "stop", "t-appd", "t-monitor", "t-sway", check=False)
+    sh("systemctl", "--user", "stop", "t-appd", "t-monitor", "t-settingsd", "t-sway", check=False)
     return failed
 
 

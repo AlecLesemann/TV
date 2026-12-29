@@ -42,14 +42,17 @@ Google Chrome 159.0.8154.112 from Google's repository. No account was signed in 
   button.
 - Plex HTPC opens with nothing set by hand. Its real Flathub install (32 seconds) reported 40 steps between 0 and 100%.
 
-## Open problems (reported to the apps area)
+## Found and fixed (retested with commit 4aeb6f6 and real Chrome)
 
-- **Closing a web app kills Chrome**, because bwrap gets the stop signal first. Chrome saves cookies only every 30 seconds
-  or so, so a sign-in made just before closing is lost: 0 cookies on disk after 8 seconds of YouTube. With SIGTERM sent
-  to Chrome's browser process alone it quits in 49 ms and keeps them all.
-- **webnav fixes do not reach existing profiles.** Its version is always 1.0.0, so Chrome keeps the copy it has. A higher
-  version was not picked up within six minutes or on a second start. Deleting the extension's folder and its entry in
-  `Preferences` while Chrome is closed brought in the new version within 5 seconds.
+- **Closing a web app lost a fresh sign-in.** bwrap got the stop signal first and Chrome was killed before it wrote its
+  cookies. Now a cookie set about a second before closing is on disk for YouTube and Twitch, both from the front and from
+  the background, and closing takes about 0.3 seconds. Twitch's profile still says "Crashed" afterwards; nothing was lost.
+- **Power off from the TV's menu**, in the d3a6758 image with the fixed files mounted over it, Netflix in front and
+  YouTube frozen: both were asked to quit and wrote their cookies during shutdown. In the emulator both then ran into the
+  10 second limit and were ended.
+- **webnav fixes did not reach existing profiles.** Profiles with the old copy now get the new one at the next start.
+- The signed-out YouTube page starts on the search box, and Back on Twitch returns to the opened card.
+- Closing Plex HTPC asks it to quit; it was gone after 153 ms.
 
 ## Behaviour to design around
 

@@ -1,5 +1,5 @@
 //! Network state and Wi-Fi, through NetworkManager. Works without any Wi-Fi adapter and picks one up when plugged in.
-use crate::bus::{call, get, set, watch, Props};
+use crate::bus::{call, get, set, signals, watch, Props};
 use crate::ctx::Ctx;
 use common::{failed, Error, Result};
 use serde_json::{json, Value};
@@ -7,8 +7,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use zbus::zvariant::{OwnedObjectPath, Value as V};
-use futures_util::StreamExt;
-use zbus::{interface, object_server::SignalEmitter, Connection, MatchRule, MessageStream};
+use zbus::{interface, object_server::SignalEmitter, Connection, MatchRule};
 
 const NM: &str = "org.freedesktop.NetworkManager";
 const ROOT: &str = "/org/freedesktop/NetworkManager";
@@ -201,7 +200,7 @@ impl Network {
         let device = OwnedObjectPath::try_from(dev.clone()).unwrap();
         let none = OwnedObjectPath::try_from("/").unwrap();
         let rule = MatchRule::builder().msg_type(zbus::message::Type::Signal).interface(nm!("Device")).and_then(|r| r.member("StateChanged")).and_then(|r| r.path(dev.clone()));
-        let mut changes = MessageStream::for_match_rule(rule.map_err(text)?.build(), sys, None).await.map_err(text)?;
+        let mut changes = signals(sys, rule.map_err(text)?.build().into_owned()).await.map_err(text)?;
         let (active, created) = match saved {
             Some(path) if password.is_empty() => {
                 let p = OwnedObjectPath::try_from(path).unwrap();
@@ -242,7 +241,7 @@ impl Network {
             // Also asked now and then, in case the connection was up before the first signal.
             let state = tokio::select! {
                 _ = &mut deadline => break,
-                Some(Ok(m)) = changes.next() => match m.body().deserialize::<(u32, u32, u32)>() {
+                Some(m) = changes.recv() => match m.body().deserialize::<(u32, u32, u32)>() {
                     Ok((new, _, r)) => {
                         if matches!(new, 60 | 120) && r != 0 { reason = r; }
                         new

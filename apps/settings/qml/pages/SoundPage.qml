@@ -33,6 +33,14 @@ SettingsPage {
             App.choose("Play sound on", options, now, (i, o) => { if (o) App.audio.call("SetDefault", [o.id], App.report) })
         }
     }
+    SoundCheck { id: chime; onFailed: App.report("", {message: "The test sound didn't play. Try another output."}) }
+    Line {
+        icon: "waveform"
+        title: "Play a test sound"
+        description: "Left, then right, then both."
+        kind: "plain"
+        onActivated: chime.play()
+    }
     Heading { text: "Home cinema" }
     Line {
         icon: "speaker-simple-high"

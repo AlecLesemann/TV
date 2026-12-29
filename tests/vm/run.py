@@ -92,7 +92,7 @@ def install():
         vm.screenshot(f"{SHOTS}/install-2.png")
         check("nothing is written before confirming", vm.sh("lsblk -no NAME $(readlink -f /dev/disk/by-id/ata-*disk0) | wc -l") == "1")
         vm.key("down", "ret")
-        step("installation finishes", lambda: vm.until("lsblk -no PARTLABEL /dev/disk/by-id/ata-*disk0; efibootmgr", "tvos-esp.*tvos_.*tvos-data.*SmartTV OS", 240, every=4) and "")
+        step("installation finishes", lambda: vm.until("lsblk -no PARTLABEL /dev/disk/by-id/ata-*disk0; efibootmgr", "(?s)tvos-esp.*tvos_.*tvos-data.*SmartTV OS", 240, every=4) and "")
         time.sleep(8)
         vm.screenshot(f"{SHOTS}/install-3.png")
         vm.sh("sync")

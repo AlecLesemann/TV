@@ -44,10 +44,13 @@ settings service, using Chrome for Testing 159. No GPU, sound, AppArmor or real 
 | Launch, bring forward, home, close, return to the opening app, appd restart | Tested |
 | Freeze web video apps in the background; music keeps running | Tested (unit state; no sound device) |
 | Recovery: app crash, browser crash, dead page, app that never opens | Tested |
+| Sandbox: files, D-Bus, capabilities; the browser's own sandbox inside it | Tested. With AppArmor active in the complete image (VM, d3a6758), real Chrome opens YouTube and Netflix with no denials |
+| Apps quit properly when closed, also from the background, so a cookie set seconds before is kept | Tested, power-off included (by hand in the container, not in the image). Flatpak apps and real sign-ins not checked |
+| Remote navigation updates with the TV in existing browser profiles | Tested by hand once |
 | Sandbox: files, D-Bus, capabilities; the browser's own sandbox inside it | Tested. Under AppArmor in the image too (see below) |
 | Chrome download, signature checks, tampering | Tested against a local repository, and once against Google's by the Chrome test |
-| Flatpak install, run, close, uninstall | Tested with a small local app. Plex and Jellyfin not run through appd |
-| Remote navigation: focus, scrolling, frames, pointer, keyboard, lists, player, Back, offline page | Tested on test pages, not on the services' sites |
+| Flatpak install, run, close, uninstall | Tested with a small local app, and Plex installed and opened from Flathub by the Chrome test |
+| Remote navigation: focus, scrolling, frames, pointer, keyboard, lists, player, Back, offline page | Tested on test pages. On YouTube (signed out) and Twitch only partly, by the Chrome test; other services only up to sign-in |
 | Profiles: separate data, allowed apps, apps close on switching | Tested |
 | H.264 preference on PCs without VP9 decoding | Tested in the browser, not with YouTube or on the OptiPlex |
 | Logos downloaded from the services | Mechanism tested; addresses not run through appd |

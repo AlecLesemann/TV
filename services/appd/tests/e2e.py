@@ -308,6 +308,24 @@ def test_home_freeze_resume():
     seen("focus")
 
 
+def test_sign_in_survives_closing():
+    # Chrome saves cookies only every 30 seconds or when it quits properly.
+    def freeze():
+        key("XF86HomePage")
+        wait("frozen", lambda: unit_property("site", "FreezerState") == "frozen")
+
+    if get("site")["state"] != "stopped":
+        close("site")
+    for n, freeze_first in enumerate([False, True, False]):
+        open_app("site", json.dumps({"url": f"{SITE}/cookie.html?{n + 1}"}), f"cookie {n} ")
+        if freeze_first:
+            freeze()
+        started = time.time()
+        close("site")
+        assert time.time() - started < 4, "slow to close"
+    open_app("site")
+
+
 def test_back_leaves_app():
     log.clear()
     open_app("site", json.dumps({"url": SITE + "/done.html?q=hi"}), page="done.html")
@@ -556,10 +574,16 @@ def test_single_page_site():
     key("Escape")
     time.sleep(3)
     key("Right")
-    seen("focus card3")  # from card2, where the user was
+    seen("focus card3")  # from card2, where the user was, not from the same link in the top row
     key("Left", "Up")
     seen("focus side")
     assert not any("hovered" in l for l in log)
+    log.clear()
+    launch("spa", json.dumps({"url": "http://spa.localhost:8099/spa.html?empty"}))
+    seen("dark true", 15)
+    time.sleep(3)
+    key("Right")
+    seen("focus twin")  # from the button beside it, which stands in while there are no cards
     close("spa")
 
 

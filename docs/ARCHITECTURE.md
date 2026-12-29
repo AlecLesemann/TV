@@ -96,7 +96,8 @@ app brings it forward. When an app exits, appd returns to `home`; on a non-zero 
 `StateChanged(id, "crashed", reason)` and the shell shows a message.
 
 Web apps run in bubblewrap with a read-only system, their own data directory, and no D-Bus. Going home freezes them,
-except music. The browser itself is the catalogue entry `chrome` (`kind: runtime`); web apps report `needs: "chrome"`
+except music. Closing goes through `app-stop`, which asks the app itself to quit: killing the sandbox loses recent
+sign-ins. At power-off appd holds a logind delay lock until all apps have quit, so always power off through logind. The browser itself is the catalogue entry `chrome` (`kind: runtime`); web apps report `needs: "chrome"`
 until it is installed. Remote navigation inside web apps is a browser extension (`services/appd/webnav`), installed by
 browser policy: D-pad focus, pointer (Menu), on-screen keyboard, player keys and Back.
 

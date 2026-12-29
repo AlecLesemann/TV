@@ -54,9 +54,10 @@ impl Units {
         Ok(Self { conn: conn.clone(), manager })
     }
 
-    pub async fn start(&self, id: &str, description: &str, argv: &[String], env: &[String]) -> Result<()> {
+    /// `stop` is a command that asks the app to quit; without one, systemd signals all its processes.
+    pub async fn start(&self, id: &str, description: &str, argv: &[String], env: &[String], stop: &[String]) -> Result<()> {
         let exec = vec![(argv[0].clone(), argv.to_vec(), false)];
-        let props: Vec<(&str, Value)> = vec![
+        let mut props: Vec<(&str, Value)> = vec![
             ("Description", description.into()),
             ("Type", "exec".into()),
             ("ExecStart", exec.into()),
@@ -66,12 +67,21 @@ impl Units {
             // An app that runs out of memory goes as a whole, and before the shell does.
             ("OOMPolicy", "kill".into()),
             ("OOMScoreAdjust", 300i32.into()),
-            ("TimeoutStopUSec", 5_000_000u64.into()),
+            ("TimeoutStopUSec", 10_000_000u64.into()),
             ("CPUWeight", 80u64.into()),
         ];
+        if let Some(program) = stop.first() { props.push(("ExecStop", vec![(program.clone(), stop.to_vec(), true)].into())); }
         let aux: Vec<(&str, Vec<(&str, Value)>)> = vec![];
-        let _: OwnedObjectPath = self.manager.call("StartTransientUnit", &(unit(id), "replace", props, aux)).await?;
-        Ok(())
+        let args = (unit(id), "replace", props, aux);
+        for _ in 0..40 {
+            match self.manager.call_method("StartTransientUnit", &args).await {
+                // systemd forgets a unit that just ended a moment later.
+                Err(zbus::Error::MethodError(name, ..)) if name.as_str() == "org.freedesktop.systemd1.UnitExists" => tokio::time::sleep(std::time::Duration::from_millis(50)).await,
+                Err(e) => return Err(e.into()),
+                Ok(_) => return Ok(()),
+            }
+        }
+        anyhow::bail!("{} is still there", unit(id))
     }
 
     pub async fn stop(&self, id: &str) -> Result<()> {

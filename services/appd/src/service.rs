@@ -11,9 +11,10 @@ use zbus::{proxy::CacheProperties, zvariant, Connection, Proxy};
 
 const PATH: &str = "/org/tvos/Apps1";
 const IFACE: &str = "org.tvos.Apps1";
-/// An app that shows nothing for this long has failed to open. `TVOS_OPEN_TIMEOUT` (seconds) overrides it in tests.
+/// An app that shows nothing for this long has failed to open. The first start of a web app from a hard disk
+/// is slow, so be patient. `TVOS_OPEN_TIMEOUT` (seconds) overrides it in tests.
 fn open_timeout() -> Duration {
-    Duration::from_secs(std::env::var("TVOS_OPEN_TIMEOUT").ok().and_then(|v| v.parse().ok()).unwrap_or(40))
+    Duration::from_secs(std::env::var("TVOS_OPEN_TIMEOUT").ok().and_then(|v| v.parse().ok()).unwrap_or(90))
 }
 /// Below this much available memory (KiB), background apps close, least recently used first.
 const LOW_MEMORY: u64 = 700 * 1024;
@@ -247,19 +248,17 @@ impl Apps {
     }
 
     async fn stop(&self, id: &str) -> Result<()> {
-        let flatpak = {
+        {
             let mut i = self.lock();
             let Some(r) = i.running.get_mut(id) else { return Ok(()) };
             r.closing = true;
             r.frozen = false;
-            i.apps.get(id).filter(|m| m.kind == Kind::Flatpak).map(|m| m.flatpak_ref.clone())
-        };
-        if let Some(r) = flatpak { install::flatpak_kill(&r).await; }
+        }
         self.units.stop(id).await.map_err(failed)
     }
     async fn stop_and_wait(&self, id: &str) -> Result<()> {
         self.stop(id).await?;
-        for _ in 0..80 {
+        for _ in 0..200 {
             if !self.lock().running.contains_key(id) { return Ok(()); }
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
@@ -271,6 +270,8 @@ impl Apps {
     }
 
     async fn exited(&self, id: &str, failure: bool) {
+        let flatpak = self.lock().apps.get(id).filter(|m| m.kind == Kind::Flatpak).map(|m| m.flatpak_ref.clone());
+        if let Some(r) = flatpak { install::flatpak_kill(&r).await; } // whatever outlived the unit
         let reason = if failure { self.units.failure(id).await } else { String::new() };
         let (known, front) = {
             let mut i = self.lock();
@@ -371,7 +372,9 @@ impl Apps {
         };
         self.touch(id, &profile);
         self.state_changed(id, "starting", "").await;
-        if let Err(e) = self.units.start(id, &m.name, &argv, &env).await {
+        let quit = install::libexec().join("app-stop").to_string_lossy().into_owned();
+        let stop = match m.kind { Kind::Web => vec![quit], Kind::Flatpak => vec![quit, m.flatpak_ref.clone()], _ => vec![] };
+        if let Err(e) = self.units.start(id, &m.name, &argv, &env, &stop).await {
             self.lock().running.remove(id);
             self.state_changed(id, "crashed", "could not start").await;
             return Err(failed(e));
@@ -573,6 +576,8 @@ impl Apps {
         let me = self.clone();
         tokio::spawn(async move { if let Err(e) = me.watch_profiles().await { eprintln!("profiles: {e:#}"); } });
         let me = self.clone();
+        tokio::spawn(async move { if let Err(e) = me.watch_power_off().await { eprintln!("power-off: {e:#}"); } });
+        let me = self.clone();
         tokio::spawn(async move { me.fetch_logos().await });
         let me = self.clone();
         tokio::spawn(async move {
@@ -586,6 +591,22 @@ impl Apps {
                 tokio::time::sleep(Duration::from_secs(6 * 3600)).await;
             }
         });
+    }
+
+    /// Asks logind to wait at power-off and restart until the apps have quit properly, so that they save sign-ins.
+    /// Leaving it to systemd would not do: it cannot stop frozen apps, and the compositor goes at the same time.
+    async fn watch_power_off(&self) -> anyhow::Result<()> {
+        let Some(conn) = &self.system else { return Ok(()) };
+        let login = Proxy::new(conn, "org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager").await?;
+        let mut signals = login.receive_signal("PrepareForShutdown").await?;
+        loop {
+            let lock: zvariant::OwnedFd = login.call("Inhibit", &("shutdown", "TV apps", "Closing apps", "delay")).await?;
+            while !signals.next().await.ok_or_else(|| anyhow::anyhow!("system bus lost"))?.body().deserialize::<bool>()? {}
+            self.stop_all().await;
+            drop(lock);
+            // Still here after a while: the power-off was called off.
+            tokio::time::sleep(Duration::from_secs(60)).await;
+        }
     }
 
     async fn watch_windows(&self) -> anyhow::Result<()> {

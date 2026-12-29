@@ -32,14 +32,16 @@ fn percent(line: &str) -> Option<i32> {
     digits.chars().rev().collect::<String>().parse().ok().filter(|p| (0..=100).contains(p))
 }
 
+const UNKNOWN: &str = "The update did not finish. Try again later.";
+
 /// Say what went wrong in words the user can act on; the details go to the journal.
 fn explain(log: &str) -> &'static str {
     let l = log.to_lowercase();
-    if ["resolve", "connect", "timeout", "unreachable", "timed out"].iter().any(|w| l.contains(w)) { "Could not reach the update server. Check the internet connection." }
+    if ["resolve", "connect", "timeout", "unreachable", "timed out", "certificate"].iter().any(|w| l.contains(w)) { "Could not reach the update server. Check the internet connection." }
     else if l.contains("404") || l.contains("no such file") { "No updates have been published yet." }
     else if l.contains("signature") || l.contains("verif") || l.contains("checksum") { "The update could not be verified, so it was not installed." }
     else if l.contains("no space") { "There is not enough space for the update." }
-    else { "The update did not finish. Try again later." }
+    else { UNKNOWN }
 }
 
 /// `check-new` prints only the version and exits with an error when there is none.
@@ -69,7 +71,7 @@ impl Updater {
                 // "No update" is also a failure exit, but without an error message.
                 let failed = found.is_none() && ["failed", "error", "404"].iter().any(|w| err.to_lowercase().contains(w));
                 if failed { eprintln!("check failed: {err}"); }
-                (found, if failed { explain(&err) } else { "" })
+                (found, if !failed { "" } else { match explain(&err) { UNKNOWN => "Could not check for updates. Try again later.", e => e } })
             }
             Err(e) => { eprintln!("{SYSUPDATE}: {e}"); (None, "Updates are not available on this system.") }
         };

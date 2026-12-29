@@ -44,7 +44,7 @@ ContentRow {
         app: modelData
         moving: root.movingId !== "" && root.movingId === modelData.id
         intercept: moving ? root.moveKey : null
-        progress: Tv.progress[modelData.id] === undefined ? -1 : Tv.progress[modelData.id]
+        progress: Tv.progressOf(modelData.id)
         onActivated: modelData.installed ? Tv.open(modelData.id) : root.flow.showDetails(modelData)
         onMenuRequested: root.flow.menu(modelData, root.reorderable)
         onFocusedChanged: if (focused) root.here(modelData)

@@ -66,10 +66,15 @@ pub async fn watch(ctx: Arc<Ctx>) {
 async fn follow(ctx: &Arc<Ctx>) -> zbus::Result<()> {
     let bus = Connection::system().await?;
     let om = ObjectManagerProxy::builder(&bus).destination(UD)?.path("/org/freedesktop/UDisks2")?.build().await?;
-    let (mut added, mut removed) = (om.inner().receive_signal("InterfacesAdded").await?, om.inner().receive_signal("InterfacesRemoved").await?);
+    let (added, removed) = (om.inner().receive_signal("InterfacesAdded").await?, om.inner().receive_signal("InterfacesRemoved").await?);
     let props = zbus::MatchRule::builder().msg_type(zbus::message::Type::Signal).sender(UD)?.interface("org.freedesktop.DBus.Properties")?.path_namespace("/org/freedesktop/UDisks2/block_devices")?.build();
-    let mut changed = zbus::MessageStream::for_match_rule(props, &bus, Some(64)).await?;
-    let mut owner = om.inner().receive_owner_changed().await?;
+    let changed = zbus::MessageStream::for_match_rule(props, &bus, None).await?;
+    let stopped = om.inner().receive_owner_changed().await?.filter(|o| std::future::ready(o.is_none()));
+    let ((tx, mut news), (tx_stopped, mut ended)) = (tokio::sync::mpsc::channel(1), tokio::sync::mpsc::channel(1));
+    crate::nudge(added, tx.clone());
+    crate::nudge(removed, tx.clone());
+    crate::nudge(changed, tx);
+    crate::nudge(stopped, tx_stopped);
     let mut tried: HashMap<String, u32> = HashMap::new();
     loop {
         let now = volumes(&om.get_managed_objects().await?);
@@ -90,10 +95,8 @@ async fn follow(ctx: &Arc<Ctx>) -> zbus::Result<()> {
         }
         ctx.usb_gone(&now.iter().map(|v| v.source.clone()).collect::<Vec<_>>()).await;
         tokio::select! {
-            _ = added.next() => {}
-            _ = removed.next() => {}
-            _ = changed.next() => {}
-            o = owner.next() => if o.flatten().is_none() { ctx.usb_gone(&[]).await; return Err(zbus::Error::Failure("udisks2 stopped".into())); },
+            Some(()) = news.recv() => {}
+            _ = ended.recv() => { ctx.usb_gone(&[]).await; return Err(zbus::Error::Failure("udisks2 stopped".into())); }
         }
         // Several signals arrive for one drive.
         tokio::time::sleep(std::time::Duration::from_millis(300)).await;

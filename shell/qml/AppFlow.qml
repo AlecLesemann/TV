@@ -15,7 +15,9 @@ Item {
     property var _afterInstall: ({})            // app id: function to run when it is installed
 
     function showDetails(app) { details(app) }
-    function problem(name, reason) { _ask(name + " didn't open", reason, [{text: "OK"}]) }
+    property string _failed: ""                 // the app the failure message on screen is about
+    function problem(name, reason, id) { _ask(name + " didn't open", reason, [{text: "OK"}]); _failed = id || "" }
+    function _opened(id) { if (id && id === _failed && dialog.opened) { _failed = ""; dialog.close() } }
 
     // Open an app that is not installed yet, or that needs the browser first.
     function begin(app, options) {
@@ -34,20 +36,23 @@ Item {
         const runtime = Tv.app(app.needs)
         if (!runtime) { problem(app.name, "It needs a browser that isn't available on this TV."); return }
         if (runtime.installed) { then(); return }
-        if (Tv.progress[runtime.id] !== undefined) { _wait(runtime, then); return }
+        if (Tv.progress[runtime.id] !== undefined) { _wait(app, runtime, then); return }
         const terms = runtime.terms || {}
         _ask(app.name + " needs " + runtime.name,
              runtime.name + " is downloaded from its maker and kept up to date. By continuing you accept the "
              + (terms.name || "terms of " + runtime.name) + (terms.url ? ", which you can read on your phone or computer at " + terms.url : "") + ".",
              [{text: "Accept and download", icon: "download-simple"}, {text: "Not now"}],
-             i => { if (i === 0) { Tv.install(runtime.id); _wait(runtime, then) } })
+             i => { if (i === 0) { Tv.install(runtime.id); _wait(app, runtime, then) } })
     }
-    function _wait(runtime, then) {
+    function _wait(app, runtime, then) {
+        Tv.waitingFor = Object.assign({}, Tv.waitingFor, {[app.id]: runtime.id})
         _afterInstall[runtime.id] = then
         Tv.toast("Downloading " + runtime.name, "download-simple")
     }
     Connections {
         target: Tv
+        function onForegroundChanged() { root._opened(Tv.foreground) }
+        function onLaunchingChanged() { root._opened(Tv.launching) }
         function onAppsChanged() {
             for (const id of Object.keys(root._afterInstall)) {
                 const a = Tv.app(id)
@@ -84,6 +89,7 @@ Item {
         pin.ask("Enter " + Tv.guardian.name + "'s PIN")
     }
     function _ask(title, message, options, then, initial) {
+        _failed = ""
         dialog.then = then || null
         dialog.ask(title, message, options, initial || 0)
     }

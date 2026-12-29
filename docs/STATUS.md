@@ -6,9 +6,13 @@ Only list something as working here once it has been run.
 |---|---|
 | Architecture and interfaces | Settled |
 | Input service (inputd) | Tested in a VM on the real kernel with emulated devices: remotes, holds, gamepad, keyboard, 2.4 GHz air mouse, infrared, HDMI-CEC, learning buttons. No real remote has been tried |
-| Settings services (settingsd) | Tested with real sway, PipeWire, NetworkManager and a simulated Wi-Fi network. Bluetooth, suspend and power off were tested against stand-ins only; USB drives not at all |
+| Settings services (settingsd) | Tested with real sway, PipeWire, NetworkManager and a simulated Wi-Fi network, and in the complete image. Bluetooth only against a stand-in |
 | Settings app | All 15 sections opened and driven with remote keys against the services above; the resolution question with its countdown in a VM |
 | Global keys | Tested in a VM from an emulated remote through the kernel and sway to tvosctl: Home, quick settings, search, power, volume, mute |
+| Permissions (polkit), USB drive plug and eject, restart, power off, factory reset | Tested in the complete image in a VM |
+| Sleep and wake | Tested in the complete image with suspend-to-idle, twice in a row: picture, keys and network return. The VM's firmware cannot wake from deep sleep, which the OptiPlex will use, and waking with a remote is not tested |
+| Automatic updates (`updates.automatic`) | Tested against a stand-in updater |
+| Everything else | Not built yet |
 | Factory reset, polkit rules, systemd units of these services | Written, not run |
 
 ## Image, installer and updates (image, installer, services/installerd, services/updated)
@@ -64,7 +68,9 @@ Run with `shell/tests/test_shell.py` (real keys in headless sway, stand-in servi
 | Shell with the real settings and media services | Tried by hand once; the app service was a stand-in |
 | Service logos on tiles | Seen with the real files |
 | Response | Software rendering only: usually 15 to 70 ms from the key reaching the shell to the next frame, but a key pressed during an animation can wait 100 to 300 ms first. Not measured on a GPU or the OptiPlex |
-| Shell inside the complete image | Home screen, Home key and volume work in a VM, without network and before the downloaded logos were merged. Setup and logos not seen there |
+| Shell inside the complete image | Setup, home, search, quick settings, power menu, settings and library opened in a VM with the real services. The downloaded logos have not been seen there: that VM had no internet |
+| Memory | About 250 MB at start and up to 320 MB after menus were opened, with software rendering, whose compiler alone is about 60 MB. Not measured on a GPU |
+| Installer screens | All but the failure screen driven with keys against a stand-in installer service |
 | Voice search | Not built |
 
 ## Media (services/mediad, apps/player, apps/media)

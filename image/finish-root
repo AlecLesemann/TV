@@ -22,3 +22,5 @@ ln -sfn /var/lib/tvos/localtime /etc/localtime
 mkdir -p /efi
 # Ubuntu Server's default leaves wired networks to netplan; here NetworkManager runs everything.
 rm -f /usr/lib/NetworkManager/conf.d/10-globally-managed-devices.conf
+# Without an adapter, each request to Bluetooth would try to start it and wait 25 seconds. udev starts it when there is one.
+rm -f /usr/share/dbus-1/system-services/org.bluez.service

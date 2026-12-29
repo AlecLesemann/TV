@@ -52,9 +52,12 @@ cmd_image() { need_root; . "$REPO/image/build.sh"; }
 cmd_pack()  { need_root; in_builder /src/image/pack; }   # repeat only the last step of image
 cmd_iso()   { need_root; in_builder /src/image/pack-iso "$@"; }   # after image; --debug makes the test variant
 # Files for the update server: upload everything in out/release. TVOS_SIGNING_KEY is the private key file.
+# --debug makes out/release-test for the update test, with a root shell on the serial port: never upload that one.
 cmd_release() {
-  local r=$OUT/release g; g=$(mktemp -d); mkdir -p "$r"
-  ln -f "$OUT/tvos_$VERSION.root.erofs" "$OUT/tvos_$VERSION.efi" "$r/"
+  local r=$OUT/release g efi=tvos_$VERSION.efi; g=$(mktemp -d)
+  if [ "${1:-}" = --debug ]; then r=$OUT/release-test efi=tvos_$VERSION.debug.efi; fi
+  mkdir -p "$r"
+  ln -f "$OUT/tvos_$VERSION.root.erofs" "$r/"; ln -f "$OUT/$efi" "$r/tvos_$VERSION.efi"
   (cd "$r" && sha256sum tvos_* > SHA256SUMS)
   gpg --homedir "$g" --batch --quiet --import "${TVOS_SIGNING_KEY:?set TVOS_SIGNING_KEY}"
   gpg --homedir "$g" --batch --yes --quiet --output "$r/SHA256SUMS.gpg" --detach-sign "$r/SHA256SUMS"

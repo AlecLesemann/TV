@@ -10,6 +10,7 @@ QtObject {
     // --- Apps -------------------------------------------------------------------------------------------------
     property var apps: []
     property var progress: ({})                 // id: 0..1 while installing or updating
+    property var waitingFor: ({})               // app id: id of the browser it opens after
     property string foreground: ""              // "" is the shell
     property string launching: ""               // id shown on the launch screen
     readonly property var visibleApps: apps.filter(a => !a.hidden && a.kind !== "runtime" && a.allowed !== false && allowed(a.id))
@@ -19,7 +20,7 @@ QtObject {
     readonly property var recentApps: installed.filter(a => a.last_opened > 0)
                                                .sort((a, b) => b.last_opened - a.last_opened).slice(0, 10)
     signal openRequested(var app, var options)   // needs a question first; the main window asks it
-    signal launchFailed(string name, string reason)
+    signal launchFailed(string id, string name, string reason)
     signal toast(string message, string icon)
 
     function app(id) { return apps.find(a => a.id === id) || null }
@@ -41,9 +42,10 @@ QtObject {
         launching = id
         appsService.call("Launch", [id, options || {}], (r, error) => {
             if (!error) return
-            launching = ""
+            if (launching === id) launching = ""
+            if (foreground === id) return       // it opened after all
             const name = (app(id) || {name: id}).name
-            launchFailed(name, error.name === "Denied" ? name + " isn't allowed for this profile."
+            launchFailed(id, name, error.name === "Denied" ? name + " isn't allowed for this profile."
                        : error.name === "Unavailable" ? "The app service isn't running. Try again in a moment."
                        : error.message || "It could not be opened.")
         })
@@ -54,6 +56,17 @@ QtObject {
     function update(id) { _setProgress(id, 0); appsService.call("Update", [id], (r, e) => _started(id, e)) }
     function uninstall(id) { appsService.call("Uninstall", [id], (r, e) => { if (e) toast(e.message, "warning") }) }
     function saveOrder(ids) { Settings.set("home.app_order", ids) }
+    // What a tile shows: 0 to 1, or -1 when nothing is being downloaded for the app.
+    function progressOf(id) {
+        const p = progress[id] !== undefined ? progress[id] : progress[waitingFor[id]]
+        return p === undefined ? -1 : p
+    }
+    readonly property string downloadText: {
+        const ids = Object.keys(progress)
+        if (!ids.length) return ""
+        const a = app(ids[0])
+        return ids.length > 1 ? "Downloading " + ids.length + " apps" : (a ? a.name : "Download") + ", " + Math.round(progress[ids[0]] * 100) + "%"
+    }
     function _started(id, error) {
         if (!error) return
         _setProgress(id, undefined)

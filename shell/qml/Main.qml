@@ -5,7 +5,7 @@ import TV.UI
 TvWindow {
     id: window
     title: "TV"
-    readonly property bool setupNeeded: Settings.available && Settings.values["system.setup_complete"] === false
+    readonly property bool setupNeeded: Settings.loaded && Settings.values["system.setup_complete"] === false
     property bool started: false
 
     Backdrop {
@@ -26,7 +26,7 @@ TvWindow {
     Component { id: detailPage; AppDetailPage { flow: appFlow } }
 
     AppFlow { id: appFlow; onDetails: app => window.go("app", {appId: app.id}) }
-    LaunchScreen { id: launchScreen }
+    LaunchScreen { id: launchScreen; onFinished: stack.forceActiveFocus() }
     Loader {
         id: picker
         anchors.fill: parent
@@ -44,21 +44,25 @@ TvWindow {
         onActiveChanged: if (!active) stack.forceActiveFocus()
     }
 
+    // Asks who is watching, once per session, when the profiles and settings have both arrived.
+    function greet() {
+        if (started || !Settings.loaded || Tv.profiles.length === 0) return
+        started = true
+        if (shell.service.firstStart() && !setupNeeded && (Tv.profiles.length > 1 || Tv.profiles[0].has_pin))
+            picker.active = true
+    }
+    Connections { target: Settings; function onLoadedChanged() { window.greet() } }
+
     function go(page, properties) {
         if (page === "apps") stack.push(appsPage, properties)
-        else if (page === "app") stack.push(detailPage, properties)
+        else if (page === "app") stack.push(detailPage, properties || {})
     }
 
     Shell { id: shell; onProfilesRequested: { Tv.goHome(); picker.active = true } }
 
     Connections {
         target: Tv
-        function onProfilesChanged() {
-            if (window.started || Tv.profiles.length === 0) return
-            window.started = true
-            if (shell.service.firstStart() && !window.setupNeeded && (Tv.profiles.length > 1 || (Tv.profile && Tv.profile.has_pin)))
-                picker.active = true
-        }
+        function onProfilesChanged() { window.greet() }
         function onOpenRequested(app, options) { Tv.goHome(); appFlow.begin(app, options) }
         function onLaunchFailed(name, reason) { appFlow.problem(name, reason) }
         function onProfileSwitched() { stack.popToFirst() }

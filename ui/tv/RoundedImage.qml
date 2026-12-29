@@ -13,7 +13,10 @@ Item {
         visible: false
         asynchronous: true
         // Decoded at the size shown on this screen, no larger.
-        sourceSize.width: Math.min(1920, Math.ceil(root.width * Theme.focusScale * Math.max(1, Screen.height * Screen.devicePixelRatio / 1080)))
+        // Both sides are given because an SVG would otherwise keep its own height and look squeezed.
+        readonly property real density: Theme.focusScale * Math.max(1, Screen.height * Screen.devicePixelRatio / 1080)
+        fillMode: Image.PreserveAspectCrop
+        sourceSize: Qt.size(Math.ceil(root.width * density), Math.ceil(root.height * density))
     }
     ShaderEffect {
         anchors.fill: parent
@@ -22,7 +25,7 @@ Item {
         Behavior on opacity { NumberAnimation { duration: Theme.normal } }
         property var source: image
         property size size: Qt.size(width, height)
-        property size imageSize: Qt.size(image.implicitWidth, image.implicitHeight)
+        property size pictureSize: Qt.size(image.implicitWidth, image.implicitHeight)
         property real radius: root.radius
         property real zoom: root.zoom
         fragmentShader: "qrc:/qt/qml/TV/UI/shaders/rounded.frag.qsb"

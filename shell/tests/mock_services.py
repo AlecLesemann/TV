@@ -11,8 +11,10 @@ from gi.repository import Gio, GLib
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")
 opts = argparse.ArgumentParser()
-opts.add_argument("--fresh", action="store_true"); opts.add_argument("--empty", action="store_true")
+opts.add_argument("--fresh", action="store_true"); opts.add_argument("--wired", action="store_true", help="no Wi-Fi adapter"); opts.add_argument("--empty", action="store_true")
 opts.add_argument("--profiles", type=int, default=1); opts.add_argument("--art", default="")
+opts.add_argument("--catalog", default="", help="folder of real app manifests"); opts.add_argument("--no-banners", action="store_true")
+opts.add_argument("--only", default="", help="comma-separated services to provide, when others run for real")
 opts = opts.parse_args()
 now = int(time.time())
 DRM = dict(drm="widevine", subscription=True, needs="chrome")
@@ -36,6 +38,18 @@ apps = [] if opts.empty else [
     app("twitch", "Twitch", "video", "#6c3bc4", "Live streams of games, music and more.", False),
     app("chrome", "Google Chrome", "system", "#3b6fd1", "", False, kind="runtime", terms=dict(name="Google Chrome Terms of Service", url="https://www.google.com/chrome/terms/")),
 ]
+
+if opts.catalog:
+    import glob
+    native = [a for a in apps if a["kind"] == "native"]
+    apps = []
+    for f in sorted(glob.glob(f"{opts.catalog}/*/manifest.json")):
+        m, d = json.load(open(f)), os.path.dirname(f)
+        m = dict(m, installed=m.get("preinstalled", False), state="stopped", last_opened=0, icon_path=f"{d}/{m['icon']}" if m.get("icon") else "",
+                 banner_path=f"{d}/{m['banner']}" if m.get("banner") and not opts.no_banners else "")
+        if m["kind"] == "web": m["needs"] = "chrome"
+        apps.append(m)
+    apps += [a for a in native if a["id"] not in [x["id"] for x in apps]]
 
 def art(n):
     p = os.path.join(opts.art, f"{n}.png")
@@ -120,7 +134,7 @@ handlers = {
     "Audio1": dict(List=lambda: J([dict(id="hdmi", name="TV (HDMI)", default=state["sink"] == "hdmi"), dict(id="analog", name="Headphones", default=state["sink"] == "analog")]),
                    SetDefault=lambda i: state.update(sink=i), StepVolume=lambda d: volume(state["volume"] + d), SetVolume=lambda v: volume(v), ToggleMute=lambda: volume(muted=not state["muted"])),
     "Network1": dict(Status=lambda: J(state["network"]), Scan=lambda: emit("Network1", "NetworksChanged"), Connect=connect,
-                     Networks=lambda: J([dict(ssid="Home", strength=82, secure=True, saved=False, active=False), dict(ssid="Cafe", strength=40, secure=False, saved=False, active=False)])),
+                     Networks=lambda: J([] if opts.wired else [dict(ssid="Home", strength=82, secure=True, saved=False, active=False), dict(ssid="Cafe", strength=40, secure=False, saved=False, active=False)])),
     "Bluetooth1": dict(Devices=lambda: J([dict(id="1", name="Remote", kind="remote", paired=True, connected=True)])),
     "Power1": dict(Sleep=lambda: None, Restart=lambda: None, PowerOff=lambda: None, SetSleepTimer=lambda m: None),
 }
@@ -147,7 +161,8 @@ def export(name):
         except Exception as e: inv.return_dbus_error("org.tvos.Error.Failed", repr(e)); print(repr(e), file=sys.stderr, flush=True)
     bus.register_object(f"/org/tvos/{name}", info, call, lambda c, s, p, i, prop: props[name][prop](), None)
     Gio.bus_own_name_on_connection(bus, f"org.tvos.{name}", 0, None, None)
-for n in handlers: export(n)
+for n in handlers:
+    if not opts.only or n in opts.only.split(","): export(n)
 MOCK = "<node><interface name='org.tvos.Mock1'><method name='Emit'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='s' direction='in'/></method><method name='Set'><arg type='s' direction='in'/><arg type='s' direction='in'/></method></interface></node>"
 def mock(conn, sender, path, iface, method, params, inv):
     a = params.unpack()

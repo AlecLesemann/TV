@@ -12,7 +12,7 @@ FocusScope {
     property int current: 0                       // index into `sections`
     readonly property var sections: [top, hero, watching, appRow, recentRow, opened, suggestedRow, discover]
 
-    function usable(s) { return s.visible }
+    function usable(s) { return s.present !== false }
     function move(step) {
         for (let i = current + step; i >= 0 && i < sections.length; i += step) {
             if (usable(sections[i])) { select(i); return true }
@@ -29,7 +29,7 @@ FocusScope {
         const y = s.y + column.y
         return Math.max(0, Math.min(view.contentHeight - view.height, y - (s === firstRow() ? 470 : 330)))
     }
-    function firstRow() { return sections.slice(2).find(s => s.visible) || null }
+    function firstRow() { return sections.slice(2).find(s => usable(s)) || null }
     function colour(item) {
         if (!item) return
         if (item.color !== undefined && item.id !== undefined) { tint = item.color || Theme.colorFor(item.name || ""); backdropImage = "" }
@@ -67,23 +67,25 @@ FocusScope {
             Hero {
                 id: hero
                 width: parent.width
-                height: 500
+                height: 500 + Math.max(0, Theme.textScale - 1) * 260
                 flow: root.flow
                 onActiveFocusChanged: if (activeFocus) { root.current = 1; show() }
                 onFeatureChanged: if (activeFocus || root.current < 2) show()
                 function show() { root.tint = feature.tint; root.backdropImage = feature.backdrop }
+                paused: root.current > 1 || !root.activeFocus
+                onBrowse: root.navigate("apps", {})
                 onDetails: id => root.navigate("app", {appId: id})
             }
             MediaRow {
                 id: watching
                 title: "Continue watching"
-                model: Tv.continueWatching
+                items: Tv.continueWatching
                 onHere: item => { root.current = 2; root.colour(item) }
             }
             AppRow {
                 id: appRow
                 title: "Your apps"
-                model: Tv.installed
+                items: Tv.installed
                 flow: root.flow
                 reorderable: true
                 onHere: item => { root.current = 3; root.colour(item) }
@@ -91,28 +93,28 @@ FocusScope {
             MediaRow {
                 id: recentRow
                 title: "Recently watched"
-                model: Tv.recentMedia
+                items: Tv.recentMedia
                 onHere: item => { root.current = 4; root.colour(item) }
             }
             AppRow {
                 id: opened
                 title: "Recently opened"
-                model: Tv.recentApps
-                visible: Tv.recentApps.length > 1
+                items: Tv.recentApps
+                present: Tv.recentApps.length > 1
                 flow: root.flow
                 onHere: item => { root.current = 5; root.colour(item) }
             }
             MediaRow {
                 id: suggestedRow
                 title: "From your library"
-                model: Tv.suggested
+                items: Tv.suggested
                 onHere: item => { root.current = 6; root.colour(item) }
             }
             AppRow {
                 id: discover
                 title: "Get more apps"
-                model: Tv.available
-                visible: Tv.available.length > 0 && !(Tv.profile && Tv.profile.kids)
+                items: Tv.available
+                present: Tv.available.length > 0 && !(Tv.profile && Tv.profile.kids)
                 flow: root.flow
                 onHere: item => { root.current = 7; root.colour(item) }
             }
@@ -120,7 +122,7 @@ FocusScope {
     }
     // A row that empties while focused hands the focus to the featured area.
     Connections {
-        target: root.sections[root.current]
-        function onVisibleChanged() { if (!root.sections[root.current].visible && root.activeFocus) root.select(1) }
+        target: root.current > 1 ? root.sections[root.current] : null
+        function onPresentChanged() { if (!root.usable(root.sections[root.current])) root.select(1) }
     }
 }

@@ -1,4 +1,5 @@
 import QtQuick
+import "focus.js" as Focus
 
 // Base for anything shown over the current screen. Place it as a direct child of the TvWindow or the page.
 // Takes the focus when opened, keeps it inside, and gives it back when closed. Back closes it.
@@ -7,7 +8,7 @@ FocusScope {
     property bool opened: false
     property bool dismissable: true
     property color scrim: Theme.scrim
-    property Item _returnTo: null
+    property var _returnTo: []
     default property alias content: holder.data
     signal closed()
     signal dismissed()                   // closed with Back
@@ -19,7 +20,7 @@ FocusScope {
     function open() {
         if (opened)
             return
-        _returnTo = Window.window ? Window.window.activeFocusItem : null
+        _returnTo = Focus.remember(Window.window ? Window.window.activeFocusItem : null)
         opened = true
         forceActiveFocus()
     }
@@ -27,11 +28,10 @@ FocusScope {
         if (!opened)
             return
         const back = _returnTo
-        _returnTo = null
+        _returnTo = []
         opened = false
         focus = false
-        if (back)
-            back.forceActiveFocus()
+        Focus.restore(back)
         closed()
     }
     Keys.onPressed: event => {

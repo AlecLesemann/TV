@@ -16,7 +16,7 @@ Modal {
     property string doneText: "Done"
     readonly property bool valid: text.length >= minLength
     signal accepted(string text)
-    scrim: Theme.highContrast ? "#000000" : "#eb080a11"
+    scrim: Theme.bg
 
     function edit(t, value, o) {
         o = o || {}

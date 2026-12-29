@@ -52,7 +52,7 @@ Modal {
                 lineHeight: 1.25
             }
             Item { width: 1; height: 8 }
-            ListView {
+            TvList {
                 id: list
                 width: parent.width
                 height: Math.min(contentHeight, 560)
@@ -60,9 +60,6 @@ Modal {
                 clip: contentHeight > height
                 model: root.options
                 spacing: 8
-                keyNavigationEnabled: true
-                boundsBehavior: Flickable.StopAtBounds
-                highlightMoveDuration: Theme.fast
                 delegate: SettingRow {
                     required property int index
                     required property var modelData

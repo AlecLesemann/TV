@@ -6,10 +6,11 @@ QtObject {
     id: root
     property date now: new Date()
     readonly property bool h24: Settings.values["system.clock_24h"] === true
-    readonly property string time: format(now)
-    readonly property string date: Qt.formatDate(now, "dddd, MMMM d")
+    readonly property string zone: Settings.values["system.timezone"] || ""
+    readonly property string time: TimeZones.format(now, zone, h24 ? "HH:mm" : "h:mm AP")
+    readonly property string date: TimeZones.format(now, zone, "dddd, MMMM d")
 
-    function format(d) { return Qt.formatTime(d, h24 ? "HH:mm" : "h:mm AP") }
+    function format(d) { return TimeZones.format(d, zone, h24 ? "HH:mm" : "h:mm AP") }
     // "1 h 24 min" from milliseconds
     function duration(ms) {
         const m = Math.max(1, Math.round(ms / 60000))

@@ -20,3 +20,5 @@ sed -i '/^[a-zA-Z+!]* \/\(home\|root\) /d' /usr/lib/tmpfiles.d/home.conf /usr/li
 ln -sfn ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
 ln -sfn /var/lib/tvos/localtime /etc/localtime
 mkdir -p /efi
+# Ubuntu Server's default leaves wired networks to netplan; here NetworkManager runs everything.
+rm -f /usr/lib/NetworkManager/conf.d/10-globally-managed-devices.conf

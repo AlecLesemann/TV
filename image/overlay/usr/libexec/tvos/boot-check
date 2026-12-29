@@ -1,0 +1,11 @@
+#!/bin/sh
+limit=${TVOS_BOOT_CHECK_SECONDS:-120}
+systemd-detect-virt -q && limit=900    # test machines without hardware acceleration
+trial=$(ls /sys/firmware/efi/efivars/LoaderBootCountPath-* 2>/dev/null)
+while [ "$limit" -gt 0 ]; do
+  [ -e /run/user/1000/tvos-shell-started ] && exit 0
+  sleep 2; limit=$((limit - 2))
+done
+echo "The TV interface did not start"
+[ -n "$trial" ] && systemctl reboot
+exit 1

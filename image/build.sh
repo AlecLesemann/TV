@@ -47,6 +47,8 @@ if [ ! -e "$ROOT/usr/libexec/tvos/tvos-shell" ]; then
   install -m755 "$REPO/image/placeholder/tvos-shell" "$ROOT/usr/libexec/tvos/"
   install -Dm644 "$REPO/image/placeholder/shell.qml" "$ROOT/usr/share/tvos/placeholder/shell.qml"
 fi
+sed -i "s#@UPDATE_URL@#$(cat "${TVOS_UPDATE_URL_FILE:-$REPO/image/update-url}")#" "$ROOT"/usr/lib/sysupdate.d/*.transfer
+[ ! -e "$REPO/image/update-key.gpg" ] || install -Dm644 "$REPO/image/update-key.gpg" "$ROOT/usr/lib/systemd/import-pubring.gpg"
 mkdir -p "$ROOT/usr/share/tvos/repart.d"; cp "$REPO"/image/repart.d/* "$ROOT/usr/share/tvos/repart.d/"
 cat > "$ROOT/usr/lib/os-release" <<END
 NAME="SmartTV OS"

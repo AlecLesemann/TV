@@ -1,0 +1,17 @@
+[Unit]
+Description=TV system updates
+ConditionKernelCommandLine=!tvos.installer
+StartLimitIntervalSec=0
+
+[Service]
+Type=dbus
+BusName=org.tvos.Update1
+ExecStart=/usr/libexec/tvos/tvos-updated
+Restart=always
+RestartSec=2
+# Downloading must not disturb playback.
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,19 @@
+# A new version counts as good once the interface is on screen. Otherwise restart; after three failed tries systemd-boot
+# starts the previous version.
+[Unit]
+Description=Check that the TV interface started
+ConditionKernelCommandLine=!tvos.installer
+After=tvos-session.service
+Before=boot-complete.target
+DefaultDependencies=no
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/tvos/boot-check
+TimeoutStartSec=infinity
+
+[Install]
+RequiredBy=boot-complete.target
+WantedBy=multi-user.target

@@ -1,7 +1,7 @@
 # Run-time packages of the OS image, by area. Recommended packages are not installed: name everything needed.
 
 ## Base (image)
-linux-kernel systemd systemd-boot-efi systemd-resolved systemd-timesyncd systemd-repart systemd-container udev dbus dbus-user-session
+linux-kernel systemd systemd-boot systemd-boot-efi systemd-resolved systemd-timesyncd systemd-repart systemd-container udev dbus dbus-user-session
 libpam-systemd polkitd dracut kmod ca-certificates tzdata locales-all login passwd util-linux e2fsprogs dosfstools erofs-utils
 apt efibootmgr apparmor systemd-zram-generator less procps iproute2 intel-microcode amd64-microcode
 linux-firmware-intel-graphics linux-firmware-intel-misc linux-firmware-intel-wireless linux-firmware-realtek

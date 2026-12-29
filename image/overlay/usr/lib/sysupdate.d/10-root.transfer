@@ -1,0 +1,15 @@
+# image/build.sh fills in the update address (image/update-url).
+[Transfer]
+ProtectVersion=%A
+
+[Source]
+Type=url-file
+Path=@UPDATE_URL@
+MatchPattern=tvos_@v.root.erofs
+
+[Target]
+Type=partition
+Path=auto
+MatchPattern=tvos_@v
+MatchPartitionType=root-x86-64
+ReadOnly=yes

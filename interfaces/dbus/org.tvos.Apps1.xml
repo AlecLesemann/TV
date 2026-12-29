@@ -1,0 +1,64 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- App registry and lifecycle (tvos-appd). Bus: session. -->
+<node name="/org/tvos/Apps1">
+  <interface name="org.tvos.Apps1">
+    <!-- JSON array of schema/app-state.json, installed and available. -->
+    <method name="List">
+      <arg name="apps" type="s" direction="out"/>
+    </method>
+    <!-- One schema/app-state.json. -->
+    <method name="Get">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="app" type="s" direction="out"/>
+    </method>
+    <!-- Start or bring forward. options: JSON object, {} or {"url": deep link}. -->
+    <method name="Launch">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="options" type="s" direction="in"/>
+    </method>
+    <!-- Stop the app. -->
+    <method name="Close">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+    <!-- Show the shell. The app keeps running. -->
+    <method name="GoHome"/>
+    <!-- Asynchronous; see InstallProgress. -->
+    <method name="Install">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+    <!-- Asynchronous; also deletes the app's data. -->
+    <method name="Uninstall">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+    <!-- Asynchronous. Empty id updates everything. -->
+    <method name="Update">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+    <!-- JSON array of schema/search-result.json. -->
+    <method name="Search">
+      <arg name="query" type="s" direction="in"/>
+      <arg name="limit" type="u" direction="in"/>
+      <arg name="results" type="s" direction="out"/>
+    </method>
+    <!-- The result of List changed. -->
+    <signal name="AppsChanged"/>
+    <!-- state: starting, running, stopped or crashed. -->
+    <signal name="StateChanged">
+      <arg name="id" type="s"/>
+      <arg name="state" type="s"/>
+      <arg name="detail" type="s"/>
+    </signal>
+    <!-- Empty id means the shell is in front. -->
+    <signal name="ForegroundChanged">
+      <arg name="id" type="s"/>
+    </signal>
+    <!-- percent -1 means failed, 100 means done. -->
+    <signal name="InstallProgress">
+      <arg name="id" type="s"/>
+      <arg name="percent" type="i"/>
+      <arg name="message" type="s"/>
+    </signal>
+    <property name="Foreground" type="s" access="read"/>
+  </interface>
+</node>

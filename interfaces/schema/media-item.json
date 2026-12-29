@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Media item",
+  "type": "object",
+  "required": [
+    "id",
+    "kind",
+    "title"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "folder",
+        "movie",
+        "episode",
+        "show",
+        "season",
+        "video",
+        "album",
+        "track",
+        "photo"
+      ]
+    },
+    "title": {
+      "type": "string"
+    },
+    "subtitle": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    },
+    "poster": {
+      "type": "string"
+    },
+    "backdrop": {
+      "type": "string"
+    },
+    "duration_ms": {
+      "type": "integer"
+    },
+    "position_ms": {
+      "type": "integer"
+    },
+    "last_played": {
+      "type": "integer"
+    },
+    "playable": {
+      "type": "boolean"
+    },
+    "app": {
+      "type": "string",
+      "description": "App that plays it; the default is player, launched with options {media: id}"
+    }
+  }
+}

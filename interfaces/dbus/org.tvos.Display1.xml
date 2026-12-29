@@ -1,0 +1,21 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- Outputs and modes (tvos-settingsd). Bus: session. -->
+<node name="/org/tvos/Display1">
+  <interface name="org.tvos.Display1">
+    <!-- JSON: [{"name","make","model","current":{"width","height","refresh"},"modes":[...],"scale"}]. -->
+    <method name="List">
+      <arg name="outputs" type="s" direction="out"/>
+    </method>
+    <!-- Reverts unless Confirm is called in time. 0 applies at once. -->
+    <method name="SetMode">
+      <arg name="output" type="s" direction="in"/>
+      <arg name="width" type="u" direction="in"/>
+      <arg name="height" type="u" direction="in"/>
+      <arg name="refresh" type="d" direction="in"/>
+      <arg name="confirm_seconds" type="u" direction="in"/>
+    </method>
+    <method name="Confirm"/>
+    <signal name="Changed"/>
+  </interface>
+</node>

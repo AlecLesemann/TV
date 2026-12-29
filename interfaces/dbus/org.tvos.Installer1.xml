@@ -1,0 +1,21 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- Install to an internal disk (tvos-installerd, only when booted from the ISO). Bus: system. -->
+<node name="/org/tvos/Installer1">
+  <interface name="org.tvos.Installer1">
+    <!-- JSON: [{"id","model","size","removable","contents","is_boot_medium"}]. -->
+    <method name="Disks">
+      <arg name="disks" type="s" direction="out"/>
+    </method>
+    <!-- Erases the disk. confirm must equal the disk id. Asynchronous. -->
+    <method name="Install">
+      <arg name="disk" type="s" direction="in"/>
+      <arg name="confirm" type="s" direction="in"/>
+    </method>
+    <!-- -1 means failed, 100 means done. -->
+    <signal name="Progress">
+      <arg name="percent" type="i"/>
+      <arg name="message" type="s"/>
+    </signal>
+  </interface>
+</node>

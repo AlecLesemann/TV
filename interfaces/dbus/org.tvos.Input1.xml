@@ -1,0 +1,31 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- Remotes and gamepads (tvos-inputd). Bus: system. -->
+<node name="/org/tvos/Input1">
+  <interface name="org.tvos.Input1">
+    <!-- JSON array of schema/input-device.json. -->
+    <method name="ListDevices">
+      <arg name="devices" type="s" direction="out"/>
+    </method>
+    <!-- Active keymap: native or web. -->
+    <method name="SetKeymap">
+      <arg name="name" type="s" direction="in"/>
+    </method>
+    <!-- Persisted per device. JSON object: raw evdev code to canonical key name, e.g. {"353":"ok"}. {} resets. -->
+    <method name="SetMapping">
+      <arg name="device" type="s" direction="in"/>
+      <arg name="mapping" type="s" direction="in"/>
+    </method>
+    <!-- Next key pressed is reported by Learned instead of being acted on. Ends after 10 seconds. -->
+    <method name="Learn">
+      <arg name="device" type="s" direction="in"/>
+    </method>
+    <signal name="DevicesChanged"/>
+    <!-- code 0 means timed out. -->
+    <signal name="Learned">
+      <arg name="device" type="s"/>
+      <arg name="code" type="u"/>
+    </signal>
+    <property name="Keymap" type="s" access="read"/>
+  </interface>
+</node>

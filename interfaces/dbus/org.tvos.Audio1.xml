@@ -1,0 +1,28 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- Volume and outputs (tvos-settingsd, PipeWire). Bus: session. -->
+<node name="/org/tvos/Audio1">
+  <interface name="org.tvos.Audio1">
+    <!-- JSON: [{"id","name","default"}]. -->
+    <method name="List">
+      <arg name="sinks" type="s" direction="out"/>
+    </method>
+    <method name="SetDefault">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+    <!-- Percentage points, clamped to 0..100. Unmutes when positive. -->
+    <method name="StepVolume">
+      <arg name="delta" type="i" direction="in"/>
+    </method>
+    <method name="SetVolume">
+      <arg name="percent" type="u" direction="in"/>
+    </method>
+    <method name="ToggleMute"/>
+    <signal name="VolumeChanged">
+      <arg name="percent" type="u"/>
+      <arg name="muted" type="b"/>
+    </signal>
+    <property name="Volume" type="u" access="read"/>
+    <property name="Muted" type="b" access="read"/>
+  </interface>
+</node>

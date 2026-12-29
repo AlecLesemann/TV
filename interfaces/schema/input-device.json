@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Input device",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "kind"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable: vendor:product:name"
+    },
+    "name": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "remote",
+        "infrared",
+        "gamepad",
+        "cec",
+        "keyboard",
+        "mouse"
+      ]
+    },
+    "bus": {
+      "type": "string"
+    },
+    "mapping": {
+      "type": "object"
+    }
+  }
+}

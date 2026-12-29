@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Manifest fields plus state, as returned by Apps1",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "kind",
+    "installed",
+    "state"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "installed": {
+      "type": "boolean"
+    },
+    "state": {
+      "enum": [
+        "starting",
+        "running",
+        "stopped",
+        "crashed"
+      ]
+    },
+    "last_opened": {
+      "type": "integer",
+      "description": "Unix seconds, 0 = never"
+    },
+    "icon_path": {
+      "type": "string",
+      "description": "Absolute path"
+    },
+    "banner_path": {
+      "type": "string"
+    },
+    "update_available": {
+      "type": "boolean"
+    }
+  }
+}

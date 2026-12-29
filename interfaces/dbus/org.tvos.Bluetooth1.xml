@@ -1,0 +1,37 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- Bluetooth devices (tvos-settingsd, BlueZ). Bus: session. -->
+<node name="/org/tvos/Bluetooth1">
+  <interface name="org.tvos.Bluetooth1">
+    <!-- JSON: [{"id","name","kind","paired","connected","battery"}]. -->
+    <method name="Devices">
+      <arg name="devices" type="s" direction="out"/>
+    </method>
+    <method name="SetScanning">
+      <arg name="enabled" type="b" direction="in"/>
+    </method>
+    <!-- Asynchronous. Also trusts and connects. -->
+    <method name="Pair">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+    <method name="Connect">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+    <method name="Disconnect">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+    <method name="Remove">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+    <signal name="DevicesChanged"/>
+    <!-- Show this PIN to the user. -->
+    <signal name="PairingPin">
+      <arg name="id" type="s"/>
+      <arg name="pin" type="s"/>
+    </signal>
+    <signal name="PairFailed">
+      <arg name="id" type="s"/>
+      <arg name="reason" type="s"/>
+    </signal>
+  </interface>
+</node>

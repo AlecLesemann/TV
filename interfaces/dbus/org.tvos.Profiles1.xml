@@ -1,0 +1,46 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- TV user profiles (tvos-settingsd). Bus: session. -->
+<node name="/org/tvos/Profiles1">
+  <interface name="org.tvos.Profiles1">
+    <!-- JSON array of schema/profile.json, never including PINs. -->
+    <method name="List">
+      <arg name="profiles" type="s" direction="out"/>
+    </method>
+    <method name="Create">
+      <arg name="profile" type="s" direction="in"/>
+      <arg name="id" type="s" direction="out"/>
+    </method>
+    <!-- JSON object of changed fields. -->
+    <method name="Update">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="changes" type="s" direction="in"/>
+    </method>
+    <!-- Denied for the last profile. -->
+    <method name="Delete">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+    <!-- Denied when the PIN is wrong. -->
+    <method name="Activate">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="pin" type="s" direction="in"/>
+    </method>
+    <!-- Rate limited. -->
+    <method name="CheckPin">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="pin" type="s" direction="in"/>
+      <arg name="ok" type="b" direction="out"/>
+    </method>
+    <!-- Empty new_pin removes it. -->
+    <method name="SetPin">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="old_pin" type="s" direction="in"/>
+      <arg name="new_pin" type="s" direction="in"/>
+    </method>
+    <signal name="ProfilesChanged"/>
+    <signal name="ActiveChanged">
+      <arg name="id" type="s"/>
+    </signal>
+    <property name="Active" type="s" access="read"/>
+  </interface>
+</node>

@@ -1,0 +1,30 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- Key-value settings; keys are registered in settings-keys.json (tvos-settingsd). Bus: session. -->
+<node name="/org/tvos/Settings1">
+  <interface name="org.tvos.Settings1">
+    <!-- JSON value, or the default. -->
+    <method name="Get">
+      <arg name="key" type="s" direction="in"/>
+      <arg name="value" type="s" direction="out"/>
+    </method>
+    <!-- JSON object of key to value. -->
+    <method name="GetAll">
+      <arg name="prefix" type="s" direction="in"/>
+      <arg name="values" type="s" direction="out"/>
+    </method>
+    <!-- JSON value; checked against the registered type. -->
+    <method name="Set">
+      <arg name="key" type="s" direction="in"/>
+      <arg name="value" type="s" direction="in"/>
+    </method>
+    <!-- Back to the default. -->
+    <method name="Reset">
+      <arg name="key" type="s" direction="in"/>
+    </method>
+    <signal name="Changed">
+      <arg name="key" type="s"/>
+      <arg name="value" type="s"/>
+    </signal>
+  </interface>
+</node>

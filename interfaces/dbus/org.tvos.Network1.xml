@@ -1,0 +1,36 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- Network state and Wi-Fi (tvos-settingsd, NetworkManager). Bus: session. -->
+<node name="/org/tvos/Network1">
+  <interface name="org.tvos.Network1">
+    <!-- JSON: {"state":"online|limited|offline","kind":"ethernet|wifi|none","ssid","strength","address"}. -->
+    <method name="Status">
+      <arg name="status" type="s" direction="out"/>
+    </method>
+    <!-- Asynchronous; see NetworksChanged. -->
+    <method name="Scan"/>
+    <!-- JSON: [{"ssid","strength","secure","saved","active"}]. -->
+    <method name="Networks">
+      <arg name="networks" type="s" direction="out"/>
+    </method>
+    <!-- Empty password for open or saved networks. Asynchronous. -->
+    <method name="Connect">
+      <arg name="ssid" type="s" direction="in"/>
+      <arg name="password" type="s" direction="in"/>
+    </method>
+    <method name="Forget">
+      <arg name="ssid" type="s" direction="in"/>
+    </method>
+    <method name="SetWifiEnabled">
+      <arg name="enabled" type="b" direction="in"/>
+    </method>
+    <signal name="StatusChanged">
+      <arg name="status" type="s"/>
+    </signal>
+    <signal name="NetworksChanged"/>
+    <signal name="ConnectFailed">
+      <arg name="ssid" type="s"/>
+      <arg name="reason" type="s"/>
+    </signal>
+  </interface>
+</node>

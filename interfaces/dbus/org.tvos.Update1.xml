@@ -1,0 +1,18 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- OS updates (tvos-updated, systemd-sysupdate). Bus: system. -->
+<node name="/org/tvos/Update1">
+  <interface name="org.tvos.Update1">
+    <!-- JSON: {"current","available","state":"idle|checking|downloading|ready|failed","percent","error"}. -->
+    <method name="Status">
+      <arg name="status" type="s" direction="out"/>
+    </method>
+    <!-- Asynchronous. -->
+    <method name="Check"/>
+    <!-- Asynchronous. Takes effect at the next restart. -->
+    <method name="Apply"/>
+    <signal name="StatusChanged">
+      <arg name="status" type="s"/>
+    </signal>
+  </interface>
+</node>

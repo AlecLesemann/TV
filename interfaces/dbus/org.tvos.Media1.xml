@@ -1,0 +1,67 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- Library, sources and history (tvos-mediad). Bus: session. -->
+<node name="/org/tvos/Media1">
+  <interface name="org.tvos.Media1">
+    <!-- JSON: [{"id","kind":"local|usb|smb|nfs|dlna|plex|jellyfin","name","available"}]. -->
+    <method name="Sources">
+      <arg name="sources" type="s" direction="out"/>
+    </method>
+    <!-- Credentials are accepted here and never returned. -->
+    <method name="AddSource">
+      <arg name="source" type="s" direction="in"/>
+      <arg name="id" type="s" direction="out"/>
+    </method>
+    <method name="RemoveSource">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+    <!-- Asynchronous. Empty scans everything. -->
+    <method name="Scan">
+      <arg name="source" type="s" direction="in"/>
+    </method>
+    <!-- JSON: {"total","items":[schema/media-item.json]}. Empty parent is the root. -->
+    <method name="Browse">
+      <arg name="parent" type="s" direction="in"/>
+      <arg name="offset" type="u" direction="in"/>
+      <arg name="limit" type="u" direction="in"/>
+      <arg name="items" type="s" direction="out"/>
+    </method>
+    <method name="Get">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="item" type="s" direction="out"/>
+    </method>
+    <!-- Active profile. -->
+    <method name="ContinueWatching">
+      <arg name="limit" type="u" direction="in"/>
+      <arg name="items" type="s" direction="out"/>
+    </method>
+    <!-- Active profile. -->
+    <method name="Recent">
+      <arg name="limit" type="u" direction="in"/>
+      <arg name="items" type="s" direction="out"/>
+    </method>
+    <!-- From the player: playing, paused, stopped or finished. At least every 10 seconds while playing. -->
+    <method name="ReportProgress">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="position_ms" type="x" direction="in"/>
+      <arg name="duration_ms" type="x" direction="in"/>
+      <arg name="state" type="s" direction="in"/>
+    </method>
+    <!-- JSON array of schema/search-result.json. -->
+    <method name="Search">
+      <arg name="query" type="s" direction="in"/>
+      <arg name="limit" type="u" direction="in"/>
+      <arg name="results" type="s" direction="out"/>
+    </method>
+    <signal name="LibraryChanged">
+      <arg name="source" type="s"/>
+    </signal>
+    <signal name="HistoryChanged"/>
+    <signal name="SourcesChanged"/>
+    <signal name="ScanProgress">
+      <arg name="source" type="s"/>
+      <arg name="done" type="u"/>
+      <arg name="total" type="u"/>
+    </signal>
+  </interface>
+</node>

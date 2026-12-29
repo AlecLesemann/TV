@@ -1,0 +1,159 @@
+{
+  "system.setup_complete": {
+    "type": "boolean",
+    "default": false,
+    "scope": "system"
+  },
+  "system.name": {
+    "type": "string",
+    "default": "Living Room TV",
+    "scope": "system"
+  },
+  "system.language": {
+    "type": "string",
+    "default": "en-CA",
+    "scope": "system"
+  },
+  "system.timezone": {
+    "type": "string",
+    "default": "America/Vancouver",
+    "scope": "system"
+  },
+  "system.clock_24h": {
+    "type": "boolean",
+    "default": false,
+    "scope": "system"
+  },
+  "display.overscan_percent": {
+    "type": "integer",
+    "default": 0,
+    "scope": "system",
+    "min": 0,
+    "max": 10
+  },
+  "display.preferred_mode": {
+    "type": "string",
+    "default": "auto",
+    "scope": "system"
+  },
+  "audio.output": {
+    "type": "string",
+    "default": "auto",
+    "scope": "system"
+  },
+  "audio.volume": {
+    "type": "integer",
+    "default": 50,
+    "scope": "system",
+    "min": 0,
+    "max": 100
+  },
+  "audio.passthrough": {
+    "type": "boolean",
+    "default": false,
+    "scope": "system"
+  },
+  "power.sleep_after_minutes": {
+    "type": "integer",
+    "default": 0,
+    "scope": "system",
+    "min": 0,
+    "max": 480
+  },
+  "power.button_action": {
+    "type": "string",
+    "default": "menu",
+    "scope": "system",
+    "enum": [
+      "menu",
+      "sleep",
+      "off"
+    ]
+  },
+  "screensaver.enabled": {
+    "type": "boolean",
+    "default": true,
+    "scope": "profile"
+  },
+  "screensaver.after_minutes": {
+    "type": "integer",
+    "default": 5,
+    "scope": "profile",
+    "min": 1,
+    "max": 60
+  },
+  "screensaver.style": {
+    "type": "string",
+    "default": "clock",
+    "scope": "profile",
+    "enum": [
+      "clock",
+      "photos",
+      "art"
+    ]
+  },
+  "accessibility.text_scale": {
+    "type": "number",
+    "default": 1.0,
+    "scope": "profile",
+    "min": 0.8,
+    "max": 1.6
+  },
+  "accessibility.high_contrast": {
+    "type": "boolean",
+    "default": false,
+    "scope": "profile"
+  },
+  "accessibility.reduce_motion": {
+    "type": "boolean",
+    "default": false,
+    "scope": "profile"
+  },
+  "accessibility.screen_reader": {
+    "type": "boolean",
+    "default": false,
+    "scope": "profile"
+  },
+  "home.app_order": {
+    "type": "array",
+    "default": [],
+    "scope": "profile"
+  },
+  "subtitles.language": {
+    "type": "string",
+    "default": "",
+    "scope": "profile"
+  },
+  "subtitles.enabled": {
+    "type": "boolean",
+    "default": false,
+    "scope": "profile"
+  },
+  "subtitles.size": {
+    "type": "integer",
+    "default": 100,
+    "scope": "profile",
+    "min": 50,
+    "max": 200
+  },
+  "audio.language": {
+    "type": "string",
+    "default": "",
+    "scope": "profile"
+  },
+  "updates.automatic": {
+    "type": "boolean",
+    "default": true,
+    "scope": "system"
+  },
+  "parental.require_pin_for_settings": {
+    "type": "boolean",
+    "default": false,
+    "scope": "system"
+  },
+  "parental.require_pin_for_install": {
+    "type": "boolean",
+    "default": false,
+    "scope": "system"
+  }
+}

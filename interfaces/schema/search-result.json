@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Search result",
+  "type": "object",
+  "required": [
+    "provider",
+    "id",
+    "title",
+    "action"
+  ],
+  "properties": {
+    "provider": {
+      "enum": [
+        "apps",
+        "media"
+      ]
+    },
+    "id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "subtitle": {
+      "type": "string"
+    },
+    "image": {
+      "type": "string",
+      "description": "file: or https: URL"
+    },
+    "score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "action": {
+      "type": "object",
+      "description": "Pass to Apps1.Launch",
+      "required": [
+        "app"
+      ],
+      "properties": {
+        "app": {
+          "type": "string"
+        },
+        "options": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "App manifest",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "kind",
+    "category"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]*$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "native",
+        "web",
+        "flatpak"
+      ]
+    },
+    "exec": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "native: command and arguments"
+    },
+    "url": {
+      "type": "string",
+      "description": "web: start address"
+    },
+    "user_agent": {
+      "type": "string"
+    },
+    "ref": {
+      "type": "string",
+      "description": "flatpak: application id"
+    },
+    "category": {
+      "enum": [
+        "video",
+        "music",
+        "games",
+        "system",
+        "tools"
+      ]
+    },
+    "icon": {
+      "type": "string",
+      "description": "File beside the manifest, square, at least 512 px or SVG"
+    },
+    "banner": {
+      "type": "string",
+      "description": "File beside the manifest, 16:9"
+    },
+    "color": {
+      "type": "string",
+      "description": "Accent, #rrggbb"
+    },
+    "keymap": {
+      "enum": [
+        "native",
+        "web"
+      ],
+      "default": "native"
+    },
+    "preinstalled": {
+      "type": "boolean",
+      "default": false
+    },
+    "removable": {
+      "type": "boolean",
+      "default": true
+    },
+    "hidden": {
+      "type": "boolean",
+      "default": false,
+      "description": "Not listed in the UI"
+    },
+    "drm": {
+      "enum": [
+        "none",
+        "widevine"
+      ],
+      "default": "none"
+    },
+    "subscription": {
+      "type": "boolean",
+      "default": false
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Plain sentences shown to the user"
+    },
+    "search_url": {
+      "type": "string",
+      "description": "Deep link containing {query}"
+    }
+  }
+}

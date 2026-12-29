@@ -158,6 +158,7 @@ def start_services():
         "form": dict(web, name="Form", icon="i.svg", banner="b.svg", logo={"color": "#010203", "sources": [{"url": SITE + "/missing.png"}, {"url": SITE + "/index.html"}, {"url": SITE + "/logo.svg"}]}, url=SITE + "/form.html"),
         "video": dict(web, name="Video", url=SITE + "/player.html"),
         "codecs": dict(web, name="Codecs", url="http://codecs.localhost:8099/codecs.html"),
+        "spa": dict(web, name="Spa", url="http://spa.localhost:8099/spa.html"),
         "frame": dict(web, name="Frame", url=SITE + "/frame.html"),
         "tunes": dict(web, name="Tunes", category="music"),
         "extra": dict(web, name="Extra", preinstalled=False),
@@ -193,7 +194,7 @@ def start_services():
 
 def test_catalogue():
     apps = {a["id"]: a for a in call("List")}
-    assert "broken" not in apps and len(apps) == 13, sorted(apps)
+    assert "broken" not in apps and len(apps) == 14, sorted(apps)
     assert apps["site"]["installed"] and not apps["extra"]["installed"] and apps["site"]["needs"] == "chrome"
     refused("no app", get, "../etc")
     refused("needs Google Chrome", launch, "site")
@@ -537,6 +538,29 @@ def test_4k():
         sh("swaymsg", "output HEADLESS-1 mode --custom 1920x1080 scale 1")
 
 
+def test_single_page_site():
+    log.clear()
+    launch("spa")
+    seen("dark true", 15)
+    time.sleep(3)
+    # From card1, not from the logo, although the cards appeared later. (Without a keyboard no focus event tells us.)
+    key("Right", "Return")
+    seen("focus card2")
+    seen("fullscreen")
+    assert not any("hovered" in l for l in log)
+    time.sleep(1)
+    log.clear()
+    key("Escape", gap=0.5)
+    key("Escape")
+    time.sleep(3)
+    key("Right")
+    seen("focus card3")  # from card2, where the user was
+    key("Left", "Up")
+    seen("focus side")
+    assert not any("hovered" in l for l in log)
+    close("spa")
+
+
 def test_search():
     r = call("Search", "test", "5", sig="su")
     assert r[0]["id"] == "site" and r[0]["action"] == {"app": "site", "options": {}}, r
@@ -566,7 +590,7 @@ def main():
             shot(f"fail-{name[5:]}")
             if args.x:
                 break
-            for u in ("site", "form", "video", "frame", "tunes", "offline", "extra"):
+            for u in ("site", "form", "video", "frame", "tunes", "offline", "extra", "spa"):
                 sh("systemctl", "--user", "stop", f"app-{u}", check=False)
             time.sleep(1)
     sh("systemctl", "--user", "stop", "t-appd", "t-monitor", "t-settingsd", "t-sway", check=False)

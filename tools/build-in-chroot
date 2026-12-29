@@ -14,3 +14,4 @@ done
 cmake -S . -B /work/qt -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build /work/qt
 DESTDIR=/out/stage cmake --install /work/qt --strip
+image/i965/build /work/i965 /out/stage

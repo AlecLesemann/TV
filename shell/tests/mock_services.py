@@ -13,6 +13,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")
 opts = argparse.ArgumentParser()
 opts.add_argument("--fresh", action="store_true"); opts.add_argument("--wired", action="store_true", help="no Wi-Fi adapter"); opts.add_argument("--empty", action="store_true")
 opts.add_argument("--profiles", type=int, default=1); opts.add_argument("--art", default="")
+opts.add_argument("--only", default="", help="comma-separated services to provide, when others run for real")
 opts = opts.parse_args()
 now = int(time.time())
 DRM = dict(drm="widevine", subscription=True, needs="chrome")
@@ -147,7 +148,8 @@ def export(name):
         except Exception as e: inv.return_dbus_error("org.tvos.Error.Failed", repr(e)); print(repr(e), file=sys.stderr, flush=True)
     bus.register_object(f"/org/tvos/{name}", info, call, lambda c, s, p, i, prop: props[name][prop](), None)
     Gio.bus_own_name_on_connection(bus, f"org.tvos.{name}", 0, None, None)
-for n in handlers: export(n)
+for n in handlers:
+    if not opts.only or n in opts.only.split(","): export(n)
 MOCK = "<node><interface name='org.tvos.Mock1'><method name='Emit'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='s' direction='in'/></method><method name='Set'><arg type='s' direction='in'/><arg type='s' direction='in'/></method></interface></node>"
 def mock(conn, sender, path, iface, method, params, inv):
     a = params.unpack()

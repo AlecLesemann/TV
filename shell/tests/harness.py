@@ -7,7 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 KEYS = dict(up="Up", down="Down", left="Left", right="Right", ok="Return", back="XF86Back", menu="Menu", esc="Escape", bksp="BackSpace")
 
 class Tv:
-    def __init__(self, mock=(), mode=None, scale=None, env=None):
+    def __init__(self, mock=(), mode=None, scale=None, env=None, real=()):
         self.out = os.environ.get("OUT", "/tmp/shots"); os.makedirs(self.out, exist_ok=True)
         self.dir = tempfile.mkdtemp(prefix="tvshell"); os.chmod(self.dir, 0o700)
         self.env = dict(os.environ, XDG_RUNTIME_DIR=self.dir, WLR_BACKENDS="headless", WLR_RENDERER="pixman", WLR_LIBINPUT_NO_DEVICES="1",
@@ -28,6 +28,8 @@ class Tv:
         self.spawn(["wtype", "-s", "3600000"], "wtype.log")
         self.mock = self.spawn([sys.executable, f"{HERE}/mock_services.py", *mock], "mock.log")
         self.wait(lambda: self.bus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.NameHasOwner", "org.tvos.Mock1") == "(true,)")
+        for binary in real: self.spawn([binary], os.path.basename(binary) + ".log")
+        if real: time.sleep(1.5)
         self.start_shell()
 
     def start_shell(self):

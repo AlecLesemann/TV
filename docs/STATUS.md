@@ -30,3 +30,20 @@ settings service, using Chrome for Testing 159. No GPU, sound, AppArmor or real 
 | Logos downloaded from the services | Tested, all of them (Chrome test) |
 | Automatic updates | Code only |
 | Any streaming service signed in | Not tested |
+
+## Media (services/mediad, apps/player, apps/media)
+
+Run with `services/mediad/tests/integration.py`, `apps/player/tests/test_player.py` and `apps/media/tests/test_media.py`
+(sway, grim, wtype, ffmpeg, minidlna needed) against generated files. No GPU, sound device or real server there.
+
+| Item | State |
+|---|---|
+| Library scan, search, history and resume (also after a crash), profiles, damaged database | Tested |
+| Player: controls, seeking, subtitles, audio tracks, next episode, music, photos, damaged file | Tested with remote keys |
+| H.264, HEVC 10-bit, VP9, AV1, MPEG-2, MPEG-4, E-AC-3 | Play in software. Smoothness on the OptiPlex not measured |
+| Library app: home, shows, albums, large folders, adding Jellyfin with a code | Tested with remote keys |
+| USB drives: plug in, unplug, eject | Tested against a stand-in for udisks2, no real drive |
+| Jellyfin and Plex | Tested against small stand-in servers only |
+| DLNA | Tested with a real minidlna |
+| SMB and NFS folders | Mount helper's checks tested; nothing has been mounted |
+| Hardware decoding, sound output, finding servers on the network | Not tested |

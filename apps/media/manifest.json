@@ -1,0 +1,13 @@
+{
+  "id": "media",
+  "name": "Library",
+  "description": "Your own films, shows, music and photos, from this TV, USB drives, network folders, Plex and Jellyfin.",
+  "kind": "native",
+  "exec": ["/usr/libexec/tvos/tvos-media"],
+  "category": "video",
+  "icon": "icon.svg",
+  "color": "#3d6fd9",
+  "keymap": "native",
+  "preinstalled": true,
+  "removable": false
+}

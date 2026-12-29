@@ -78,14 +78,14 @@ CREATE INDEX IF NOT EXISTS items_show ON items(show, season, episode) WHERE show
 CREATE INDEX IF NOT EXISTS items_album ON items(album) WHERE album<>'';
 CREATE TABLE IF NOT EXISTS history(
   profile TEXT NOT NULL, item TEXT NOT NULL, position INTEGER NOT NULL, duration INTEGER NOT NULL, finished INTEGER NOT NULL,
-  last_played INTEGER NOT NULL, snapshot TEXT NOT NULL, PRIMARY KEY(profile, item)) WITHOUT ROWID;
+  last_played INTEGER NOT NULL /* milliseconds, to keep the order of quick changes */, snapshot TEXT NOT NULL, PRIMARY KEY(profile, item)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS history_time ON history(profile, last_played DESC);
 PRAGMA user_version=1;
 ";
 
 // Items joined with the history of profile ?1.
 const SELECT: &str = "SELECT i.id,i.kind,i.title,i.source,i.dir,i.show,i.season,i.episode,i.artist,i.album,i.album_artist,i.year,i.duration,i.height,
-  i.poster,i.backdrop,h.position,h.last_played,h.finished,i.taken FROM items i LEFT JOIN history h ON h.item=i.id AND h.profile=?1 ";
+  i.poster,i.backdrop,h.position,h.last_played/1000,h.finished,i.taken FROM items i LEFT JOIN history h ON h.item=i.id AND h.profile=?1 ";
 
 fn item(r: &Row) -> rusqlite::Result<Item> {
     let kind: String = r.get(1)?;
@@ -122,6 +122,7 @@ pub fn dir_id(source: &str, dir: &str) -> String { if dir.is_empty() { format!("
 fn album_id(artist: &str, album: &str) -> String { format!("album:{artist}\u{1f}{album}") }
 pub fn file_id(source: &str, path: &str) -> String { format!("f:{}", hash(&format!("{source}\0{path}"))) }
 pub fn now() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64) }
+fn now_ms() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64) }
 fn marks(n: usize) -> String { vec!["?"; n].join(",") }
 
 impl Db {
@@ -363,13 +364,13 @@ impl Db {
     pub fn report(&self, profile: &str, it: &Item, position: i64, duration: i64, finished: bool) -> Result<()> {
         let mut snap = it.clone();
         (snap.position_ms, snap.last_played, snap.watched) = (0, 0, false);
-        self.c.execute("INSERT OR REPLACE INTO history VALUES(?,?,?,?,?,?,?)", params![profile, it.id, if finished { 0 } else { position }, duration, finished, now(), serde_json::to_string(&snap)?])?;
+        self.c.execute("INSERT OR REPLACE INTO history VALUES(?,?,?,?,?,?,?)", params![profile, it.id, if finished { 0 } else { position }, duration, finished, now_ms(), serde_json::to_string(&snap)?])?;
         // Keeps the table small without losing anything a viewer would notice.
         self.c.execute("DELETE FROM history WHERE profile=?1 AND item IN (SELECT item FROM history WHERE profile=?1 ORDER BY last_played DESC LIMIT -1 OFFSET 5000)", [profile])?;
         Ok(())
     }
     pub fn position(&self, profile: &str, id: &str) -> (i64, i64, bool) {
-        self.c.query_row("SELECT position,last_played,finished FROM history WHERE profile=? AND item=?", [profile, id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap_or_default()
+        self.c.query_row("SELECT position,last_played/1000,finished FROM history WHERE profile=? AND item=?", [profile, id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap_or_default()
     }
     pub fn forget(&self, profile: &str, id: &str) -> Result<()> { self.c.execute("DELETE FROM history WHERE profile=? AND item=?", [profile, id])?; Ok(()) }
     pub fn forget_source(&self, source: &str) -> Result<()> { self.c.execute("DELETE FROM history WHERE json_extract(snapshot,'$.source')=?", [source])?; Ok(()) }
@@ -377,7 +378,7 @@ impl Db {
 
     /// Newest first: items of connected sources that still exist, with live metadata where there is any.
     pub fn history(&self, profile: &str, on: &[String], limit: usize) -> Result<Vec<Item>> {
-        let mut s = self.c.prepare_cached("SELECT h.item,h.position,h.duration,h.finished,h.last_played,h.snapshot FROM history h WHERE h.profile=? ORDER BY h.last_played DESC LIMIT 500")?;
+        let mut s = self.c.prepare_cached("SELECT h.item,h.position,h.duration,h.finished,h.last_played/1000,h.snapshot FROM history h WHERE h.profile=? ORDER BY h.last_played DESC LIMIT 500")?;
         let mut rows = s.query([profile])?;
         let mut out = vec![];
         while let Some(r) = rows.next()? {

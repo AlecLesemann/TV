@@ -21,8 +21,9 @@ qml6-module-qtquick-shapes qml6-module-qtquick-controls qml6-module-qtqml qml6-m
 qml6-module-org-kde-layershell qml-qt6
 
 ## Input and settings
-network-manager wpasupplicant bluez udisks2 ir-keytable
+network-manager wpasupplicant bluez udisks2 ir-keytable pulseaudio-utils swayidle
 
 ## Apps
+bubblewrap flatpak curl gpgv dpkg
 
 ## Media

@@ -40,7 +40,7 @@ Other x86-64 PCs with UEFI and Intel or AMD graphics should work, but are second
 systemd (system)                          systemd --user, Linux user "tv" (uid 1000)
   tvos-inputd    root   org.tvos.Input1     sway              compositor
   tvos-updated   root   org.tvos.Update1    tvos-appd         org.tvos.Apps1
-  tvos-installerd root  org.tvos.Installer1 tvos-settingsd    org.tvos.Settings1, Profiles1, Display1,
+  tvos-installerd root  org.tvos.Installer1 tvos-settingsd    org.tvos.Settings1, Profiles1, Display1, Storage1, System1,
   tvos-session   PAM login on tty1                             Audio1, Network1, Bluetooth1, Power1
   NetworkManager, bluez, logind, udisks2    tvos-mediad       org.tvos.Media1
                                             tvos-shell        org.tvos.Shell1 (home, overlays)
@@ -118,7 +118,8 @@ to it. The settings app only writes settings or calls a typed interface (`Networ
 ## 7. Input and focus
 
 `inputd` takes exclusive control of remotes, IR receivers and gamepads, and re-emits **canonical keys** from one
-virtual device, `TVOS Virtual Remote`. Ordinary keyboards and mice are left alone. Codes stay below 248 because XKB
+virtual device, `TVOS Virtual Remote`. Ordinary keyboards and mice are left alone; air-mouse receivers (letters, pointer and Back/Home in one device)
+are taken over except for their pointer. Codes stay below 248 because XKB
 cannot represent higher ones.
 
 | Button | evdev code | Qt key | Handled by |
@@ -128,7 +129,7 @@ cannot represent higher ones.
 | Back | `KEY_BACK` | `Key_Back` | focused app (also accept `Key_Escape`) |
 | Menu / hold OK | `KEY_COMPOSE` | `Key_Menu` | focused app |
 | Play/Pause, Stop, FF, Rewind, Next, Previous | `KEY_PLAYPAUSE`, `KEY_STOPCD`, `KEY_FASTFORWARD`, `KEY_REWIND`, `KEY_NEXTSONG`, `KEY_PREVIOUSSONG` | `Key_Media*`, `Key_Audio*` | focused app |
-| Home (keyboard: Super) | `KEY_HOMEPAGE` | none | global: `Apps1.GoHome` |
+| Home (keyboard: Super) / hold Back | `KEY_HOMEPAGE` | none | global: `Apps1.GoHome` |
 | Hold Home | `KEY_PROG1` | none | global: `Shell1.ShowOverlay("quick-settings")` |
 | Search | `KEY_SEARCH` | none | global: `Shell1.ShowOverlay("search")` |
 | Volume, Mute | `KEY_VOLUMEUP` ... | none | global: `Audio1.StepVolume` / `ToggleMute` |
@@ -138,7 +139,7 @@ Global keys are sway bindings that run `tvosctl`, so they work whatever the focu
 global: an app that cannot go further back should exit.
 
 Keymaps: a manifest's `keymap` names how canonical keys are translated while that app is in front (`native` = none,
-`web` = Back becomes Escape). appd calls `Input1.SetKeymap` when the foreground app changes.
+`web` = Back becomes Escape, `game` = the app reads gamepads itself and only their Home button is taken). appd calls `Input1.SetKeymap` when the foreground app changes.
 
 Focus rules for all UI: exactly one visibly focused item at all times; focus never lands on a hidden or disabled item;
 returning to a screen restores its last focus; everything is reachable with the D-pad, OK and Back; mouse hover moves

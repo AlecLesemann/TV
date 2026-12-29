@@ -42,5 +42,5 @@ Run with `shell/tests/test_shell.py` (real keys in headless sway, stand-in servi
 | Shell with the real settings and media services | Tried by hand once; the app service was a stand-in |
 | Service logos on tiles | Seen with the real files |
 | Response | Software rendering only: usually 15 to 70 ms from the key reaching the shell to the next frame, but a key pressed during an animation can wait 100 to 300 ms first. Not measured on a GPU or the OptiPlex |
-| Shell inside the complete image | Not tested |
+| Shell inside the complete image | Home screen, Home key and volume work in a VM, without network and before the downloaded logos were merged. Setup and logos not seen there |
 | Voice search | Not built |

@@ -3,7 +3,7 @@
 <!-- Volume and outputs (tvos-settingsd, PipeWire). Bus: session. -->
 <node name="/org/tvos/Audio1">
   <interface name="org.tvos.Audio1">
-    <!-- JSON: [{"id","name","default"}]. -->
+    <!-- JSON: [{"id","name","default"}]. SetDefault also takes "auto": Bluetooth, then the television, then the rest. -->
     <method name="List">
       <arg name="sinks" type="s" direction="out"/>
     </method>

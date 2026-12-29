@@ -20,8 +20,8 @@ in_builder() {
   local ca=${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}
   CA_FILE=$ca unshare -m bash -c '
     set -e; b=$WORK/builder
-    mkdir -p $b/src $b/out $b/work
-    mount --bind "$REPO" $b/src; mount --bind "$OUT" $b/out; mount --bind "$WORK/cache" $b/work
+    mkdir -p $b/src $b/out $b/work $b/rootfs
+    mount --bind "$REPO" $b/src; mount --bind "$OUT" $b/out; mount --bind "$WORK/cache" $b/work; [ ! -d "$WORK/rootfs" ] || mount --bind "$WORK/rootfs" $b/rootfs
     mount -t proc proc $b/proc; mount --rbind /dev $b/dev; mount --rbind /sys $b/sys; mount -t tmpfs tmpfs $b/run
     cp -L /etc/resolv.conf $b/run/resolv.conf 2>/dev/null || true; cp -L "$CA_FILE" $b/run/ca.crt
     exec chroot $b env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/work LANG=C.UTF-8 VERSION="$VERSION" \
@@ -44,11 +44,12 @@ cmd_shell() { need_root; in_builder "${@:-bash}"; }
 cmd_build() { need_root; in_builder /src/tools/build-in-chroot; }
 cmd_test()  { need_root; in_builder /src/tools/test-in-chroot; }
 cmd_image() { need_root; . "$REPO/image/build.sh"; }
+cmd_pack()  { need_root; in_builder /src/image/pack; }   # repeat only the last step of image
 cmd_vm_test() { exec python3 "$REPO/tests/vm/run.py" "$@"; }
 cmd_vm() { exec python3 "$REPO/tests/vm/run.py" --interactive "$@"; }
 
 case "${1:-}" in
-  builder|build|test|image|shell|vm) c=$1; shift; "cmd_$c" "$@" ;;
+  builder|build|test|image|pack|shell|vm) c=$1; shift; "cmd_$c" "$@" ;;
   vm-test) shift; cmd_vm_test "$@" ;;
   all) "$0" builder; "$0" build; "$0" test; "$0" image; "$0" vm-test ;;
   *) echo "usage: tools/tv builder|build|test|image|vm-test|vm|shell|all"; exit 1 ;;

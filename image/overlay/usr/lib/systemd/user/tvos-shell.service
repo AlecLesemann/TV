@@ -1,0 +1,11 @@
+[Unit]
+Description=TV shell
+PartOf=tvos-session.target
+ConditionPathExists=/usr/libexec/tvos/tvos-shell
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/libexec/tvos/tvos-shell
+Restart=always
+RestartSec=500ms
+Slice=session.slice

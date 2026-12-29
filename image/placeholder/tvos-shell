@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /usr/lib/qt6/bin/qml --apptype gui /usr/share/tvos/placeholder/shell.qml

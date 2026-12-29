@@ -1,0 +1,11 @@
+[Unit]
+Description=TV settingsd
+PartOf=tvos-session.target
+ConditionPathExists=/usr/libexec/tvos/tvos-settingsd
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/libexec/tvos/tvos-settingsd
+Restart=always
+RestartSec=500ms
+Slice=session.slice

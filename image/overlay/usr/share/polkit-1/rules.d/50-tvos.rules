@@ -1,0 +1,7 @@
+// The TV user has no password and there is no authentication dialog: allow exactly what settings needs.
+polkit.addRule(function(action, subject) {
+    if (subject.user != "tv") return;
+    var prefixes = ["org.freedesktop.NetworkManager.", "org.freedesktop.login1.", "org.freedesktop.udisks2."];
+    for (var i = 0; i < prefixes.length; i++)
+        if (action.id.indexOf(prefixes[i]) == 0) return polkit.Result.YES;
+});

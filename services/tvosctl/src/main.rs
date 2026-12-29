@@ -2,7 +2,7 @@
 use anyhow::{bail, Result};
 use zbus::Connection;
 
-const USAGE: &str = "usage: tvosctl home | launch ID | close ID | apps | foreground | overlay NAME | volume DELTA | mute | get KEY | set KEY JSON";
+const USAGE: &str = "usage: tvosctl home | launch ID | close ID | apps | foreground | overlay NAME | volume DELTA | mute | power | get KEY | set KEY JSON";
 
 async fn call<B: serde::Serialize + zbus::zvariant::DynamicType>(c: &Connection, name: &str, method: &str, body: &B) -> Result<zbus::Message> {
     let path = format!("/org/tvos/{name}");
@@ -27,6 +27,18 @@ async fn main() -> Result<()> {
         ["overlay", name] => { call(&c, "Shell1", "ShowOverlay", &(name,)).await?; }
         ["volume", d] => { call(&c, "Audio1", "StepVolume", &(d.parse::<i32>()?,)).await?; }
         ["mute"] => { call(&c, "Audio1", "ToggleMute", &()).await?; }
+        // The power button does what the setting says; the menu is also the answer when settingsd is away.
+        ["power"] => {
+            let action = match call(&c, "Settings1", "Get", &("power.button_action",)).await {
+                Ok(m) => m.body().deserialize::<String>()?,
+                Err(_) => String::new(),
+            };
+            match action.as_str() {
+                "\"sleep\"" => call(&c, "Power1", "Sleep", &()).await?,
+                "\"off\"" => call(&c, "Power1", "PowerOff", &()).await?,
+                _ => call(&c, "Shell1", "ShowOverlay", &("power",)).await?,
+            };
+        }
         ["get", key] => println!("{}", call(&c, "Settings1", "Get", &(key,)).await?.body().deserialize::<String>()?),
         ["set", key, v] => { call(&c, "Settings1", "Set", &(key, v)).await?; }
         _ => bail!(USAGE),

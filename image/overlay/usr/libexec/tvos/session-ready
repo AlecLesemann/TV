@@ -1,0 +1,5 @@
+#!/bin/sh
+# Called by sway when it is ready: hands its environment to the user services and (re)starts them.
+dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \
+  QT_QPA_PLATFORM QT_WAYLAND_DISABLE_WINDOWDECORATION MOZ_ENABLE_WAYLAND XCURSOR_SIZE QSG_RHI_BACKEND LIBGL_ALWAYS_SOFTWARE
+exec systemctl --user restart tvos-session.target

@@ -71,7 +71,8 @@ Search has no central service. Each provider (`Apps1`, `Media1`) has `Search(que
 An app is a manifest (`interfaces/schema/app-manifest.json`) in `/usr/share/tvos/apps/<id>/manifest.json`, with its
 icon beside it. IDs are lower-case reverse DNS or a plain word, for example `youtube`.
 
-- `kind: native`: `exec` from the image. `kind: web`: `url` in the browser runtime. `kind: flatpak`: `ref`.
+- `kind: native`: `exec` from the image, run with `--options JSON` added. When it is already running, `Launch` brings it
+  forward and emits `OptionsReceived`. `kind: web`: `url` in the browser runtime. `kind: flatpak`: `ref`.
 - `drm`, `subscription` and `limitations` must be filled in honestly; the UI shows them.
 - "Install" for a web app creates its entry and data directory. "Uninstall" deletes both.
 
@@ -79,6 +80,11 @@ Launch: appd starts `app-<id>.service` as a transient user unit, finds the unit 
 window's PID, and moves it full-screen to workspace `app:<id>`. The shell is on workspace `home`. Launching a running
 app brings it forward. When an app exits, appd returns to `home`; on a non-zero exit it also emits
 `StateChanged(id, "crashed", reason)` and the shell shows a message.
+
+Web apps run in bubblewrap with a read-only system, their own data directory, and no D-Bus. Going home freezes them,
+except music. The browser itself is the catalogue entry `chrome` (`kind: runtime`); web apps report `needs: "chrome"`
+until it is installed. Remote navigation inside web apps is a browser extension (`services/appd/webnav`), installed by
+browser policy: D-pad focus, pointer (Menu), on-screen keyboard, player keys and Back.
 
 Browser runtime: an executable at `/usr/libexec/tvos/runtime-web`, called as
 `runtime-web --app-id ID --url URL --data-dir DIR [--user-agent UA]`. It must exec the browser in the foreground. Google

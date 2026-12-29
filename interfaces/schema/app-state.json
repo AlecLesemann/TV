@@ -43,6 +43,18 @@
     },
     "update_available": {
       "type": "boolean"
+    },
+    "installing": {
+      "type": "boolean",
+      "description": "An install, update or removal is running"
+    },
+    "allowed": {
+      "type": "boolean",
+      "description": "False when the active profile may not open it"
+    },
+    "needs": {
+      "type": "string",
+      "description": "Id of an app to install first, for example chrome"
     }
   }
 }

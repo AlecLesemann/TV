@@ -1,0 +1,29 @@
+#!/bin/sh
+# Browser runtime: runs one web app in the foreground. appd calls this inside the app's sandbox.
+# This is the only place that knows which browser is used (docs/ARCHITECTURE.md section 5).
+set -eu
+usage() { echo "usage: runtime-web --app-id ID --url URL --data-dir DIR [--user-agent UA]" >&2; exit 64; }
+id= url= dir= ua=
+while [ $# -gt 0 ]; do
+  [ $# -ge 2 ] || usage
+  case $1 in
+    --app-id) id=$2 ;; --url) url=$2 ;; --data-dir) dir=$2 ;; --user-agent) ua=$2 ;; *) usage ;;
+  esac
+  shift 2
+done
+[ -n "$id" ] && [ -n "$url" ] && [ -n "$dir" ] || usage
+
+browser=${TVOS_RUNTIMES:-/var/lib/tvos/runtimes}/chrome/chrome
+[ -x "$browser" ] || { echo "runtime-web: no browser installed" >&2; exit 69; }
+mkdir -p "$dir/chrome"
+# A lock left by a crash or power cut names a process that no longer exists. appd never runs an app twice.
+rm -f "$dir/chrome/SingletonLock" "$dir/chrome/SingletonSocket" "$dir/chrome/SingletonCookie"
+
+set -- --user-data-dir="$dir/chrome" --app="$url" --class="tvos-app-$id" --start-fullscreen \
+  --ozone-platform=wayland --password-store=basic --no-first-run --no-default-browser-check \
+  --hide-crash-restore-bubble --hide-scrollbars --autoplay-policy=no-user-gesture-required --disk-cache-size=268435456 \
+  --enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL
+[ -z "$ua" ] || set -- "$@" --user-agent="$ua"
+# TVOS_BROWSER_FLAGS: extra switches for tests and hardware quirks.
+# shellcheck disable=SC2086
+exec "$browser" "$@" ${TVOS_BROWSER_FLAGS:-}

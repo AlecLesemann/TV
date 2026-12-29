@@ -23,8 +23,10 @@
       "enum": [
         "native",
         "web",
-        "flatpak"
-      ]
+        "flatpak",
+        "runtime"
+      ],
+      "description": "runtime: a browser that web apps need; installed like an app but never opened"
     },
     "exec": {
       "type": "array",
@@ -102,6 +104,18 @@
         "type": "string"
       },
       "description": "Plain sentences shown to the user"
+    },
+    "terms": {
+      "type": "object",
+      "description": "Must be shown and accepted before Install",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      }
     },
     "search_url": {
       "type": "string",

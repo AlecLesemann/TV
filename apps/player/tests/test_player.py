@@ -45,8 +45,8 @@ class Player(unittest.TestCase):
         self.assertIsNone(t.app.poll())                      # Back only hid the controls
         t.keys("ff ff ff", 0.1); time.sleep(1.2)             # 3 x 30 s in one go
         t.shot("video-seek", 0)
-        t.keys("ok"); time.sleep(0.5)
-        at = self.pos(film)
+        t.keys("ok")
+        at = t.wait(lambda: self.pos(film), "the position to be saved", 6)
         self.assertTrue(89 < at < 105, at)
         t.keys("back"); self.leaves()
         self.assertEqual([i["title"] for i in t.media("ContinueWatching", 5)], ["Test Pattern"])
@@ -82,6 +82,17 @@ class Player(unittest.TestCase):
         t.keys("menu"); time.sleep(0.5); t.shot("video-options", 0)
         t.keys("back"); time.sleep(0.3)
         self.assertIsNone(t.app.poll())
+        t.set("subtitles.enabled", False)
+
+    def test_2b_fast_keys(self):
+        """No key is lost, however fast they come."""
+        import json
+        t.set("subtitles.enabled", False)
+        self.open(self.item("cat:movies", "Test Pattern"), restart=True); t.wait(bars, "the picture"); time.sleep(0.5)
+        k = lambda names: [x for n in names.split() for x in ("-k", tv.KEYS[n])]
+        subprocess.run(["wtype", *k("up right right ok down down ok")], env=t.env, check=True)
+        t.wait(lambda: json.loads(t.get("subtitles.enabled")) is True, "the subtitles to be on", 6)
+        self.assertEqual(json.loads(t.get("subtitles.language")), "fra")
         t.set("subtitles.enabled", False)
 
     def test_3_formats(self):
@@ -129,6 +140,21 @@ class Player(unittest.TestCase):
         t.keys("next"); t.wait(lambda: t.media("Recent", 1)[0]["title"] == "Tone 550", "the song after that", 6)
         t.keys("back"); self.leaves()
         self.assertNotIn("Tone 550", [i["title"] for i in t.media("ContinueWatching", 20)])
+
+    def test_6b_songs_of_equal_length(self):
+        """The player learns the length of every song, also when it equals the one before."""
+        import json
+        album = t.items("cat:music")[0]
+        a, b = [x for x in t.items(album["id"]) if x["title"] in ("Tone 440", "Tone 550")]
+        self.open(a, parent=album["id"]); t.wait(lambda: t.media("Recent", 1)[0]["id"] == a["id"], "the first song")
+        missed = 0
+        for n in range(24):
+            x = (b, a)[n % 2]
+            t.apps.OptionsReceived("player", json.dumps({"media": x["id"], "parent": album["id"]}))
+            try: t.wait(lambda: t.media("Recent", 1)[0]["id"] == x["id"], "song", 1.7)
+            except AssertionError: missed += 1
+        self.assertEqual(missed, 0)
+        t.keys("back"); self.leaves()
 
     def test_7_photos(self):
         ph = t.items("cat:photos")

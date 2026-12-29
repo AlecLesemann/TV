@@ -79,6 +79,7 @@ fn path_of(v: Option<&OwnedValue>) -> Option<OwnedObjectPath> {
 struct Volume {
     block: String,
     drive: String,
+    uuid: String,
     mounts: Vec<PathBuf>,
     label: String,
     size: u64,
@@ -108,7 +109,7 @@ fn volumes(o: &Objects) -> Vec<Volume> {
         let label = prop::<String>(b, "IdLabel").filter(|l| !l.is_empty());
         let model = format!("{} {}", prop::<String>(d, "Vendor").unwrap_or_default(), prop::<String>(d, "Model").unwrap_or_default());
         let label = label.unwrap_or_else(|| if model.trim().is_empty() { "USB drive".into() } else { model.trim().into() });
-        out.push(Volume { block: path.to_string(), drive: drive.to_string(), mounts, label, size: prop::<u64>(b, "Size").unwrap_or(0) });
+        out.push(Volume { block: path.to_string(), drive: drive.to_string(), uuid: prop::<String>(b, "IdUUID").unwrap_or_default().to_lowercase(), mounts, label, size: prop::<u64>(b, "Size").unwrap_or(0) });
     }
     out.sort_by(|a, b| a.block.cmp(&b.block));
     out
@@ -173,6 +174,12 @@ impl Storage {
         let all = volumes(&o);
         let drive = all.iter().find(|v| v.block == id).map(|v| v.drive.clone()).ok_or_else(|| Error::NotFound("no such drive".into()))?;
         let options = || std::collections::HashMap::<&str, V>::new();
+        // The media library mounts drives, and would mount this one again unless it is told.
+        for v in all.iter().filter(|v| v.drive == drive && !v.uuid.is_empty()) {
+            const M: &str = "org.tvos.Media1";
+            let _ = self.ctx.session.call_method(Some(M), "/org/tvos/Media1", Some(M), "Eject", &(format!("usb-{}", v.uuid),)).await;
+        }
+        let all = volumes(&objects(sys, UDISKS, "/org/freedesktop/UDisks2").await.map_err(failed)?);
         // Every partition of the same stick.
         for v in all.iter().filter(|v| v.drive == drive && !v.mounts.is_empty()) {
             call(sys, UDISKS, &v.block, FS, "Unmount", &(options(),)).await.map_err(|e| {

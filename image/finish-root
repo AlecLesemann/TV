@@ -3,7 +3,7 @@ systemd-sysusers
 systemctl preset-all -q
 systemctl --global preset-all -q
 systemctl set-default -q multi-user.target
-systemctl mask -q getty@tty1.service systemd-firstboot.service apt-daily.timer apt-daily-upgrade.timer
+systemctl mask -q getty@tty1.service systemd-firstboot.service systemd-binfmt.service proc-sys-fs-binfmt_misc.automount apt-daily.timer apt-daily-upgrade.timer
 kver=$(ls /usr/lib/modules | sort -V | tail -1)
 depmod "$kver"
 # Compiling Ubuntu's ~150 AppArmor profiles would delay every boot, as the root is read-only and has no cache.

@@ -245,6 +245,7 @@ void MpvPlayer::load(const QString &url, const QVariantMap &headers, const QVari
     m_duration = 0;
     m_dropped = 0;
     m_opening = true;
+    m_begun = false;
     emit positionChanged();
     emit durationChanged();
     emit droppedChanged();
@@ -321,14 +322,20 @@ void MpvPlayer::processEvents()
         }
         case MPV_EVENT_FILE_LOADED:
             m_loaded = true;
+            // mpv reports a property only when it differs, so a file as long as the one before may never announce it.
+            m_duration = get(u"duration"_s).toDouble();
+            emit durationChanged();
             emit loadedChanged();
             for (const QVariant &s : std::as_const(m_subtitles)) {
                 const QVariantMap m = s.toMap();
                 command(QVariantList{u"sub-add"_s, m[u"url"_s], u"auto"_s, m[u"title"_s], m[u"language"_s]});
             }
             break;
+        case MPV_EVENT_START_FILE:
+            m_begun = true;
+            break;
         case MPV_EVENT_PLAYBACK_RESTART:
-            if (m_opening) {
+            if (m_opening && m_begun) {   // not a late one from the file before
                 m_opening = false;
                 emit bufferingChanged();
                 emit started();

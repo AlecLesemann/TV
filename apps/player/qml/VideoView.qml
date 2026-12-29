@@ -97,7 +97,7 @@ FocusScope {
         id: bar
         anchors.fill: parent
         opacity: root.shown || root.seekOnly ? 1 : 0
-        visible: opacity > 0
+        visible: root.shown || root.seekOnly || opacity > 0   // at once: key navigation skips invisible items
         Behavior on opacity { NumberAnimation { duration: Theme.normal } }
         Rectangle {
             anchors { left: parent.left; right: parent.right; top: parent.top }

@@ -77,6 +77,7 @@ private:
     QPointer<QQuickWindow> m_window;
     double m_position = 0, m_duration = 0;
     bool m_paused = false, m_loaded = false, m_opening = false, m_waiting = false;
+    bool m_begun = false;                  // mpv has moved on to the file asked for
     QVariantList m_tracks, m_chapters, m_subtitles;
     QVariantMap m_video;
     int m_dropped = 0;

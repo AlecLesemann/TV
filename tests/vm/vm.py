@@ -4,6 +4,7 @@ import json, os, re, shutil, socket, subprocess, tempfile, time
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.environ.get("TVOS_OUT", os.path.join(REPO, "out"))
 OVMF = "/usr/share/OVMF/OVMF_CODE_4M.fd", "/usr/share/OVMF/OVMF_VARS_4M.fd"
+GPU = os.environ.get("TVOS_VM_GPU", "virtio-gpu-pci")   # bochs-display survives sleep, virtio-gpu does not
 KVM = os.access("/dev/kvm", os.W_OK)
 
 
@@ -17,7 +18,7 @@ class VM:
             shutil.copy(OVMF[1], self.nvram)
         qmp, ser = (os.path.join(self.dir, n) for n in ("qmp", "serial"))
         cmd = ["qemu-system-x86_64", "-machine", "q35", "-m", str(memory), "-smp", str(min(4, os.cpu_count())),
-               "-display", "none", "-vga", "none", "-device", f"virtio-gpu-pci,xres={size[0]},yres={size[1]}",
+               "-display", "none", "-vga", "none", "-device", f"{GPU},xres={size[0]},yres={size[1]}",
                "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF[0]}", "-drive", f"if=pflash,format=raw,file={self.nvram}",
                "-device", "qemu-xhci", "-device", "usb-kbd", "-nic", "user,model=virtio-net-pci",
                "-audiodev", "none,id=a", "-device", "intel-hda", "-device", "hda-duplex,audiodev=a",
@@ -111,7 +112,7 @@ class VM:
         """Run a command as the TV user, inside the session."""
         q = cmd.replace("'", "'\\''")
         return self.sh(f"runuser -u tv -- env XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus "
-                       f"sh -c 'export SWAYSOCK=$(ls /run/user/1000/sway-ipc.*.sock 2>/dev/null | head -1) WAYLAND_DISPLAY=wayland-1; {q}'", **k)
+                       f"sh -c 'export SWAYSOCK=$(ls -t /run/user/1000/sway-ipc.*.sock 2>/dev/null | head -1) WAYLAND_DISPLAY=wayland-1; {q}'", **k)
 
     def until(self, cmd, pattern, timeout=120, user=False, every=1):
         end, out = time.time() + timeout, ""

@@ -16,7 +16,7 @@ mkfs.erofs -zlz4hc,9 -C65536 --workers=$(nproc) --quiet -T0 -L tvos \
 uki() { # output, extra command line
   ukify build --linux=/out/boot/vmlinuz --initrd=/out/boot/initrd --os-release=@/rootfs/usr/lib/os-release \
     --stub=/usr/lib/systemd/boot/efi/linuxx64.efi.stub --output="$1" \
-    --cmdline="root=PARTLABEL=$name rootfstype=erofs ro systemd.machine_id=firmware rd.shell=0 rd.emergency=reboot panic=10 systemd.default_device_timeout_sec=45 quiet loglevel=3 rd.systemd.show_status=false systemd.show_status=false vt.global_cursor_default=0 $2" >/dev/null
+    --cmdline="root=PARTLABEL=$name rootfstype=erofs ro systemd.machine_id=firmware rd.shell=0 rd.emergency=reboot rd.retry=30 rd.timeout=45 panic=10 systemd.default_device_timeout_sec=45 quiet loglevel=3 rd.systemd.show_status=false systemd.show_status=false vt.global_cursor_default=0 $2" >/dev/null
 }
 uki /out/$name.efi ""
 # A version that cannot start restarts, so that boot counting can return to the previous one.

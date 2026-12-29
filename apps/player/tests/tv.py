@@ -1,6 +1,6 @@
 """Private TV for tests: a headless sway, the real tvos-mediad and tvos-settingsd, and stand-ins for Apps1 and Power1.
 Needs sway, grim, wtype, ffmpeg, python3-dbus and python3-gi."""
-import atexit, json, os, shutil, subprocess, sys, tempfile, threading, time
+import re, atexit, json, os, shutil, subprocess, sys, tempfile, threading, time
 import dbus, dbus.service, dbus.mainloop.glib
 from gi.repository import GLib
 
@@ -59,13 +59,13 @@ class Apps(dbus.service.Object):
     def ForegroundChanged(self, i): pass
 
 
-class Power(dbus.service.Object):
-    held = set(); n = 0
-    def __init__(self, bus): super().__init__(dbus.service.BusName("org.tvos.Power1", bus), "/org/tvos/Power1")
-    @dbus.service.method("org.tvos.Power1", in_signature="ss", out_signature="u")
-    def Inhibit(self, a, b): Power.n += 1; self.held.add(Power.n); return Power.n
-    @dbus.service.method("org.tvos.Power1", in_signature="u")
-    def Release(self, c): self.held.discard(int(c))
+class Power:
+    """Whether the player holds the screensaver off, from its calls to the real power service."""
+    def __init__(self, tv): self.tv = tv; self.seen = 0
+    def calls(self): return re.findall(r"member=(Inhibit|Release)", self.tv.log("power")[self.seen:])
+    def forget(self): self.seen = len(self.tv.log("power"))
+    @property
+    def held(self): c = self.calls(); return c.count("Inhibit") > c.count("Release")
 
 
 class Tv:
@@ -80,7 +80,8 @@ class Tv:
         self.wait(lambda: os.path.exists(self.dir + "/bus"), "bus")
         dbus.mainloop.glib.threads_init()
         serving = dbus.bus.BusConnection(a, mainloop=dbus.mainloop.glib.DBusGMainLoop())
-        self.apps, self.power = Apps(serving), Power(serving)
+        self.apps, self.power = Apps(serving), Power(self)
+        self.spawn(["stdbuf", "-oL", "dbus-monitor", "--address", a, "type='method_call',interface='org.tvos.Power1'"], "power")
         threading.Thread(target=GLib.MainLoop().run, daemon=True).start()
         self.bus = dbus.bus.BusConnection(a)
         self.spawn([BIN + "/tvos-settingsd"], "settingsd"); self.spawn([BIN + "/tvos-mediad"], "mediad")

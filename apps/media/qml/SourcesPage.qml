@@ -12,7 +12,7 @@ FocusScope {
     TvText { x: Theme.marginX; y: Theme.marginY + 76; muted: true; text: "USB drives appear here by themselves when you plug them in." }
 
     readonly property var rows: Library.sources.concat([{kind: "add"}])
-    ListView {
+    TvList {
         id: list
         x: Theme.marginX - 20; y: 210
         width: 1200; height: parent.height - y - Theme.marginY
@@ -20,7 +20,6 @@ FocusScope {
         model: root.rows.length
         spacing: 10
         clip: true
-        keyNavigationEnabled: true
         delegate: SettingRow {
             required property int index
             readonly property var entry: root.rows[index] || ({})

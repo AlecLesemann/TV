@@ -23,7 +23,7 @@ class Player(unittest.TestCase):
     def setUp(self): t.apps.launched.clear()
     def tearDown(self):
         if t.app.poll() is None: t.app.kill(); t.app.wait()
-        t.power.held.clear()
+        t.power.forget()
         errors = [l for l in t.log("player").splitlines() if any(w in l for w in ("TypeError", "ReferenceError", "is not defined", "Unable to assign", "Unknown icon", "Binding loop"))]
         self.assertEqual(errors, [])
     def item(self, parent, title): return next(i for i in t.items(parent) if i["title"] == title)

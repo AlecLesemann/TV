@@ -55,13 +55,12 @@ FocusScope {
     TvText { id: title; x: Theme.marginX; y: Theme.marginY; width: parent.width - 2 * x; kind: "title"; text: root.show.title }
     TvText { x: Theme.marginX; anchors.top: title.bottom; width: 1100; muted: true; wrapMode: Text.WordWrap; maximumLineCount: 2; text: root.show.overview || "" }
 
-    ListView {
+    TvList {
         id: seasonList
         x: Theme.marginX - 20; y: 240
         width: 380; height: parent.height - y
         model: root.seasons
         spacing: 8
-        keyNavigationEnabled: true
         currentIndex: root.season
         delegate: SettingRow {
             required property int index
@@ -75,14 +74,13 @@ FocusScope {
         }
         Keys.onRightPressed: if (root.episodes.length) list.forceActiveFocus()
     }
-    ListView {
+    TvList {
         id: list
         anchors { left: seasonList.right; leftMargin: 56; right: parent.right; rightMargin: Theme.marginX; top: seasonList.top; bottom: parent.bottom }
         focus: true
         model: root.episodes.length
         spacing: 16
         clip: true
-        keyNavigationEnabled: true
         highlightMoveDuration: Theme.normal
         preferredHighlightBegin: 0; preferredHighlightEnd: height - 200
         highlightRangeMode: ListView.ApplyRange

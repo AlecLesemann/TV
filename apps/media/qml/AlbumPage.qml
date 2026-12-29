@@ -32,14 +32,13 @@ FocusScope {
             TvButton { id: shuffle; icon: "shuffle"; text: "Shuffle"; enabled: root.tracks.length > 0; onActivated: Library.play(root.tracks[Math.floor(Math.random() * root.tracks.length)], root.item.id, {shuffle: true}) }
         }
     }
-    ListView {
+    TvList {
         id: list
         anchors { left: parent.left; leftMargin: Theme.marginX + 570; right: parent.right; rightMargin: Theme.marginX; top: parent.top; topMargin: Theme.marginY; bottom: parent.bottom; bottomMargin: Theme.marginY }
         focus: true
         model: root.tracks
         spacing: 6
         clip: true
-        keyNavigationEnabled: true
         highlightMoveDuration: Theme.fast
         Keys.onLeftPressed: play.forceActiveFocus()
         delegate: SettingRow {

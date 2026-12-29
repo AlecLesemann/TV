@@ -5,7 +5,7 @@ import TV.UI
 FocusScope {
     id: root
     required property var app
-    property var rows: []                  // {title, items, parent, more}
+    property var rows: []                  // {id, title, items, parent}
     property bool loaded: false
     property var here: null
     readonly property bool empty: loaded && rows.length === 0
@@ -19,11 +19,12 @@ FocusScope {
             const done = () => {
                 if (--left > 0) return
                 const next = []
-                if (found.resume && found.resume.length) next.push({title: "Continue watching", items: found.resume, parent: ""})
-                for (const c of top.items) if (c.id.startsWith("cat:") && found[c.id]) next.push({title: c.title, items: found[c.id].items, parent: c.id, more: found[c.id].total > found[c.id].items.length ? c : null})
+                const add = (id, title, items, parent, all) => next.push({id: id, title: title, parent: parent, items: all ? items.concat([{id: "more", title: "See all", all: all}]) : items})
+                if (found.resume && found.resume.length) add("resume", "Continue watching", found.resume, "")
+                for (const c of top.items) if (c.id.startsWith("cat:") && found[c.id]) add(c.id, c.title, found[c.id].items, c.id, found[c.id].total > found[c.id].items.length ? c : null)
                 const places = top.items.filter(i => i.id.startsWith("src:"))
-                if (places.length) next.push({title: "Places", items: places, parent: ""})
-                if (JSON.stringify(next) !== JSON.stringify(rows)) rows = next
+                if (places.length) add("places", "Places", places, "")
+                rows = next
                 loaded = true
             }
             s.json("ContinueWatching", [20], (r, e) => { found.resume = e ? [] : r; done() })
@@ -59,16 +60,14 @@ FocusScope {
         onActivated: root.app.openSources()
         Keys.onDownPressed: list.forceActiveFocus()
     }
-    // Rows are kept when the content changes, so that the focus stays where it was.
-    ListView {
+    TvList {
         id: list
         anchors { fill: parent; topMargin: 170 }
         focus: true
         visible: !root.empty
-        model: root.rows.length
+        model: KeyedModel { items: root.rows }
         spacing: 40
         cacheBuffer: 1200
-        keyNavigationEnabled: true
         preferredHighlightBegin: 0
         preferredHighlightEnd: 480
         highlightRangeMode: ListView.ApplyRange
@@ -78,22 +77,23 @@ FocusScope {
         delegate: ContentRow {
             id: row
             required property int index
-            readonly property var entry: root.rows[index] || ({title: "", items: []})
+            required property var modelData
+            readonly property var entry: modelData
             readonly property string shape: entry.items.length ? Library.shape(entry.items[0]) : "wide"
-            readonly property int cards: entry.items.length + (entry.more ? 1 : 0)
             width: root.width      // not list.width: ContentRow has its own `list`
             title: entry.title
             itemHeight: (shape === "square" ? 260 : shape === "poster" ? 330 : 216) + 20 + Theme.caption * 2.6
-            model: cards
+            items: entry.items
             delegate: MediaCard {
                 id: card
                 required property int index
-                readonly property bool isMore: index >= row.entry.items.length
-                item: isMore ? null : row.entry.items[index]
+                required property var modelData
+                readonly property bool isMore: modelData.id === "more"
+                item: isMore ? null : modelData
                 shape: row.shape
                 title: isMore ? "See all" : item ? item.title : ""
                 icon: isMore ? "arrow-right" : item && item.id.startsWith("src:") ? Library.sourceIcon(item.source.split("-")[0]) : item ? Library.icon(item) : ""
-                onActivated: root.app.show(isMore ? row.entry.more : item, row.entry.parent)
+                onActivated: root.app.show(isMore ? modelData.all : item, row.entry.parent)
                 onMenuRequested: root.app.menu(item, row.entry.parent)
                 onFocusedChanged: if (focused) root.here = item
             }

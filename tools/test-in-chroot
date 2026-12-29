@@ -1,0 +1,4 @@
+#!/bin/sh
+set -e
+cargo test --release --manifest-path services/Cargo.toml
+[ -d /work/qt ] && QT_QPA_PLATFORM=offscreen ctest --test-dir /work/qt --output-on-failure

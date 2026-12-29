@@ -1,0 +1,55 @@
+#!/bin/bash
+# Entry point for building and testing SmartTV OS. See docs/ARCHITECTURE.md section 10.
+set -euo pipefail
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+WORK=${TVOS_WORK:-/var/tmp/tvos-work}      # builder chroot, caches, compiler output
+OUT=${TVOS_OUT:-$REPO/out}
+MIRROR=${TVOS_MIRROR:-http://archive.ubuntu.com/ubuntu}
+SECURITY=${TVOS_SECURITY:-http://security.ubuntu.com/ubuntu}
+SUITE=resolute
+VERSION=$(cat "$REPO/image/version")
+export REPO WORK OUT MIRROR SECURITY SUITE VERSION
+SOURCES=("deb $MIRROR $SUITE main universe" "deb $MIRROR $SUITE-updates main universe" "deb $SECURITY $SUITE-security main universe")
+die() { echo "tv: $*" >&2; exit 1; }
+need_root() { [ "$(id -u)" = 0 ] || die "run this as root"; }
+
+# Run a command in the builder with the repository at /src, output at /out, caches at /work.
+in_builder() {
+  [ -e "$WORK/builder/.ready" ] || die "run 'tools/tv builder' first"
+  mkdir -p "$OUT" "$WORK/cache"
+  local ca=${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}
+  CA_FILE=$ca unshare -m bash -c '
+    set -e; b=$WORK/builder
+    mkdir -p $b/src $b/out $b/work
+    mount --bind "$REPO" $b/src; mount --bind "$OUT" $b/out; mount --bind "$WORK/cache" $b/work
+    mount -t proc proc $b/proc; mount --rbind /dev $b/dev; mount --rbind /sys $b/sys; mount -t tmpfs tmpfs $b/run
+    cp -L /etc/resolv.conf $b/run/resolv.conf 2>/dev/null || true; cp -L "$CA_FILE" $b/run/ca.crt
+    exec chroot $b env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/work LANG=C.UTF-8 VERSION="$VERSION" \
+      ${https_proxy:+https_proxy=$https_proxy} ${no_proxy:+no_proxy=$no_proxy} \
+      CARGO_HOME=/work/cargo CARGO_TARGET_DIR=/work/target CARGO_HTTP_CAINFO=/run/ca.crt SSL_CERT_FILE=/run/ca.crt \
+      sh -c "cd /src && exec \"\$@\"" sh "$@"' bash "$@"
+}
+
+cmd_builder() {
+  need_root
+  local want; want=$(sha256sum "$REPO/image/builder-packages.list" | cut -c1-16)
+  [ "$(cat "$WORK/builder/.ready" 2>/dev/null)" = "$want" ] && { echo "builder is up to date"; return; }
+  command -v mmdebstrap >/dev/null || die "install mmdebstrap and ubuntu-keyring"
+  mkdir -p "$WORK"; rm -rf --one-file-system "$WORK/builder"
+  mmdebstrap --variant=minbase --include="$(grep -v '^#' "$REPO/image/builder-packages.list" | xargs | tr ' ' ,)" \
+    $SUITE "$WORK/builder" "${SOURCES[@]}"
+  echo "$want" > "$WORK/builder/.ready"
+}
+cmd_shell() { need_root; in_builder "${@:-bash}"; }
+cmd_build() { need_root; in_builder /src/tools/build-in-chroot; }
+cmd_test()  { need_root; in_builder /src/tools/test-in-chroot; }
+cmd_image() { need_root; . "$REPO/image/build.sh"; }
+cmd_vm_test() { exec python3 "$REPO/tests/vm/run.py" "$@"; }
+cmd_vm() { exec python3 "$REPO/tests/vm/run.py" --interactive "$@"; }
+
+case "${1:-}" in
+  builder|build|test|image|shell|vm) c=$1; shift; "cmd_$c" "$@" ;;
+  vm-test) shift; cmd_vm_test "$@" ;;
+  all) "$0" builder; "$0" build; "$0" test; "$0" image; "$0" vm-test ;;
+  *) echo "usage: tools/tv builder|build|test|image|vm-test|vm|shell|all"; exit 1 ;;
+esac

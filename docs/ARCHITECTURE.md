@@ -158,6 +158,11 @@ the shell then starts the installer instead of home.
 
 Everything runs from local scripts, with no hosted CI. `tools/tv` is the entry point:
 
+Integration: `main` is what the image is built from. Commit to your own directories, rebase, and push to `main`, or push
+a branch and ask the image thread to merge it. `tools/tv build` and `tools/tv test` must pass first. Add run-time packages
+to `image/packages.list` under your area's heading and build packages to `image/builder-packages.list`. Files for the
+root filesystem go in `image/overlay/`, or are installed by CMake.
+
 | Command | Does |
 |---|---|
 | `tools/tv builder` | Creates the Ubuntu 26.04 build chroot (once) |

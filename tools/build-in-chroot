@@ -1,0 +1,16 @@
+#!/bin/sh
+# Compiles everything and installs it into /out/stage. Every services/*d crate's binaries go to /usr/libexec/tvos.
+set -e
+rm -rf /out/stage; mkdir -p /out/stage/usr/bin /out/stage/usr/libexec/tvos
+cargo build --release --manifest-path services/Cargo.toml
+cargo metadata --no-deps --format-version 1 --manifest-path services/Cargo.toml | python3 -c '
+import json,sys
+for p in json.load(sys.stdin)["packages"]:
+    for t in p["targets"]:
+        if "bin" in t["kind"]: print(t["name"])' | while read -r b; do
+  case $b in tvosctl) d=usr/bin;; *) d=usr/libexec/tvos;; esac
+  install -s -m755 "/work/target/release/$b" "/out/stage/$d/"
+done
+cmake -S . -B /work/qt -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build /work/qt
+DESTDIR=/out/stage cmake --install /work/qt --strip

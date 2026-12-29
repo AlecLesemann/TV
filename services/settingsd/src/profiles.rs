@@ -122,7 +122,7 @@ impl Profiles {
     pub fn open(path: PathBuf) -> Self {
         let mut file: File = load_json(&path);
         if file.profiles.is_empty() {
-            let fields = object(r##"{"name":"Me","avatar":"1","color":"#4f8cff","kids":false}"##).unwrap();
+            let fields = object(r##"{"name":"Me","color":"#4f8cff","kids":false}"##).unwrap();
             file.profiles.push(Profile { id: "default".into(), fields, pin_hash: None });
         }
         if !file.profiles.iter().any(|p| p.id == file.active) {

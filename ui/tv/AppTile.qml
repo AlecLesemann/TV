@@ -25,12 +25,15 @@ Focusable {
         Behavior on scale { NumberAnimation { duration: Theme.fast; easing.type: Theme.easing } }
         FocusRing { shown: root.focused }
         Rectangle {
+            id: tile
             anchors.fill: parent
             radius: Theme.radius
             visible: !banner.ready
+            // Flat behind an icon: many services' logos are squares of this same colour, and shading would show their edges.
+            readonly property bool flat: icon.status === Image.Ready
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.lighter(root.tint, 1.12) }
-                GradientStop { position: 1; color: Qt.darker(root.tint, 1.35) }
+                GradientStop { position: 0; color: tile.flat ? root.tint : Qt.lighter(root.tint, 1.12) }
+                GradientStop { position: 1; color: tile.flat ? root.tint : Qt.darker(root.tint, 1.35) }
             }
         }
         RoundedImage { id: banner; anchors.fill: parent; source: root.url(root.app.banner_path) }

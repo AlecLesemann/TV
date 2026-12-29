@@ -46,18 +46,20 @@ public:
 // TVOS_TRACE=1 logs the focused item, the time from each key press to the next frame shown, and slow frames.
 void trace(QQuickWindow *window)
 {
-    auto *poll = new QTimer(window);
-    QObject::connect(poll, &QTimer::timeout, window, [window, last = QString()]() mutable {
+    auto report = [window, last = std::make_shared<QString>()] {
         QQuickItem *item = window->activeFocusItem();
         QString name;
         for (QQuickItem *i = item; i && name.isEmpty(); i = i->parentItem())
             name = QQmlProperty(i, u"Accessible.name"_s, qmlContext(i)).read().toString();
         const QString type = item ? QString::fromLatin1(item->metaObject()->className()).section(u'_', 0, 0) : u"none"_s;
         const QString line = window->title() + u'|' + type + u'|' + name;
-        if (window->isActive() && line != last)
+        if (window->isActive() && line != *last)
             qInfo("trace focus %s", qPrintable(line));
-        last = window->isActive() ? line : QString();
-    });
+        *last = window->isActive() ? line : QString();
+    };
+    QObject::connect(window, &QQuickWindow::activeFocusItemChanged, window, report, Qt::QueuedConnection);
+    auto *poll = new QTimer(window); // the focused item's name can change too
+    QObject::connect(poll, &QTimer::timeout, window, report);
     poll->start(40);
     struct State { QElapsedTimer key, frame; bool waiting = false, drawn = false; };
     auto state = std::make_shared<State>();

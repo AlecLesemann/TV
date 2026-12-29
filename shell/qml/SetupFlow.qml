@@ -327,47 +327,53 @@ Modal {
                 root.next()
             }
             Component.onCompleted: grid.focus = true
-            GridView {
-                id: grid
-                readonly property int columns: 5
-                x: Theme.marginX * 1.5 - 14
+            // Clips scrolled rows, with room at the sides for the enlarged tile and its ring.
+            Item {
+                x: Theme.marginX * 1.5 - 30
                 y: pick.contentTop
-                width: parent.width - 2 * Theme.marginX * 1.5 + 28
+                width: parent.width - 2 * Theme.marginX * 1.5 + 60
                 height: pick.contentHeight
-                topMargin: 14
                 clip: true
-                cellWidth: Math.floor(width / columns)
-                cellHeight: (cellWidth - 28) * 9 / 16 + 54 + 28
-                boundsBehavior: Flickable.StopAtBounds
-                highlightMoveDuration: Theme.fast
-                keyNavigationEnabled: true
-                model: KeyedModel { items: root.choices }
-                Keys.onDownPressed: pick.primary.forceActiveFocus()
-                delegate: FocusScope {
-                    id: cell
-                    required property int index
-                    required property var modelData
-                    readonly property bool on: root.picked[modelData.id] === true
-                    width: grid.cellWidth
-                    height: grid.cellHeight
-                    AppTile {
-                        id: choice
-                        focus: true
-                        x: 14
-                        width: parent.width - 28
-                        hasMenu: false
-                        app: Object.assign({}, cell.modelData, {state: "", installed: true})
-                        Accessible.name: cell.modelData.name + (cell.on ? ", chosen" : "")
-                        onActiveFocusChanged: if (activeFocus) grid.currentIndex = cell.index
-                        onActivated: { const p = Object.assign({}, root.picked); p[cell.modelData.id] = !cell.on; root.picked = p }
-                        Rectangle {
-                            x: parent.width - width - 12
-                            y: 12
-                            width: 44; height: 44; radius: 22
-                            color: cell.on ? Theme.accent : "#99060810"
-                            border.width: cell.on ? 0 : 3
-                            border.color: "#ccffffff"
-                            Icon { visible: cell.on; anchors.centerIn: parent; name: "check"; size: 28; color: Theme.accentText }
+                GridView {
+                    id: grid
+                    readonly property int columns: 5
+                    x: 16
+                    width: parent.width - 32
+                    height: parent.height
+                    topMargin: 14
+                    cellWidth: Math.floor(width / columns)
+                    cellHeight: (cellWidth - 28) * 9 / 16 + 54 + 28
+                    boundsBehavior: Flickable.StopAtBounds
+                    highlightMoveDuration: Theme.fast
+                    keyNavigationEnabled: true
+                    model: KeyedModel { items: root.choices }
+                    Keys.onDownPressed: pick.primary.forceActiveFocus()
+                    delegate: FocusScope {
+                        id: cell
+                        required property int index
+                        required property var modelData
+                        readonly property bool on: root.picked[modelData.id] === true
+                        width: grid.cellWidth
+                        height: grid.cellHeight
+                        AppTile {
+                            id: choice
+                            focus: true
+                            x: 14
+                            width: parent.width - 28
+                            hasMenu: false
+                            app: Object.assign({}, cell.modelData, {state: "", installed: true})
+                            Accessible.name: cell.modelData.name + (cell.on ? ", chosen" : "")
+                            onActiveFocusChanged: if (activeFocus) grid.currentIndex = cell.index
+                            onActivated: { const p = Object.assign({}, root.picked); p[cell.modelData.id] = !cell.on; root.picked = p }
+                            Rectangle {
+                                x: parent.width - width - 12
+                                y: 12
+                                width: 44; height: 44; radius: 22
+                                color: cell.on ? Theme.accent : "#99060810"
+                                border.width: cell.on ? 0 : 3
+                                border.color: "#ccffffff"
+                                Icon { visible: cell.on; anchors.centerIn: parent; name: "check"; size: 28; color: Theme.accentText }
+                            }
                         }
                     }
                 }

@@ -16,5 +16,17 @@
   ],
   "icon": "icon.svg",
   "banner": "banner.svg",
-  "color": "#123a8c"
+  "color": "#123a8c",
+  "logo": {
+    "color": "#053346",
+    "sources": [
+      {
+        "url": "https://static-assets.bamgrid.com/product/disneyplus/favicons/msftpwa-512x512-aurora.b544236c6734eb78083b1f4f31d6f873.png"
+      },
+      {
+        "url": "https://www.disneyplus.com/",
+        "find": "apple-touch-icon"
+      }
+    ]
+  }
 }

@@ -17,5 +17,14 @@
   "search_url": "https://www.netflix.com/search?q={query}",
   "icon": "icon.svg",
   "banner": "banner.svg",
-  "color": "#2a0a0d"
+  "color": "#2a0a0d",
+  "logo": {
+    "color": "#000000",
+    "sources": [
+      {
+        "url": "https://www.netflix.com/",
+        "find": "svg.n-logo-svg"
+      }
+    ]
+  }
 }

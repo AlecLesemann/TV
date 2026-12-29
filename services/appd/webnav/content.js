@@ -616,7 +616,7 @@
       return (await navigator.mediaCapabilities.decodingInfo({ type: "media-source", video })).powerEfficient;
     };
     const [h264, vp9] = await Promise.all([efficient("avc1.64002a"), efficient("vp09.00.41.08")]);
-    send({ type: "codecs", h264, vp9, height: screen.height * devicePixelRatio });
+    send({ type: "codecs", h264, vp9, height: innerHeight * devicePixelRatio });
   }
   if (TOP && rules.lightCodecs) reportCodecs().catch(() => {});
 

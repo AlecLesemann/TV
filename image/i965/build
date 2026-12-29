@@ -1,0 +1,26 @@
+#!/bin/sh
+# Builds the Intel i965 video driver with two fixes that let Chrome decode H.264 on 4th generation (Haswell) graphics,
+# such as the OptiPlex 3020. Usage: build WORKDIR DESTDIR. Installs to /usr/lib/tvos/dri so that only programs started
+# with LIBVA_DRIVERS_PATH=/usr/lib/tvos/dri:/usr/lib/x86_64-linux-gnu/dri use it; everything else keeps Ubuntu's driver.
+# Patches: https://github.com/adam-waldenberg/i965-chrome-vaapi (driver licence: MIT).
+set -e
+here=$(cd "$(dirname "$0")" && pwd); work=$1; dest=$2
+pool=${TVOS_MIRROR:-http://archive.ubuntu.com/ubuntu}/pool/universe/i/intel-vaapi-driver
+orig=intel-vaapi-driver_2.4.1+dfsg1.orig.tar.xz; deb=intel-vaapi-driver_2.4.1+dfsg1-2build1.debian.tar.xz
+key=$(cat "$0" "$here"/patches/* | sha256sum | cut -c1-16)
+if [ "$(cat "$work/key" 2>/dev/null)" != "$key" ]; then
+  mkdir -p "$work"; cd "$work"; rm -rf src key
+  for f in "$orig" "$deb"; do [ -f "$f" ] || curl -fsSL -o "$f" "$pool/$f"; done
+  sha256sum -c --quiet - <<END
+c684a2190d826b032b58743a563af385c906be6d79c74aac629274cf180fd558  $orig
+c7d5272fcd304a4e15ef2e671892190fbe66ab8b2db934c7dc03e42e10e2be85  $deb
+END
+  mkdir src; tar xf "$orig" -C src --strip-components=1; tar xf "$deb" -C src; cd src
+  for p in $(grep -v '^#' debian/patches/series); do patch -p1 -s < "debian/patches/$p"; done
+  for p in "$here"/patches/*.patch; do patch -p1 -s < "$p"; done
+  autoreconf -fi >/dev/null 2>&1
+  ./configure --disable-x11 --disable-wayland >/dev/null
+  make -j"$(nproc)" >/dev/null 2>&1
+  echo "$key" > "$work/key"
+fi
+install -s -Dm755 "$work/src/src/.libs/i965_drv_video.so" "$dest/usr/lib/tvos/dri/i965_drv_video.so"

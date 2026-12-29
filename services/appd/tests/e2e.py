@@ -155,7 +155,7 @@ def start_services():
     web = dict(kind="web", category="video", url=SITE + "/index.html", keymap="web", preinstalled=True)
     manifests = {
         "site": dict(web, name="Test Site", description="A page for tests", search_url=SITE + "/done.html?q={query}"),
-        "form": dict(web, name="Form", icon="i.svg", banner="b.svg", logo={"url": SITE + "/logo.svg", "color": "#010203"}, url=SITE + "/form.html"),
+        "form": dict(web, name="Form", icon="i.svg", banner="b.svg", logo={"color": "#010203", "sources": [{"url": SITE + "/missing.png"}, {"url": SITE + "/index.html"}, {"url": SITE + "/logo.svg"}]}, url=SITE + "/form.html"),
         "video": dict(web, name="Video", url=SITE + "/player.html"),
         "codecs": dict(web, name="Codecs", url="http://codecs.localhost:8099/codecs.html"),
         "frame": dict(web, name="Frame", url=SITE + "/frame.html"),
@@ -260,7 +260,7 @@ def test_launch_and_sandbox():
     assert os.path.isdir(f"{top}/usr") and not os.path.exists(f"{top}/home"), os.listdir(top)
     assert os.listdir(f"{top}/var/lib/tvos") == ["profiles", "runtimes"] or set(os.listdir(f"{top}/var/lib/tvos")) == {"profiles", "runtimes"}
     assert os.listdir(f"{top}/var/lib/tvos/profiles/{active()}/apps") == ["site"]
-    assert set(os.listdir(f"{top}{RUN}")) <= {"wayland-0", "pipewire-0", "pulse"}
+    assert set(os.listdir(f"{top}{RUN}")) <= {"wayland-0", "pipewire-0", "pulse", "dconf"}
     status = pathlib.Path(f"/proc/{pid}/status").read_text()
     assert re.search(r"CapEff:\s+0+\n", status) and re.search(r"NoNewPrivs:\s+1", status), status
 
@@ -522,6 +522,19 @@ def test_profiles():
     launch("site")
     wait("allowed again", lambda: foreground() == "site")
     close("site")
+
+
+def test_4k():
+    sh("swaymsg", "output HEADLESS-1 mode --custom 3840x2160 scale 2")
+    try:
+        log.clear()
+        launch("site")
+        wait("four times the pixels", lambda: any("ratio" in l for l in log))
+        time.sleep(1)
+        shot("4k")
+        close("site")
+    finally:
+        sh("swaymsg", "output HEADLESS-1 mode --custom 1920x1080 scale 1")
 
 
 def test_search():

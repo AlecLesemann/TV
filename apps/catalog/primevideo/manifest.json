@@ -17,5 +17,17 @@
   "search_url": "https://www.primevideo.com/search?phrase={query}",
   "icon": "icon.svg",
   "banner": "banner.svg",
-  "color": "#1a98ff"
+  "color": "#1a98ff",
+  "logo": {
+    "color": "#0578ff",
+    "sources": [
+      {
+        "url": "https://m.media-amazon.com/images/G/01/digital/video/DVUI/favicons/apple-touch-icon-152x152.png"
+      },
+      {
+        "url": "https://www.primevideo.com/",
+        "find": "apple-touch-icon"
+      }
+    ]
+  }
 }

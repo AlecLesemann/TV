@@ -8,12 +8,20 @@ use std::{collections::BTreeMap, fs, path::{Path, PathBuf}};
 #[serde(rename_all = "lowercase")]
 pub enum Kind { Native, Web, Flatpak, Runtime }
 
-/// A logo we may not redistribute, so the TV gets it from the service itself.
+/// A logo we may not redistribute, so the TV gets it from the service itself. Sources are tried in order.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Logo {
-    pub url: String,
+    pub sources: Vec<LogoSource>,
     /// Background that suits the logo; replaces the manifest's color.
     #[serde(default)] pub color: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Hash)]
+pub struct LogoSource {
+    pub url: String,
+    /// Empty when the address is the image. Otherwise it is a page: "apple-touch-icon" follows that link in it, and
+    /// "svg.NAME" takes the inline SVG with that class.
+    #[serde(default)] pub find: String,
 }
 
 fn yes() -> bool { true }
@@ -71,7 +79,7 @@ impl Manifest {
             Kind::Flatpak => ensure!(!m.flatpak_ref.is_empty() && !m.flatpak_ref.starts_with('-'), "ref is missing"),
             Kind::Runtime => {}
         }
-        if let Some(l) = &m.logo { ensure!(https_host(&l.url).is_some(), "logo url must be https"); }
+        if let Some(l) = &m.logo { ensure!(!l.sources.is_empty() && l.sources.iter().all(|s| https_host(&s.url).is_some()), "logo url must be https"); }
         if m.keymap.is_empty() { m.keymap = "native".into(); }
         if !["native", "web"].contains(&m.keymap.as_str()) { bail!("unknown keymap {:?}", m.keymap); }
         m.raw = raw;

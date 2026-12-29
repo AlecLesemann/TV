@@ -1,4 +1,4 @@
-// Back and exit, focus hand-over between frames, page zoom, the offline page, and recovery of dead pages.
+// Back and exit, focus hand-over between frames, the offline page, and recovery of dead pages.
 importScripts("rules.js");
 
 const pending = new Map(); // tab id -> how the next frame should take over
@@ -17,8 +17,8 @@ async function goBack(tab) {
 
 // See codecs.js. The registration persists, so it covers every page load after the first.
 async function chooseCodecs({ h264, vp9, height }, tabId) {
-  // The page's pixel ratio includes its zoom. Up to 1080p, H.264 costs less even without hardware support.
-  const light = !vp9 && (h264 || height / (await chrome.tabs.getZoom(tabId)) <= 1100);
+  // Up to 1080p, H.264 costs less even without hardware support.
+  const light = !vp9 && (h264 || height <= 1100);
   const on = (await chrome.scripting.getRegisteredContentScripts({ ids: ["codecs"] })).length > 0;
   if (light && !on) {
     const matches = TVRules.lightCodecSites.map((s) => `*://*.${s}/*`);
@@ -52,19 +52,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   }
 });
 
-async function setZoom(tabId, url) {
-  const { zoom } = TVRules(new URL(url).hostname);
-  try {
-    if (Math.abs((await chrome.tabs.getZoom(tabId)) - zoom) > 0.01) await chrome.tabs.setZoom(tabId, zoom);
-  } catch (_) {
-    // The tab closed meanwhile.
-  }
-}
-
 chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, url }) => {
   if (frameId !== 0 || !/^https?:/.test(url)) return;
   silent.delete(tabId);
-  setZoom(tabId, url);
 });
 
 // Pages can load before the browser has started us, always so for the first page of a new profile. Catch up on every
@@ -73,7 +63,6 @@ chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, url }) => {
   const files = chrome.runtime.getManifest().content_scripts[0].js;
   for (const tab of await chrome.tabs.query({})) {
     if (!/^https?:/.test(tab.url || "")) continue;
-    setZoom(tab.id, tab.url);
     try {
       const frames = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: () => !!globalThis.__tvnav });
       const frameIds = frames.filter((f) => !f.result).map((f) => f.frameId);

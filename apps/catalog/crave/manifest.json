@@ -15,5 +15,14 @@
   ],
   "icon": "icon.svg",
   "banner": "banner.svg",
-  "color": "#0a7fb8"
+  "color": "#0a7fb8",
+  "logo": {
+    "color": "#0b1530",
+    "sources": [
+      {
+        "url": "https://www.crave.ca/en",
+        "find": "apple-touch-icon"
+      }
+    ]
+  }
 }

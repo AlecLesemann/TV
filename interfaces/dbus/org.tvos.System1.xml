@@ -1,0 +1,19 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- Device information, time zones and reset (tvos-settingsd). Bus: session. -->
+<node name="/org/tvos/System1">
+  <interface name="org.tvos.System1">
+    <!-- JSON: {"name","version","model","cpu","graphics","memory","uptime"}; memory in bytes, uptime in seconds. -->
+    <method name="Info">
+      <arg name="info" type="s" direction="out"/>
+    </method>
+    <!-- JSON array of names such as "America/Vancouver". The current one is the setting system.timezone. -->
+    <method name="Timezones">
+      <arg name="zones" type="s" direction="out"/>
+    </method>
+    <!-- Erases profiles, sign-ins, settings and apps, and restarts. confirm must be "erase". -->
+    <method name="FactoryReset">
+      <arg name="confirm" type="s" direction="in"/>
+    </method>
+  </interface>
+</node>

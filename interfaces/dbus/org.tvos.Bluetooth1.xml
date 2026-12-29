@@ -7,6 +7,13 @@
     <method name="Devices">
       <arg name="devices" type="s" direction="out"/>
     </method>
+    <!-- JSON: {"available","enabled","scanning"}. -->
+    <method name="Status">
+      <arg name="status" type="s" direction="out"/>
+    </method>
+    <method name="SetEnabled">
+      <arg name="enabled" type="b" direction="in"/>
+    </method>
     <method name="SetScanning">
       <arg name="enabled" type="b" direction="in"/>
     </method>
@@ -24,6 +31,9 @@
       <arg name="id" type="s" direction="in"/>
     </method>
     <signal name="DevicesChanged"/>
+    <signal name="StatusChanged">
+      <arg name="status" type="s"/>
+    </signal>
     <!-- Show this PIN to the user. -->
     <signal name="PairingPin">
       <arg name="id" type="s"/>

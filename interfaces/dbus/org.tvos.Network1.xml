@@ -3,7 +3,7 @@
 <!-- Network state and Wi-Fi (tvos-settingsd, NetworkManager). Bus: session. -->
 <node name="/org/tvos/Network1">
   <interface name="org.tvos.Network1">
-    <!-- JSON: {"state":"online|limited|offline","kind":"ethernet|wifi|none","ssid","strength","address"}. -->
+    <!-- JSON: {"state":"online|limited|offline","kind":"ethernet|wifi|none","ssid","strength","address","wifi_available","wifi_enabled"}. -->
     <method name="Status">
       <arg name="status" type="s" direction="out"/>
     </method>

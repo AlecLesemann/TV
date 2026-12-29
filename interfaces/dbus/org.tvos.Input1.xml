@@ -7,7 +7,7 @@
     <method name="ListDevices">
       <arg name="devices" type="s" direction="out"/>
     </method>
-    <!-- Active keymap: native or web. -->
+    <!-- Active keymap: native, web, or game (the app reads gamepads itself; only their Home button is taken). -->
     <method name="SetKeymap">
       <arg name="name" type="s" direction="in"/>
     </method>
@@ -20,12 +20,23 @@
     <method name="Learn">
       <arg name="device" type="s" direction="in"/>
     </method>
+    <!-- JSON object, any of: {"cec":bool}. Called by settingsd, which cannot be reached from the system bus. -->
+    <method name="Configure">
+      <arg name="config" type="s" direction="in"/>
+    </method>
+    <!-- Turn the television on or to standby over HDMI-CEC. NotSupported without a CEC adapter. -->
+    <method name="TvPower">
+      <arg name="on" type="b" direction="in"/>
+    </method>
     <signal name="DevicesChanged"/>
+    <!-- The television went to standby (HDMI-CEC). -->
+    <signal name="TvStandby"/>
     <!-- code 0 means timed out. -->
     <signal name="Learned">
       <arg name="device" type="s"/>
       <arg name="code" type="u"/>
     </signal>
     <property name="Keymap" type="s" access="read"/>
+    <property name="CecAvailable" type="b" access="read"/>
   </interface>
 </node>

@@ -141,6 +141,21 @@ class Player(unittest.TestCase):
         t.keys("back"); self.leaves()
         self.assertNotIn("Tone 550", [i["title"] for i in t.media("ContinueWatching", 20)])
 
+    def test_6b_songs_of_equal_length(self):
+        """The player learns the length of every song, also when it equals the one before."""
+        import json
+        album = t.items("cat:music")[0]
+        a, b = [x for x in t.items(album["id"]) if x["title"] in ("Tone 440", "Tone 550")]
+        self.open(a, parent=album["id"]); t.wait(lambda: t.media("Recent", 1)[0]["id"] == a["id"], "the first song")
+        missed = 0
+        for n in range(24):
+            x = (b, a)[n % 2]
+            t.apps.OptionsReceived("player", json.dumps({"media": x["id"], "parent": album["id"]}))
+            try: t.wait(lambda: t.media("Recent", 1)[0]["id"] == x["id"], "song", 1.7)
+            except AssertionError: missed += 1
+        self.assertEqual(missed, 0)
+        t.keys("back"); self.leaves()
+
     def test_7_photos(self):
         ph = t.items("cat:photos")
         self.open(ph[0], parent="cat:photos"); time.sleep(2.5)

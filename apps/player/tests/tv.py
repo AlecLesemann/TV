@@ -82,6 +82,7 @@ class Tv:
         serving = dbus.bus.BusConnection(a, mainloop=dbus.mainloop.glib.DBusGMainLoop())
         self.apps, self.power = Apps(serving), Power(self)
         self.spawn(["stdbuf", "-oL", "dbus-monitor", "--address", a, "type='method_call',interface='org.tvos.Power1'"], "power")
+        GLib.timeout_add(20, lambda: serving.flush() or True)   # signals sent from the test's own thread would wait otherwise
         threading.Thread(target=GLib.MainLoop().run, daemon=True).start()
         self.bus = dbus.bus.BusConnection(a)
         self.spawn([BIN + "/tvos-settingsd"], "settingsd"); self.spawn([BIN + "/tvos-mediad"], "mediad")

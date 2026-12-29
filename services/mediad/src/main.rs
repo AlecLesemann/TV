@@ -139,7 +139,7 @@ impl Ctx {
                 let remote = self.remotes.read().await.get(&s.id).cloned();
                 let n = failures.entry(s.id.clone()).or_default();
                 let ok = match (mount, remote) {
-                    (Some(p), _) => matches!(tokio::time::timeout(Duration::from_secs(15), tokio::fs::read_dir(p)).await, Ok(Ok(_))),
+                    (Some(p), _) => share_answers(p).await,
                     (_, Some(r)) => { let a = r.alive().await; if a && round % 5 == 0 { self.refresh_resume(&s.id).await; } a }
                     _ => {
                         // Retry often at first (the network comes up after boot), then every few minutes.
@@ -435,6 +435,15 @@ impl Ctx {
     }
 }
 
+/// Asks the file server itself: the kernel answers directory reads from its cache long after the server has gone.
+async fn share_answers(dir: PathBuf) -> bool {
+    let ask = tokio::task::spawn_blocking(move || {
+        let Ok(p) = std::ffi::CString::new(dir.into_os_string().into_encoded_bytes()) else { return false };
+        // SAFETY: the path is a C string and statvfs only writes to `s`.
+        unsafe { let mut s = std::mem::zeroed::<libc::statvfs>(); libc::statvfs(p.as_ptr(), &mut s) == 0 }
+    });
+    matches!(tokio::time::timeout(Duration::from_secs(15), ask).await, Ok(Ok(true)))
+}
 fn kind_name(k: &str) -> &'static str { match k { "usb" => "USB drive", "smb" | "nfs" => "Network folder", "dlna" => "Media server", "plex" => "Plex", "jellyfin" => "Jellyfin", _ => "This TV" } }
 fn out<T: serde::Serialize>(v: &T) -> Result<String> { serde_json::to_string(v).map_err(failed) }
 

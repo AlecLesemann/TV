@@ -45,5 +45,5 @@ Run with `services/mediad/tests/integration.py`, `apps/player/tests/test_player.
 | USB drives: plug in, unplug, eject | Tested against a stand-in for udisks2, no real drive |
 | Jellyfin and Plex | Tested against small stand-in servers only |
 | DLNA | Tested with a real minidlna |
-| SMB and NFS folders | Mount helper's checks tested; nothing has been mounted |
+| SMB and NFS folders: password, guest, listing, server lost and back | Tested in a VM with real Samba and NFS servers on Ubuntu's kernel (`services/mediad/tests/shares-vm.sh`). No real NAS or Windows PC |
 | Hardware decoding, sound output, finding servers on the network | Not tested |

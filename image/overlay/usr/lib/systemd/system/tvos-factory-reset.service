@@ -9,6 +9,6 @@ Before=sysinit.target systemd-tmpfiles-setup.service NetworkManager.service blue
 [Service]
 Type=oneshot
 # The marker goes last, so that a power cut in between starts the erasing again.
-ExecStart=/usr/bin/find /var/lib/tvos /var/lib/tvos-system /var/lib/bluetooth /var/lib/flatpak -mindepth 1 -maxdepth 1 ! -name .factory-reset -exec rm -rf --one-file-system {} +
+ExecStart=/usr/bin/find /var/lib/tvos /var/lib/tvos-system /var/lib/bluetooth /var/lib/flatpak /var/home/tv -mindepth 1 -maxdepth 1 ! -name .factory-reset -exec rm -rf --one-file-system {} +
 ExecStart=/usr/bin/rm -f /var/lib/tvos/.factory-reset
 SuccessExitStatus=1

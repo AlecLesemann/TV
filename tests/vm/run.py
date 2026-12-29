@@ -2,13 +2,14 @@
 """End-to-end tests of the built images in QEMU.
 
   run.py system           boot, remote, app launch, Home, crash recovery, memory (needs out/tvos.img)
+  run.py respond|crashes  only that part of 'system'
   run.py install          install from out/test.iso ('tools/tv iso --debug') to an empty disk and start from it
   run.py update DIR       update from a signed release in DIR ('tools/tv release', built with a higher TVOS_VERSION),
                           and start the new version
   run.py fallback         start with a newer version that cannot boot and check that the working one comes back
 Without KVM everything runs many times slower than on a PC, so times are only comparable between runs.
 """
-import functools, http.server, json, os, shutil, subprocess, sys, tempfile, threading, time
+import functools, http.server, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vm import VM, OUT, REPO
 
@@ -40,6 +41,45 @@ def fg(vm, want, timeout=60):
     vm.until("tvosctl foreground", rf"^{want}$", timeout, user=True)
 
 
+def respond(vm):
+    """Time from a key press reaching the shell to the next frame, with software rendering under emulation: a trend, not what a PC shows."""
+    vm.user("systemctl --user set-environment TVOS_TRACE=1; systemctl --user restart tvos-shell")
+    time.sleep(25)
+    since = vm.sh("date '+%F %T'")
+    for key in ["down"] * 4 + ["right"] * 6 + ["left"] * 6 + ["up"] * 4:
+        vm.sh(f"/usr/libexec/tvos/tvos-fakeremote {key}"); time.sleep(.5)
+    log = vm.sh(f"journalctl --no-pager -o cat --since '{since}' | grep key-to-frame || true")
+    ms = sorted(float(x) for x in re.findall(r"key-to-frame ([\d.]+) ms", log))
+    check("key presses are measured", len(ms) >= 10, f"{len(ms)} presses, median {ms[len(ms) // 2]:.0f} ms, slowest {ms[-1]:.0f} ms" if ms else log[-300:])
+    vm.user("systemctl --user unset-environment TVOS_TRACE; systemctl --user restart tvos-shell")
+    time.sleep(20)
+
+
+def crashes(vm):
+    vm.user("tvosctl launch settings"); fg(vm, "settings")
+    vm.sh("pkill -SEGV -x tvos-settings")
+    step("an app crash returns to the home screen", lambda: fg(vm, "") or "")
+    old = vm.sh("pidof tvos-shell"); vm.sh("pkill -SEGV -x tvos-shell")
+    step("the shell restarts after a crash", lambda: vm.until(f"pidof tvos-shell | grep -v {old}", r"\d", 30) and "")
+    vm.sh("pkill -KILL -x sway")
+    step("the display restarts after a crash", lambda: vm.until("systemctl --user is-active tvos-shell; swaymsg -t get_tree | grep -c tvos-shell", r"active\n[1-9]", 90, user=True) and "")
+    for d in ("settingsd", "appd", "mediad"):
+        vm.sh(f"pkill -KILL -x tvos-{d}")
+        step(f"{d} restarts after a crash", lambda: vm.until(f"systemctl --user is-active tvos-{d}", "^active", 20, user=True) and "")
+
+
+def part(f):
+    """One part of the system suite on a fresh machine."""
+    vm = VM(disk=os.path.join(OUT, "tvos.img"))
+    try:
+        step("interface is on screen", lambda: wait_ui(vm))
+        vm.user("tvosctl set system.setup_complete true; systemctl --user restart tvos-shell")
+        time.sleep(25)
+        f(vm)
+    finally:
+        vm.close()
+
+
 def system():
     vm = VM(disk=os.path.join(OUT, "tvos.img"))
     try:
@@ -58,17 +98,8 @@ def system():
         vm.screenshot(f"{SHOTS}/settings.png")
         step("Home on a USB remote returns to the home screen", lambda: (vm.sh(f"{remote} home"), fg(vm, "")) and "")
         step("volume keys work", lambda: (vm.sh(f"{remote} volup"), vm.until("tvosctl get audio.volume", "^5[1-9]$", 20, user=True))[1])
-        # Crashes
-        vm.user("tvosctl launch settings"); fg(vm, "settings")
-        vm.sh("pkill -SEGV -x tvos-settings")
-        step("an app crash returns to the home screen", lambda: fg(vm, "") or "")
-        old = vm.sh("pidof tvos-shell"); vm.sh("pkill -SEGV -x tvos-shell")
-        step("the shell restarts after a crash", lambda: vm.until(f"pidof tvos-shell | grep -v {old}", r"\d", 30) and "")
-        vm.sh("pkill -KILL -x sway")
-        step("the display restarts after a crash", lambda: vm.until("systemctl --user is-active tvos-shell; swaymsg -t get_tree | grep -c tvos-shell", r"active\n[1-9]", 90, user=True) and "")
-        for d in ("settingsd", "appd", "mediad"):
-            vm.sh(f"pkill -KILL -x tvos-{d}")
-            step(f"{d} restarts after a crash", lambda: vm.until(f"systemctl --user is-active tvos-{d}", "^active", 20, user=True) and "")
+        respond(vm)
+        crashes(vm)
         time.sleep(20)
         vm.screenshot(f"{SHOTS}/after-crashes.png")
         used = int(vm.sh("free -m | awk '/Mem/{print $3}'"))
@@ -165,7 +196,8 @@ if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "system"
     t = time.time()
     try:
-        {"system": system, "install": install, "update": update, "fallback": fallback}[what](*sys.argv[2:])
+        {"system": system, "install": install, "update": update, "fallback": fallback,
+         "respond": lambda: part(respond), "crashes": lambda: part(crashes)}[what](*sys.argv[2:])
     except Exception as e:
         check("test run", False, repr(e)[-800:])
     bad = [n for n, ok in results if not ok]

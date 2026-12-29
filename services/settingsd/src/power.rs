@@ -1,8 +1,8 @@
 //! Sleep, restart, idle detection, the sleep timer, and the television's own power over HDMI-CEC.
+use crate::bus::signals;
 use crate::ctx::{on_change, Ctx};
 use crate::sway;
 use common::{failed, Error, Result};
-use futures_util::StreamExt;
 use std::collections::HashMap;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
@@ -11,7 +11,7 @@ use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
 use tokio::sync::Notify;
-use zbus::{interface, message::Header, object_server::SignalEmitter, MatchRule, MessageStream};
+use zbus::{interface, message::Header, object_server::SignalEmitter, MatchRule};
 
 const LOGIN: (&str, &str, &str) = ("org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager");
 
@@ -79,8 +79,8 @@ impl Power {
     /// Releases the inhibitors of programs that crashed or quit.
     async fn watch_session_bus(self) {
         let rule = MatchRule::builder().msg_type(zbus::message::Type::Signal).interface("org.freedesktop.DBus").unwrap().member("NameOwnerChanged").unwrap().build();
-        let Ok(mut s) = MessageStream::for_match_rule(rule, &self.ctx.session, None).await else { return };
-        while let Some(Ok(m)) = s.next().await {
+        let Ok(mut s) = signals(&self.ctx.session, rule).await else { return };
+        while let Some(m) = s.recv().await {
             if let Ok((name, _, new)) = m.body().deserialize::<(String, String, String)>() {
                 if new.is_empty() {
                     self.drop_inhibitors(|_, owner| owner == name);
@@ -93,14 +93,14 @@ impl Power {
         let sys = self.ctx.system.clone().unwrap();
         let rule = |i: &'static str, m: &'static str| MatchRule::builder().msg_type(zbus::message::Type::Signal).interface(i).unwrap().member(m).unwrap().build();
         let (Ok(mut sleep), Ok(mut standby)) = (
-            MessageStream::for_match_rule(rule(LOGIN.2, "PrepareForSleep"), &sys, None).await,
-            MessageStream::for_match_rule(rule("org.tvos.Input1", "TvStandby"), &sys, None).await,
+            signals(&sys, rule(LOGIN.2, "PrepareForSleep")).await,
+            signals(&sys, rule("org.tvos.Input1", "TvStandby")).await,
         ) else {
             return;
         };
         loop {
             tokio::select! {
-                Some(Ok(m)) = sleep.next() => {
+                Some(m) = sleep.recv() => {
                     if m.body().deserialize::<bool>().is_ok_and(|starting| !starting) {
                         let _ = sway::command("output * power on").await;
                         self.set_idle(false).await;
@@ -108,7 +108,7 @@ impl Power {
                         self.tv_power(true).await;
                     }
                 }
-                Some(Ok(_)) = standby.next() => {
+                Some(_) = standby.recv() => {
                     // The TV was switched off with its own remote. Going to sleep must not wait on the TV again.
                     if self.ctx.get_bool("power.cec_control") && !self.dark.load(SeqCst) {
                         if let Err(e) = self.suspend().await { eprintln!("sleep: {e}"); }

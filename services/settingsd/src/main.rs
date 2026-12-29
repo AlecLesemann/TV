@@ -13,6 +13,7 @@ mod storage;
 mod store;
 mod sway;
 mod system;
+mod updates;
 
 use common::state_dir;
 use std::sync::{Arc, Mutex};
@@ -60,6 +61,7 @@ async fn main() -> anyhow::Result<()> {
     network.start();
     bluetooth.start().await;
     power.start();
+    updates::start(ctx);
 
     let (mut term, mut int) = (signal(SignalKind::terminate())?, signal(SignalKind::interrupt())?);
     let mut tick = tokio::time::interval(Duration::from_millis(1500));

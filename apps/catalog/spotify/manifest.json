@@ -1,0 +1,32 @@
+{
+  "kind": "web",
+  "category": "music",
+  "keymap": "web",
+  "preinstalled": true,
+  "id": "spotify",
+  "name": "Spotify",
+  "url": "https://open.spotify.com/",
+  "description": "Music and podcasts. Keeps playing while you use the home screen.",
+  "drm": "widevine",
+  "limitations": [
+    "Requires a Spotify account. Premium removes adverts.",
+    "Uses the Spotify web player.",
+    "Not yet tested with an account on this TV."
+  ],
+  "search_url": "https://open.spotify.com/search/{query}",
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "color": "#1c1c1c",
+  "logo": {
+    "color": "#191414",
+    "sources": [
+      {
+        "url": "https://open.spotifycdn.com/cdn/images/icons/Spotify_MWP_512.50dd387d.png"
+      },
+      {
+        "url": "https://open.spotify.com/",
+        "find": "apple-touch-icon"
+      }
+    ]
+  }
+}

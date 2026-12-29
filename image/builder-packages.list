@@ -6,3 +6,6 @@ libudev-dev
 libmpv-dev ffmpeg python3-dbus python3-gi minidlna
 erofs-utils systemd systemd-repart systemd-ukify systemd-boot-efi systemd-container
 dosfstools mtools xorriso e2fsprogs ca-certificates ubuntu-keyring python3 git dbus
+openssl
+# image/i965
+autoconf automake libtool libva-dev libdrm-dev curl

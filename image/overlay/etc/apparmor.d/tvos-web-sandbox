@@ -1,0 +1,9 @@
+# Ubuntu lets only programs with a profile create user namespaces, and its own profile for bwrap forbids nested ones.
+# This copy of bwrap starts the web apps (services/appd/src/sandbox.rs), whose browser needs a namespace of its own for
+# its renderer sandbox. The sandbox itself does the confining.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile tvos-web-sandbox /usr/libexec/tvos/web-sandbox flags=(unconfined) {
+  userns,
+}

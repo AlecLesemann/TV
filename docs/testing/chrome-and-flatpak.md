@@ -17,11 +17,39 @@ Google Chrome 159.0.8154.112 from Google's repository. No account was signed in 
   returns to the opened card. Movement works on Netflix (signed out), Spotify and YouTube.
 - Search addresses open results for Prime Video, Apple TV, Spotify, Twitch and YouTube. Netflix asks for sign-in first.
 - All nine service logos download and draw in Qt.
-- appd installs and opens Plex HTPC and Jellyfin Desktop. Plex aborts if the session has no `DISPLAY`.
+- appd installs and opens Plex HTPC and Jellyfin Desktop.
 - YouTube, Netflix, Prime Video, Disney+, Apple TV, Crave, Paramount+, Plex, Spotify and Twitch open signed out.
   Twitch played live 1080p.
 - Flathub: install, run, update from an older version, crash report and uninstall. Plex HTPC (X11, so it needs `DISPLAY`
   and has no `app_id`) and Jellyfin Desktop open full screen.
+
+## In the TV image (QEMU, commit d3a6758, AppArmor on)
+
+- First use: OK on YouTube shows Google's terms, "Accept and download" fetches Chrome with `chrome-install`, and it
+  installs in under two minutes.
+- YouTube and Netflix start and stay open under the `tvos-web-sandbox` profile with
+  `kernel.apparmor_restrict_unprivileged_userns=1`. Chrome's renderers have their own user and process namespaces and
+  a seccomp filter, there is no "No usable sandbox" message, and the kernel logged no denials.
+- Home freezes both apps, and opening YouTube again returns to it at once.
+- QEMU emulates the processor, so times mean nothing. The first start of YouTube took over 40 seconds and appd gave up;
+  the second attempt opened. The test added a proxy and its certificate through `/run`, because the cloud has no direct
+  internet access. The sandbox and AppArmor were not changed.
+
+## Rechecked on the real sites (commit 99fdab9, container)
+
+- Twitch on a brand-new profile: no hover pop-ups, full screen by itself, also for the second channel opened after Back.
+- YouTube results: the remote starts on the first video. The signed-out home page has no videos, so it starts on the menu
+  button.
+- Plex HTPC opens with nothing set by hand. Its real Flathub install (32 seconds) reported 40 steps between 0 and 100%.
+
+## Open problems (reported to the apps area)
+
+- **Closing a web app kills Chrome**, because bwrap gets the stop signal first. Chrome saves cookies only every 30 seconds
+  or so, so a sign-in made just before closing is lost: 0 cookies on disk after 8 seconds of YouTube. With SIGTERM sent
+  to Chrome's browser process alone it quits in 49 ms and keeps them all.
+- **webnav fixes do not reach existing profiles.** Its version is always 1.0.0, so Chrome keeps the copy it has. A higher
+  version was not picked up within six minutes or on a second start. Deleting the extension's folder and its entry in
+  `Preferences` while Chrome is closed brought in the new version within 5 seconds.
 
 ## Behaviour to design around
 

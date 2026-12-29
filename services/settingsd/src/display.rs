@@ -232,6 +232,13 @@ impl Display {
         self.finish(true).await
     }
 
+    async fn revert(&self) -> Result<()> {
+        if let Some(p) = &*self.pending.lock().unwrap() {
+            p.timer.abort();
+        }
+        self.finish(false).await
+    }
+
     #[zbus(signal)]
     async fn changed(e: &SignalEmitter<'_>) -> zbus::Result<()>;
 }

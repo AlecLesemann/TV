@@ -123,7 +123,7 @@ def open_app(id, options="{}", page="index.html"):
     log.clear()
     launch(id, options)
     wait(f"{id} in front", lambda: workspace() == f"app:{id}" and foreground() == id, 12)
-    seen(f"{page} loaded", 10)
+    seen(page if " " in page else f"{page} loaded", 10)
     time.sleep(1)
 
 
@@ -150,8 +150,9 @@ def start_services():
     web = dict(kind="web", category="video", url=SITE + "/index.html", keymap="web", preinstalled=True)
     manifests = {
         "site": dict(web, name="Test Site", description="A page for tests", search_url=SITE + "/done.html?q={query}"),
-        "form": dict(web, name="Form", url=SITE + "/form.html"),
+        "form": dict(web, name="Form", icon="i.svg", banner="b.svg", logo={"url": SITE + "/logo.svg", "color": "#010203"}, url=SITE + "/form.html"),
         "video": dict(web, name="Video", url=SITE + "/player.html"),
+        "codecs": dict(web, name="Codecs", url="http://codecs.localhost:8099/codecs.html"),
         "frame": dict(web, name="Frame", url=SITE + "/frame.html"),
         "tunes": dict(web, name="Tunes", category="music"),
         "extra": dict(web, name="Extra", preinstalled=False),
@@ -184,7 +185,7 @@ def start_services():
 
 def test_catalogue():
     apps = {a["id"]: a for a in call("List")}
-    assert "broken" not in apps and len(apps) == 11, sorted(apps)
+    assert "broken" not in apps and len(apps) == 12, sorted(apps)
     assert apps["site"]["installed"] and not apps["extra"]["installed"] and apps["site"]["needs"] == "chrome"
     refused("no app", get, "../etc")
     refused("needs Google Chrome", launch, "site")
@@ -270,6 +271,8 @@ def test_browser_sandbox():
 
 
 def test_focus_navigation():
+    if get("site")["state"] != "running":
+        open_app("site")
     log.clear()
     key("Down")
     key("Right", "Right", "Return")
@@ -451,6 +454,28 @@ def test_install_uninstall():
     signal("InstallProgress", '"extra",100', since=since)
     assert not data.exists() and not get("extra")["installed"]
     refused("cannot be removed", lambda: call("Uninstall", "crasher", sig="s"))
+
+
+def test_return_to_opener():
+    open_app("tunes")
+    open_app("site")
+    log.clear()
+    key("Escape")
+    wait("back in the opener", lambda: get("site")["state"] == "stopped" and foreground() == "tunes")
+    close("tunes")
+    assert workspace() == "home"
+
+
+def test_logo_download():
+    a = wait("logo", lambda: (lambda a: a if "/logos/form-" in a.get("icon_path", "") else None)(get("form")))
+    assert a["color"] == "#010203" and "banner_path" not in a and pathlib.Path(a["icon_path"]).read_text().startswith("<svg")
+
+
+def test_codecs():
+    # This machine decodes nothing in hardware and has a 1080p screen, so the page loads again with light codecs.
+    open_app("codecs", page="codecs vp9=")
+    wait("light codecs", lambda: any("vp9=false short=false av1=false vp8=true" in l for l in log))
+    close("codecs")
 
 
 def test_search():

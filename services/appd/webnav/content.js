@@ -609,6 +609,17 @@
   }
   if (TOP) connect();
 
+  // Tell the background worker which codecs this PC decodes in hardware.
+  async function reportCodecs() {
+    const efficient = async (codec) => {
+      const video = { contentType: `video/mp4; codecs="${codec}"`, width: 1920, height: 1080, bitrate: 6e6, framerate: 60 };
+      return (await navigator.mediaCapabilities.decodingInfo({ type: "media-source", video })).powerEfficient;
+    };
+    const [h264, vp9] = await Promise.all([efficient("avc1.64002a"), efficient("vp09.00.41.08")]);
+    send({ type: "codecs", h264, vp9, height: screen.height * devicePixelRatio });
+  }
+  if (TOP && rules.lightCodecs) reportCodecs().catch(() => {});
+
   const start = () => {
     O.ensure();
     draw();

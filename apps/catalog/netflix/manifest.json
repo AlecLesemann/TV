@@ -1,0 +1,21 @@
+{
+  "kind": "web",
+  "category": "video",
+  "keymap": "web",
+  "preinstalled": true,
+  "id": "netflix",
+  "name": "Netflix",
+  "url": "https://www.netflix.com/",
+  "description": "Series, films, documentaries and live events.",
+  "drm": "widevine",
+  "subscription": true,
+  "limitations": [
+    "Requires a Netflix subscription.",
+    "Up to 1080p. Netflix does not officially support Linux.",
+    "Not yet tested with a subscription on this TV."
+  ],
+  "search_url": "https://www.netflix.com/search?q={query}",
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "color": "#2a0a0d"
+}

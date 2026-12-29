@@ -1,0 +1,19 @@
+{
+  "kind": "web",
+  "category": "video",
+  "keymap": "web",
+  "preinstalled": false,
+  "id": "crave",
+  "name": "Crave",
+  "url": "https://www.crave.ca/",
+  "description": "HBO, Showtime and Canadian series and films.",
+  "drm": "widevine",
+  "subscription": true,
+  "limitations": [
+    "Requires a Crave subscription.",
+    "Videos probably do not play: Crave says its protected video usually does not work on Linux."
+  ],
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "color": "#0a7fb8"
+}

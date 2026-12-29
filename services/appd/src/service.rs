@@ -1,5 +1,5 @@
 //! App lifecycle and the org.tvos.Apps1 interface.
-use crate::{catalog::{self, Kind, Manifest}, install, sandbox, state::State, sway, units::{self, Owner, Units}};
+use crate::{catalog::{self, Kind, Manifest}, install, logos, sandbox, state::State, sway, units::{self, Owner, Units}};
 use common::{failed, Error, Result};
 use futures_util::StreamExt;
 use serde_json::{json, Value};
@@ -61,6 +61,12 @@ impl Inner {
         v.insert("last_opened".into(), self.saved.opened.get(&self.profile).and_then(|o| o.get(&m.id)).copied().unwrap_or(0).into());
         if let Some(p) = m.icon_path() { v.insert("icon_path".into(), p.into()); }
         if let Some(p) = m.banner_path() { v.insert("banner_path".into(), p.into()); }
+        if let Some(p) = logos::path(m) {
+            // The banner is lettering that stands in until the logo is here.
+            v.insert("icon_path".into(), p.to_string_lossy().into());
+            v.remove("banner_path");
+            if let Some(c) = m.logo.as_ref().map(|l| l.color.as_str()).filter(|c| !c.is_empty()) { v.insert("color".into(), c.into()); }
+        }
         if m.kind == Kind::Web && install::chrome_version().is_none() { v.insert("needs".into(), "chrome".into()); }
         v.into()
     }
@@ -515,6 +521,22 @@ impl Apps {
         r.ok().and_then(|m| m.body().deserialize::<String>().ok()).is_none_or(|v| v != "false")
     }
 
+    /// Gets missing logos, retrying more and more slowly while the TV is offline.
+    async fn fetch_logos(&self) {
+        let mut wait = 10;
+        loop {
+            let missing: Vec<Manifest> = self.lock().apps.values().filter(|m| m.logo.is_some() && logos::path(m).is_none()).cloned().collect();
+            if missing.is_empty() { return; }
+            let mut got = false;
+            for m in missing {
+                match logos::fetch(&m).await { Ok(()) => got = true, Err(e) => eprintln!("logo of {}: {e:#}", m.id) }
+            }
+            if got { self.emit("AppsChanged", &()).await; }
+            tokio::time::sleep(Duration::from_secs(wait)).await;
+            wait = (wait * 2).min(6 * 3600);
+        }
+    }
+
     // ---- Background work ----
 
     pub fn spawn_tasks(&self) {
@@ -547,6 +569,8 @@ impl Apps {
         });
         let me = self.clone();
         tokio::spawn(async move { if let Err(e) = me.watch_profiles().await { eprintln!("profiles: {e:#}"); } });
+        let me = self.clone();
+        tokio::spawn(async move { me.fetch_logos().await });
         let me = self.clone();
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_secs(300)).await;

@@ -1,6 +1,7 @@
 //! App catalogue, installation and lifecycle: org.tvos.Apps1.
 mod catalog;
 mod install;
+mod logos;
 mod sandbox;
 mod service;
 mod state;

@@ -8,6 +8,14 @@ use std::{collections::BTreeMap, fs, path::{Path, PathBuf}};
 #[serde(rename_all = "lowercase")]
 pub enum Kind { Native, Web, Flatpak, Runtime }
 
+/// A logo we may not redistribute, so the TV gets it from the service itself.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Logo {
+    pub url: String,
+    /// Background that suits the logo; replaces the manifest's color.
+    #[serde(default)] pub color: String,
+}
+
 fn yes() -> bool { true }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -28,6 +36,7 @@ pub struct Manifest {
     #[serde(default = "yes")] pub removable: bool,
     #[serde(default)] pub hidden: bool,
     #[serde(default)] pub search_url: String,
+    #[serde(default)] pub logo: Option<Logo>,
     /// The manifest as written, passed through to clients.
     #[serde(skip)] pub raw: Map<String, Value>,
     #[serde(skip)] pub dir: PathBuf,
@@ -47,7 +56,7 @@ pub fn https_host(url: &str) -> Option<String> {
     let authority = rest.split(['/', '?', '#', '\\']).next()?;
     if authority.contains('@') || url.chars().any(|c| c.is_control() || c.is_whitespace()) { return None; }
     let host = authority.split(':').next()?.to_ascii_lowercase();
-    (!host.is_empty() && (secure || host == "127.0.0.1" || host == "localhost")).then_some(host)
+    (!host.is_empty() && (secure || host == "127.0.0.1" || host == "localhost" || host.ends_with(".localhost"))).then_some(host)
 }
 
 impl Manifest {
@@ -62,6 +71,7 @@ impl Manifest {
             Kind::Flatpak => ensure!(!m.flatpak_ref.is_empty() && !m.flatpak_ref.starts_with('-'), "ref is missing"),
             Kind::Runtime => {}
         }
+        if let Some(l) = &m.logo { ensure!(https_host(&l.url).is_some(), "logo url must be https"); }
         if m.keymap.is_empty() { m.keymap = "native".into(); }
         if !["native", "web"].contains(&m.keymap.as_str()) { bail!("unknown keymap {:?}", m.keymap); }
         m.raw = raw;

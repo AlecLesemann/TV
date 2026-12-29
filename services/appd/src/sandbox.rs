@@ -23,7 +23,10 @@ pub fn web(a: &WebApp) -> Vec<String> {
     let p = |p: &Path| p.to_string_lossy().into_owned();
     let (data, runtimes, run) = (p(a.data), p(a.runtimes), p(a.runtime_dir));
 
-    add(&["/usr/bin/bwrap", "--die-with-parent", "--new-session", "--unshare-pid", "--unshare-ipc", "--unshare-uts", "--hostname", "tv", "--cap-drop", "ALL"]);
+    // On the TV this is a copy of bwrap with an AppArmor profile that allows the browser's nested sandbox
+    // (image/overlay/etc/apparmor.d/tvos-web-sandbox).
+    let own = a.libexec.join("web-sandbox");
+    add(&[&if own.exists() { p(&own) } else { "/usr/bin/bwrap".into() }, "--die-with-parent", "--new-session", "--unshare-pid", "--unshare-ipc", "--unshare-uts", "--hostname", "tv", "--cap-drop", "ALL"]);
     add(&["--ro-bind", "/usr", "/usr", "--ro-bind", "/etc", "/etc"]);
     for (link, target) in [("/bin", "usr/bin"), ("/sbin", "usr/sbin"), ("/lib", "usr/lib"), ("/lib64", "usr/lib64")] { add(&["--symlink", target, link]); }
     add(&["--proc", "/proc", "--dev", "/dev", "--dev-bind-try", "/dev/dri", "/dev/dri", "--tmpfs", "/dev/shm"]);

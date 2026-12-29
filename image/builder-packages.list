@@ -4,4 +4,4 @@ qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools qt6-shadertools-dev q
 qml6-module-qtquick qml6-module-qttest qml6-module-qtquick-window
 libudev-dev
 erofs-utils systemd systemd-repart systemd-ukify systemd-boot-efi systemd-container
-dosfstools mtools e2fsprogs ca-certificates ubuntu-keyring python3 git dbus
+dosfstools mtools e2fsprogs ca-certificates ubuntu-keyring python3 openssl git dbus

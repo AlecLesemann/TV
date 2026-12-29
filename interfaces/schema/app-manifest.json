@@ -105,6 +105,22 @@
       },
       "description": "Plain sentences shown to the user"
     },
+    "logo": {
+      "type": "object",
+      "description": "A logo we may not redistribute. appd downloads it from the service's own site and then reports it as icon_path, without a banner_path",
+      "required": [
+        "url"
+      ],
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string",
+          "description": "Background that suits the logo, #rrggbb"
+        }
+      }
+    },
     "terms": {
       "type": "object",
       "description": "Must be shown and accepted before Install",

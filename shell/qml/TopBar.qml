@@ -1,0 +1,78 @@
+import QtQuick
+import TV.System
+import TV.UI
+
+// Profile and sections on the left; search, quick settings, network and time on the right.
+FocusScope {
+    id: root
+    property string section: "home"
+    signal navigate(string page)
+    signal overlay(string name)
+    implicitHeight: 76
+
+    component Tab: Focusable {
+        id: tab
+        property string text
+        property bool selected: false
+        width: label.implicitWidth + 52
+        height: 64
+        Accessible.name: text
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            color: tab.focused ? Theme.focusFill : tab.selected ? Theme.surfaceStrong : "transparent"
+            Behavior on color { ColorAnimation { duration: Theme.fast } }
+        }
+        TvText {
+            id: label
+            anchors.centerIn: parent
+            text: tab.text
+            color: tab.focused ? Theme.focusText : tab.selected ? Theme.text : Theme.textMuted
+        }
+    }
+    component Round: Focusable {
+        id: round
+        property string icon
+        property string label
+        width: 64
+        height: 64
+        Accessible.name: label
+        Rectangle { anchors.fill: parent; radius: 32; color: round.focused ? Theme.focusFill : "transparent" }
+        Icon { anchors.centerIn: parent; name: round.icon; size: 36; color: round.focused ? Theme.focusText : Theme.text }
+    }
+
+    Row {
+        id: left
+        x: Theme.marginX
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 14
+        Focusable {
+            id: who
+            width: 64; height: 64
+            onActivated: root.overlay("profiles")
+            KeyNavigation.right: home
+            Accessible.name: "Profile, " + (Tv.profile ? Tv.profile.name : "")
+            Avatar { size: 64; profile: Tv.profile; scale: who.focused ? 1.06 : 1 }
+            FocusRing { shown: who.focused; radius: 32 }
+        }
+        Item { width: 10; height: 1 }
+        Tab { id: home; focus: true; text: "Home"; selected: root.section === "home"; KeyNavigation.right: apps; onActivated: root.navigate("home") }
+        Tab { id: apps; text: "Apps"; selected: root.section === "apps"; KeyNavigation.right: library.visible ? library : search; onActivated: root.navigate("apps") }
+        Tab { id: library; text: "My media"; visible: Tv.app("media") !== null; KeyNavigation.right: search; onActivated: Tv.open("media") }
+    }
+    Row {
+        anchors { right: parent.right; rightMargin: Theme.marginX; verticalCenter: parent.verticalCenter }
+        spacing: 10
+        Round { id: search; icon: "magnifying-glass"; label: "Search"; KeyNavigation.right: quick; onActivated: root.overlay("search") }
+        Round { id: quick; icon: "sliders-horizontal"; label: "Quick settings"; onActivated: root.overlay("quick-settings") }
+        Item { width: 14; height: 1 }
+        Icon {
+            name: Tv.networkIcon
+            size: 34
+            color: Tv.network.state === "online" ? Theme.textMuted : Theme.accent
+            anchors.verticalCenter: parent.verticalCenter
+        }
+        Item { width: 14; height: 1 }
+        TvText { text: Clock.time; kind: "heading"; anchors.verticalCenter: parent.verticalCenter }
+    }
+}

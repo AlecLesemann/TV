@@ -1,0 +1,25 @@
+[package]
+name = "tvos-inputd"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "tvos-inputd"
+path = "src/main.rs"
+
+# Test tool: a virtual remote or gamepad. See the usage text in the source.
+[[bin]]
+name = "tvos-fakeremote"
+path = "src/bin/fakeremote.rs"
+
+[dependencies]
+common.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+zbus.workspace = true
+evdev = { version = "0.13", features = ["tokio"] }
+futures-util = { version = "0.3", default-features = false }
+inotify = "0.11"
+libc = "0.2"

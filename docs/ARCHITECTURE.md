@@ -18,7 +18,21 @@ changes additive. Status: interfaces are settled; what is implemented and tested
 | Native apps | Flatpak | Sandboxed and updated independently of the read-only root. |
 | Media | mpv (libmpv) with VA-API; PipeWire audio | Broadest format, subtitle and audio-track support. |
 
-Hardware assumption: Intel integrated graphics, UEFI, 4 GB RAM or more, 32 GB disk or more. No feature may require more.
+### Reference hardware: Dell OptiPlex 3020 tower (Chris's PC)
+
+Main target: 1080p60. Memory, disk and any graphics card are not known, so plan for 4 GB RAM and a hard disk.
+
+| Part | Consequence |
+|---|---|
+| 4th generation Core (Haswell), possibly a Pentium or Celeron | Build for baseline x86-64. Do not require AVX2. |
+| Intel HD, HD 4400 or HD 4600 | OpenGL through Mesa's crocus driver. Vulkan on this chip is incomplete, so nothing may use it: Qt and mpv must select OpenGL. Keep blur and full-screen effects rare; prefer pre-rendered images. |
+| Video decoding through the i965 VA-API driver (not iHD) | Hardware: H.264, MPEG-2, VC-1. Not in hardware: HEVC, VP9, AV1. Prefer H.264 streams wherever a service or server offers a choice, YouTube included. *To be confirmed on the PC.* |
+| Optional Radeon R5 240 or R7 250 | Mesa's radeonsi; the same rules work. |
+| Firmware offers UEFI and Legacy; Secure Boot is off by default | We need Boot List Option = UEFI. |
+| No Wi-Fi, Bluetooth, infrared or HDMI-CEC | All need USB adapters. The UI must be complete on wired Ethernet with none of them. |
+| SATA only | Test on SATA (AHCI). |
+
+Other x86-64 PCs with UEFI and Intel or AMD graphics should work, but are secondary.
 
 ## 2. Processes
 
@@ -26,7 +40,7 @@ Hardware assumption: Intel integrated graphics, UEFI, 4 GB RAM or more, 32 GB di
 systemd (system)                          systemd --user, Linux user "tv" (uid 1000)
   tvos-inputd    root   org.tvos.Input1     sway              compositor
   tvos-updated   root   org.tvos.Update1    tvos-appd         org.tvos.Apps1
-  tvos-installerd root  org.tvos.Installer1 tvos-settingsd    org.tvos.Settings1, Profiles1, Display1,
+  tvos-installerd root  org.tvos.Installer1 tvos-settingsd    org.tvos.Settings1, Profiles1, Display1, Storage1, System1,
   tvos-session   PAM login on tty1                             Audio1, Network1, Bluetooth1, Power1
   NetworkManager, bluez, logind, udisks2    tvos-mediad       org.tvos.Media1
                                             tvos-shell        org.tvos.Shell1 (home, overlays)
@@ -104,7 +118,8 @@ to it. The settings app only writes settings or calls a typed interface (`Networ
 ## 7. Input and focus
 
 `inputd` takes exclusive control of remotes, IR receivers and gamepads, and re-emits **canonical keys** from one
-virtual device, `TVOS Virtual Remote`. Ordinary keyboards and mice are left alone. Codes stay below 248 because XKB
+virtual device, `TVOS Virtual Remote`. Ordinary keyboards and mice are left alone; air-mouse receivers (letters, pointer and Back/Home in one device)
+are taken over except for their pointer. Codes stay below 248 because XKB
 cannot represent higher ones.
 
 | Button | evdev code | Qt key | Handled by |
@@ -114,7 +129,7 @@ cannot represent higher ones.
 | Back | `KEY_BACK` | `Key_Back` | focused app (also accept `Key_Escape`) |
 | Menu / hold OK | `KEY_COMPOSE` | `Key_Menu` | focused app |
 | Play/Pause, Stop, FF, Rewind, Next, Previous | `KEY_PLAYPAUSE`, `KEY_STOPCD`, `KEY_FASTFORWARD`, `KEY_REWIND`, `KEY_NEXTSONG`, `KEY_PREVIOUSSONG` | `Key_Media*`, `Key_Audio*` | focused app |
-| Home (keyboard: Super) | `KEY_HOMEPAGE` | none | global: `Apps1.GoHome` |
+| Home (keyboard: Super) / hold Back | `KEY_HOMEPAGE` | none | global: `Apps1.GoHome` |
 | Hold Home | `KEY_PROG1` | none | global: `Shell1.ShowOverlay("quick-settings")` |
 | Search | `KEY_SEARCH` | none | global: `Shell1.ShowOverlay("search")` |
 | Volume, Mute | `KEY_VOLUMEUP` ... | none | global: `Audio1.StepVolume` / `ToggleMute` |
@@ -124,7 +139,7 @@ Global keys are sway bindings that run `tvosctl`, so they work whatever the focu
 global: an app that cannot go further back should exit.
 
 Keymaps: a manifest's `keymap` names how canonical keys are translated while that app is in front (`native` = none,
-`web` = Back becomes Escape). appd calls `Input1.SetKeymap` when the foreground app changes.
+`web` = Back becomes Escape, `game` = the app reads gamepads itself and only their Home button is taken). appd calls `Input1.SetKeymap` when the foreground app changes.
 
 Focus rules for all UI: exactly one visibly focused item at all times; focus never lands on a hidden or disabled item;
 returning to a screen restores its last focus; everything is reachable with the D-pad, OK and Back; mouse hover moves

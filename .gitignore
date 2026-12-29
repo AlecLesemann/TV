@@ -4,3 +4,4 @@ build/
 *.img
 *.iso
 *.efi
+__pycache__/

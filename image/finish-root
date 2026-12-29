@@ -1,0 +1,20 @@
+# Runs inside the target root with sh -e.
+systemd-sysusers
+systemctl preset-all -q
+systemctl --global preset-all -q
+systemctl set-default -q multi-user.target
+systemctl mask -q getty@tty1.service systemd-firstboot.service apt-daily.timer apt-daily-upgrade.timer
+kver=$(ls /usr/lib/modules | sort -V | tail -1)
+depmod "$kver"
+# Compiling Ubuntu's ~150 AppArmor profiles would delay every boot, as the root is read-only and has no cache.
+for p in /etc/apparmor.d/*; do
+  case ${p##*/} in abi|abstractions|tunables|local|disable|bwrap-userns-restrict|flatpak|unprivileged_userns|tvos*) ;;
+    *) [ -f "$p" ] && rm "$p" ;;
+  esac
+done
+# systemd creates these as directories by default; here they are links into /var.
+sed -i '/^[a-zA-Z+!]* \/\(home\|root\) /d' /usr/lib/tmpfiles.d/home.conf /usr/lib/tmpfiles.d/provision.conf
+: > /etc/machine-id
+ln -sfn ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+ln -sfn /var/lib/tvos/localtime /etc/localtime
+mkdir -p /efi

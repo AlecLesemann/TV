@@ -155,5 +155,29 @@
     "type": "boolean",
     "default": false,
     "scope": "system"
+  },
+  "remote.repeat_delay_ms": {
+    "type": "integer",
+    "default": 400,
+    "scope": "system",
+    "min": 200,
+    "max": 1000
+  },
+  "remote.repeat_rate": {
+    "type": "integer",
+    "default": 14,
+    "scope": "system",
+    "min": 5,
+    "max": 40
+  },
+  "power.cec_control": {
+    "type": "boolean",
+    "default": true,
+    "scope": "system"
+  },
+  "audio.surround": {
+    "type": "boolean",
+    "default": false,
+    "scope": "system"
   }
 }

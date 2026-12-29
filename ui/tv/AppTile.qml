@@ -1,0 +1,98 @@
+import QtQuick
+
+// An app from Apps1.List: banner artwork when it has some, otherwise its icon on its own colour.
+Focusable {
+    id: root
+    property var app: ({})
+    property real progress: -1          // installing: 0 to 1
+    property bool moving: false         // being reordered
+    property bool showName: true
+    readonly property bool installed: app.installed === true
+    readonly property color tint: app.color ? app.color : Theme.colorFor(app.name || "")
+    hasMenu: true
+    implicitWidth: 268
+    implicitHeight: width * 9 / 16 + (showName ? 54 : 0)
+    z: focused ? 1 : 0
+    Accessible.name: app.name || ""
+
+    function url(path) { return !path ? "" : path.indexOf(":") > 0 ? path : "file://" + path }
+
+    Item {
+        width: parent.width
+        height: width * 9 / 16
+        scale: root.moving ? 1.12 : root.pressed ? 1.02 : root.focused ? Theme.focusScale : 1
+        opacity: root.installed || root.focused ? 1 : 0.72
+        Behavior on scale { NumberAnimation { duration: Theme.fast; easing.type: Theme.easing } }
+        FocusRing { shown: root.focused }
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radius
+            visible: !banner.ready
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.lighter(root.tint, 1.12) }
+                GradientStop { position: 1; color: Qt.darker(root.tint, 1.35) }
+            }
+        }
+        RoundedImage { id: banner; anchors.fill: parent; source: root.url(root.app.banner_path) }
+        Image {
+            id: icon
+            visible: !banner.ready && status === Image.Ready
+            anchors.centerIn: parent
+            height: parent.height * 0.6
+            width: height
+            sourceSize: Qt.size(256, 256)
+            fillMode: Image.PreserveAspectFit
+            asynchronous: true
+            source: root.url(root.app.icon_path)
+        }
+        TvText {
+            visible: !banner.ready && icon.status !== Image.Ready
+            anchors.centerIn: parent
+            width: parent.width - 32
+            horizontalAlignment: Text.AlignHCenter
+            text: root.app.name || ""
+            kind: "heading"
+            color: "#ffffff"
+        }
+        // Running and update markers
+        Rectangle {
+            visible: root.app.state === "running" || root.app.state === "starting"
+            width: 14; height: 14; radius: 7
+            color: Theme.good
+            border.width: 3
+            border.color: "#66000000"
+            anchors { right: parent.right; top: parent.top; margins: 14 }
+        }
+        Rectangle {
+            anchors.fill: parent
+            visible: root.progress >= 0
+            radius: Theme.radius
+            color: "#a6060810"
+            ProgressLine {
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 32 }
+                value: root.progress
+            }
+        }
+        Icon {
+            visible: root.moving
+            anchors { left: parent.right; leftMargin: 18; verticalCenter: parent.verticalCenter }
+            name: "caret-right"; size: 32
+        }
+        Icon {
+            visible: root.moving
+            anchors { right: parent.left; rightMargin: 18; verticalCenter: parent.verticalCenter }
+            name: "caret-left"; size: 32
+        }
+    }
+    TvText {
+        visible: root.showName
+        anchors { bottom: parent.bottom }
+        width: parent.width
+        horizontalAlignment: Text.AlignHCenter
+        text: root.app.name || ""
+        kind: "caption"
+        font.weight: Font.Bold
+        color: root.focused ? Theme.text : Theme.textMuted
+        opacity: root.focused ? 1 : 0.85
+    }
+}

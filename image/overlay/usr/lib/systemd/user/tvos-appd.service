@@ -1,0 +1,11 @@
+[Unit]
+Description=TV appd
+PartOf=tvos-session.target
+ConditionPathExists=/usr/libexec/tvos/tvos-appd
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/libexec/tvos/tvos-appd
+Restart=always
+RestartSec=500ms
+Slice=session.slice

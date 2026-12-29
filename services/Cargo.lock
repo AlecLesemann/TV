@@ -677,6 +677,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tvos-installerd"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde_json",
+ "tokio",
+ "tvos-common",
+ "zbus",
+]
+
+[[package]]
 name = "tvos-settingsd"
 version = "0.1.0"
 dependencies = [

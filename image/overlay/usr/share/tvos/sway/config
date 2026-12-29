@@ -10,6 +10,6 @@ seat * hide_cursor 3000
 output * background #05070d solid_color
 workspace home
 assign [app_id="tvos-shell"] workspace home
-for_window [app_id="tvos-shell"] fullscreen enable
+for_window [app_id="^tvos-(shell|installer)$"] fullscreen enable
 include /usr/share/tvos/sway/*.conf
 exec /usr/libexec/tvos/session-ready

@@ -1,0 +1,12 @@
+[Unit]
+Description=Installation medium
+DefaultDependencies=no
+ConditionKernelCommandLine=tvos.installer
+After=systemd-udevd.service
+Conflicts=umount.target
+Before=umount.target
+
+[Mount]
+What=/dev/disk/by-label/TVOS_INSTALL
+Where=/run/tvosmedium
+Options=ro

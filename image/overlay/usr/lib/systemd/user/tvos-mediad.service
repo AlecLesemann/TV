@@ -1,6 +1,7 @@
 [Unit]
 Description=TV mediad
 PartOf=tvos-session.target
+ConditionKernelCommandLine=!tvos.installer
 ConditionPathExists=/usr/libexec/tvos/tvos-mediad
 StartLimitIntervalSec=0
 

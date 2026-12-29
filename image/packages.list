@@ -3,7 +3,7 @@
 ## Base (image)
 linux-kernel systemd systemd-boot-efi systemd-resolved systemd-timesyncd systemd-repart systemd-container udev dbus dbus-user-session
 libpam-systemd polkitd dracut kmod ca-certificates tzdata locales-all login passwd util-linux e2fsprogs dosfstools erofs-utils
-apparmor systemd-zram-generator less procps iproute2 intel-microcode amd64-microcode
+apt efibootmgr apparmor systemd-zram-generator less procps iproute2 intel-microcode amd64-microcode
 linux-firmware-intel-graphics linux-firmware-intel-misc linux-firmware-intel-wireless linux-firmware-realtek
 linux-firmware-broadcom-wireless linux-firmware-mediatek linux-firmware-qualcomm-wireless linux-firmware-amd-graphics
 linux-firmware-amd-misc linux-firmware-misc firmware-sof-signed alsa-ucm-conf wireless-regdb

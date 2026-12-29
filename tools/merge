@@ -1,0 +1,5 @@
+#!/bin/sh
+# tools/merge BRANCH...  Merge thread branches into the checked-out branch.
+set -e
+git fetch -q origin
+for b; do git merge --no-edit "origin/$b" || { git diff --name-only --diff-filter=U; exit 1; }; done

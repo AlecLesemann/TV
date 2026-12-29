@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
 """Pack the webnav extension as CRX3 and write the browser policy that installs it.
 
-usage: pack-extension.py SOURCE KEY.pem DESTDIR
-KEY.pem is created when missing. It only fixes the extension's id; keep it out of the repository.
+usage: pack-extension.py SOURCE KEY_DIR DESTDIR
+The key fixes the extension's id. Every change to the extension gets a new key, so a new id: a browser profile that already
+has the extension would otherwise keep its old copy after a TV update, because Chrome looks for newer versions only every
+few hours. With a new id the policy makes it drop the old one and install the new one at the next start, also after the TV
+went back to an earlier version. The extension stores nothing, so nothing is lost. Keep keys out of the repository.
 """
 import hashlib, io, json, pathlib, struct, subprocess, sys, zipfile
 
-src, key, dest = (pathlib.Path(p) for p in sys.argv[1:4])
+src, keys, dest = (pathlib.Path(p) for p in sys.argv[1:4])
 SHARE = "usr/share/tvos/webnav"
+
+
+contents = [(f.name, f.read_bytes()) for f in sorted(src.iterdir()) if f.is_file()]
+key = keys / f"webnav-{hashlib.sha256(repr(contents).encode()).hexdigest()[:16]}.pem"
 
 
 def openssl(*args, data=None):
@@ -33,9 +40,8 @@ ext_id = "".join(chr(ord("a") + int(c, 16)) for c in crx_id.hex())
 
 buf = io.BytesIO()
 with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-    for f in sorted(src.iterdir()):
-        if f.is_file():
-            z.writestr(zipfile.ZipInfo(f.name, (2026, 1, 1, 0, 0, 0)), f.read_bytes(), zipfile.ZIP_DEFLATED)
+    for name, data in contents:
+        z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)
 archive = buf.getvalue()
 signed = field(1, crx_id)
 sig = openssl("dgst", "-sha256", "-sign", str(key),

@@ -180,9 +180,10 @@
     const dialog = openDialog();
     const inDialog = dialog && all.find((c) => within(c.el, dialog));
     const preferred = inDialog || all.find((c) => c.el.matches(rules.start));
+    const fallback = rules.fallback && all.find((c) => c.el.matches(rules.fallback));
     const focused = document.activeElement && all.find((c) => c.el === document.activeElement);
     const at = lastRect ? all[G.nearest((lastRect.left + lastRect.right) / 2, (lastRect.top + lastRect.bottom) / 2, all.map((c) => c.rect))] : null;
-    setFocus((inDialog || at || focused || preferred || all[0]).el);
+    setFocus((inDialog || at || focused || preferred || fallback || all[0]).el);
     return true;
   }
 
@@ -193,9 +194,12 @@
     if (Date.now() > settleUntil || openDialog()) return;
     const all = candidates();
     const before = remembered.get(page);
-    const target = (before && all.find((c) => mark(c.el) === before)) || (!current?.matches(rules.start) && all.find((c) => c.el.matches(rules.start) && c.rect.top < innerHeight));
+    const find = (selector) => selector && !current?.matches(selector) && all.find((c) => c.el.matches(selector) && c.rect.top < innerHeight);
+    // The same link may also be in a menu, which often appears first: wait for the one that was used.
+    const same = before ? all.filter((c) => mark(c.el) === before.mark && c.el.matches(rules.start) === before.content) : [];
+    const target = same[G.nearest(before?.x, before?.y, same.map((c) => c.rect))] || find(rules.start) || (!current?.matches(rules.start) && find(rules.fallback));
     if (target && target.el !== current) setFocus(target.el);
-    if (target && before) settleUntil = 0;
+    if (same.length) settleUntil = 0;
   }
 
   // The site's own button keeps its controls and shortcuts working. Browser policy allows it without a
@@ -269,7 +273,8 @@
     if (isTextField(el)) return K.open(el);
     if (el.localName === "select") return K.openSelect(el);
     if (el.localName === "video") return void (goFullscreen() || togglePlay(el));
-    remembered.set(page, mark(el));
+    const r = el.getBoundingClientRect();
+    remembered.set(page, { mark: mark(el), content: el.matches(rules.start), x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 });
     if (remembered.size > 50) remembered.delete(remembered.keys().next().value);
     if (rules.fullscreen) fullscreenUntil = Date.now() + 15000;
     click(el, x, y);

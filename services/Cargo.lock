@@ -1658,6 +1658,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tvos-updated"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde_json",
+ "tokio",
+ "tvos-common",
+ "zbus",
+]
+
+[[package]]
 name = "tvosctl"
 version = "0.1.0"
 dependencies = [

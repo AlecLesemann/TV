@@ -7,7 +7,7 @@ OUT=${TVOS_OUT:-$REPO/out}
 MIRROR=${TVOS_MIRROR:-http://archive.ubuntu.com/ubuntu}
 SECURITY=${TVOS_SECURITY:-http://security.ubuntu.com/ubuntu}
 SUITE=resolute
-VERSION=$(cat "$REPO/image/version")
+VERSION=${TVOS_VERSION:-$(cat "$REPO/image/version")}
 export REPO WORK OUT MIRROR SECURITY SUITE VERSION
 SOURCES=("deb $MIRROR $SUITE main universe" "deb $MIRROR $SUITE-updates main universe" "deb $SECURITY $SUITE-security main universe")
 die() { echo "tv: $*" >&2; exit 1; }
@@ -51,11 +51,20 @@ cmd_test()  { need_root; in_builder /src/tools/test-in-chroot; }
 cmd_image() { need_root; . "$REPO/image/build.sh"; }
 cmd_pack()  { need_root; in_builder /src/image/pack; }   # repeat only the last step of image
 cmd_iso()   { need_root; in_builder /src/image/pack-iso "$@"; }   # after image; --debug makes the test variant
+# Files for the update server: upload everything in out/release. TVOS_SIGNING_KEY is the private key file.
+cmd_release() {
+  local r=$OUT/release g; g=$(mktemp -d); mkdir -p "$r"
+  ln -f "$OUT/tvos_$VERSION.root.erofs" "$OUT/tvos_$VERSION.efi" "$r/"
+  (cd "$r" && sha256sum tvos_* > SHA256SUMS)
+  gpg --homedir "$g" --batch --quiet --import "${TVOS_SIGNING_KEY:?set TVOS_SIGNING_KEY}"
+  gpg --homedir "$g" --batch --yes --quiet --output "$r/SHA256SUMS.gpg" --detach-sign "$r/SHA256SUMS"
+  gpgconf --homedir "$g" --kill all; rm -rf "${g:?}"; ls -lh "$r"
+}
 cmd_vm_test() { exec python3 "$REPO/tests/vm/run.py" "$@"; }
-cmd_vm() { exec python3 "$REPO/tests/vm/run.py" --interactive "$@"; }
+cmd_vm() { python3 "$REPO/tests/vm/console.py" "$@"; }   # tools/tv vm start | sh | user | key | shot | stop
 
 case "${1:-}" in
-  builder|build|test|image|pack|iso|shell|vm) c=$1; shift; "cmd_$c" "$@" ;;
+  builder|build|test|image|pack|iso|release|shell|vm) c=$1; shift; "cmd_$c" "$@" ;;
   vm-test) shift; cmd_vm_test "$@" ;;
   all) "$0" builder; "$0" build; "$0" test; "$0" image; "$0" iso; "$0" vm-test ;;
   *) echo "usage: tools/tv builder|build|test|image|iso|vm-test|vm|shell|all"; exit 1 ;;

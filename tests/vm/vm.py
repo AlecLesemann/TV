@@ -8,7 +8,7 @@ KVM = os.access("/dev/kvm", os.W_OK)
 
 
 class VM:
-    def __init__(self, disk=None, cdrom=None, extra_disk=None, memory=3072, size=(1280, 720), keep_changes=False, nvram=None):
+    def __init__(self, disk=None, cdrom=None, extra_disk=None, memory=3072, size=(1280, 720), keep_changes=False, nvram=None, sata=False):
         self.dir = tempfile.mkdtemp(prefix="tvos-vm-")
         self.log = open(os.path.join(self.dir, "serial.log"), "w")
         self.buffer = ""
@@ -26,7 +26,7 @@ class VM:
         for i, d in enumerate(x for x in (disk, extra_disk) if x):
             snap = "off" if keep_changes else "on"
             cmd += ["-drive", f"if=none,id=d{i},file={d},format={'qcow2' if d.endswith('.qcow2') else 'raw'},snapshot={snap},cache=unsafe",
-                    "-device", f"virtio-blk-pci,drive=d{i},serial=disk{i},bootindex={i + 2}"]
+                    "-device", f"{'ide-hd' if sata else 'virtio-blk-pci'},drive=d{i},serial=disk{i},bootindex={i + 2}"]
         if cdrom:
             cmd += ["-drive", f"if=none,id=cd,file={cdrom},format=raw,readonly=on", "-device", "usb-storage,drive=cd,removable=on,bootindex=1"]
         self.started = time.time()

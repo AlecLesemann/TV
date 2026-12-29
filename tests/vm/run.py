@@ -82,7 +82,7 @@ def system():
 def install():
     target = os.path.join(tempfile.mkdtemp(prefix="tvos-inst-"), "disk.img")
     subprocess.run(["truncate", "-s", "24G", target], check=True)
-    vm = VM(disk=target, cdrom=os.path.join(OUT, "test.iso"), keep_changes=True)
+    vm = VM(disk=target, cdrom=os.path.join(OUT, "test.iso"), keep_changes=True, sata=True)
     try:
         vm.wait_shell()
         step("installer starts from the ISO", lambda: vm.until("systemctl --user is-active tvos-installer; pidof tvos-installer", r"active\n\d", 240, user=True, every=3) and "")
@@ -90,18 +90,18 @@ def install():
         vm.screenshot(f"{SHOTS}/install-1.png")
         vm.key("ret"); time.sleep(10); vm.key("ret"); time.sleep(8)          # welcome, first disk
         vm.screenshot(f"{SHOTS}/install-2.png")
-        check("nothing is written before confirming", vm.sh("lsblk -no NAME /dev/vda | wc -l") == "1")
+        check("nothing is written before confirming", vm.sh("lsblk -no NAME $(readlink -f /dev/disk/by-id/ata-*disk0) | wc -l") == "1")
         vm.key("down", "ret")
-        step("installation finishes", lambda: vm.until("lsblk -no PARTLABEL /dev/vda; efibootmgr", "tvos-esp.*tvos_.*tvos-data.*SmartTV OS", 240, every=4) and "")
+        step("installation finishes", lambda: vm.until("lsblk -no PARTLABEL /dev/disk/by-id/ata-*disk0; efibootmgr", "tvos-esp.*tvos_.*tvos-data.*SmartTV OS", 240, every=4) and "")
         time.sleep(8)
         vm.screenshot(f"{SHOTS}/install-3.png")
         vm.sh("sync")
     finally:
         vm.close()
-    vm = VM(disk=target, keep_changes=True)
+    vm = VM(disk=target, keep_changes=True, sata=True)
     try:
         step("the installed disk starts by itself", lambda: wait_ui(vm))
-        check("root and data come from the disk", vm.sh("findmnt -no SOURCE / /var; findmnt -no SOURCE /var").split() != [] and "vda" in vm.sh("findmnt -no SOURCE /"))
+        check("root and data come from the disk", vm.sh("findmnt -no SOURCE / /var; findmnt -no SOURCE /var").split() != [] and "/dev/sd" in vm.sh("findmnt -no SOURCE /"))
     finally:
         vm.close()
         shutil.rmtree(os.path.dirname(target))

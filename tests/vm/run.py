@@ -4,7 +4,8 @@
   run.py system           boot, remote, app launch, Home, crash recovery, memory (needs out/tvos.img)
   run.py install          install from out/test.iso ('tools/tv iso --debug') to an empty disk and start from it
   run.py update DIR       update from a signed release in DIR ('tools/tv release', built with a higher TVOS_VERSION),
-                          then offer a version that cannot start and check that the old one comes back
+                          and start the new version
+  run.py fallback         start with a newer version that cannot boot and check that the working one comes back
 Without KVM everything runs many times slower than on a PC, so times are only comparable between runs.
 """
 import functools, http.server, json, os, shutil, subprocess, sys, tempfile, threading, time
@@ -134,15 +135,29 @@ def update(release):
         check("it is the new version", vm.sh("grep IMAGE_VERSION /usr/lib/os-release").endswith(new))
         check("user data is still there", vm.sh("cat /var/lib/tvos/marker") == "keep")
         step("it is marked as good", lambda: vm.until("ls /efi/EFI/Linux", rf"tvos_{new}\.efi", 200, every=4) and "")
-        # A version whose root does not exist: three tries, then back.
-        vm.sh(f"cp /efi/EFI/Linux/tvos_{new}.efi /var/bad.efi; sed -i 's/PARTLABEL=tvos_{new}/PARTLABEL=tvos_9.9.9/' /var/bad.efi; "
-              "cp /var/bad.efi '/efi/EFI/Linux/tvos_9.9.9+2-0.efi'; sync; systemctl reboot", check=False)
-        time.sleep(10); vm.buffer = ""; vm.started = time.time()
-        step("after a version that cannot start, the working one comes back", lambda: wait_ui(vm, 600))
-        check("the failed version was tried and given up", "tvos_9.9.9+0-2.efi" in vm.sh("ls /efi/EFI/Linux"), vm.sh("ls /efi/EFI/Linux"))
     finally:
         vm.close(); server.shutdown()
         shutil.rmtree(os.path.dirname(disk))
+
+
+def fallback():
+    """A version that cannot start is given up after its tries, without anyone touching the TV."""
+    d = tempfile.mkdtemp(prefix="tvos-fb-")
+    disk, bad, esp = os.path.join(d, "disk.img"), os.path.join(d, "bad.efi"), None
+    subprocess.run(["cp", "--sparse=always", os.path.join(OUT, "tvos.img"), disk], check=True)
+    good = next(f for f in os.listdir(OUT) if f.endswith(".debug.efi"))
+    version = good[5:-10]
+    data = open(os.path.join(OUT, good), "rb").read()
+    fake = "9" * len(version)                     # same length, so the file stays valid
+    open(bad, "wb").write(data.replace(f"PARTLABEL=tvos_{version}".encode(), f"PARTLABEL=tvos_{fake}".encode()))
+    subprocess.run(["mcopy", "-i", f"{disk}@@1M", bad, f"::EFI/Linux/tvos_{fake}+2-0.efi"], check=True)
+    vm = VM(disk=disk, keep_changes=True)
+    try:
+        step("the working version comes back by itself", lambda: wait_ui(vm, 600))
+        files = vm.sh("ls /efi/EFI/Linux")
+        check("the failed version was tried and given up", f"tvos_{fake}+0-2.efi" in files, files)
+    finally:
+        vm.close(); shutil.rmtree(d)
 
 
 if __name__ == "__main__":
@@ -150,7 +165,7 @@ if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "system"
     t = time.time()
     try:
-        {"system": system, "install": install, "update": update}[what](*sys.argv[2:])
+        {"system": system, "install": install, "update": update, "fallback": fallback}[what](*sys.argv[2:])
     except Exception as e:
         check("test run", False, repr(e)[-800:])
     bad = [n for n, ok in results if not ok]

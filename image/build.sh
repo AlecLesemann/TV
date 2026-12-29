@@ -7,17 +7,34 @@ ROOT=${WORK:?}/rootfs
 # 1. Base system, cached until the package list changes.
 pkgs=$(grep -v '^#' "$REPO/image/packages.list" | xargs)
 want=$(echo "$pkgs" | sha256sum | cut -c1-16)
-if [ "$(cat "$BASE.ready" 2>/dev/null)" != "$want" ]; then
+in_chroot() { # directory, shell code
+  unshare -m bash -c '
+    set -e; r=$1; mount --bind $r $r
+    mount -t proc proc $r/proc; mount --rbind /sys $r/sys; mount --rbind /dev $r/dev
+    mount -t tmpfs tmpfs $r/run; mount -t tmpfs tmpfs $r/tmp
+    exec chroot $r /bin/sh -ec "$2"' bash "$1" "$2"
+}
+sorted() { tr ' ' '\n' <<<"$1" | sort -u; }
+if [ "$(cat "$BASE.ready" 2>/dev/null)" = "$want" ]; then :
+elif [ -e "$BASE.list" ] && [ -z "$(comm -23 <(sorted "$(cat "$BASE.list")") <(sorted "$pkgs"))" ]; then
+  # Only additions: extend the cached base. A release build should start from an empty $TVOS_WORK.
+  added=$(comm -13 <(sorted "$(cat "$BASE.list")") <(sorted "$pkgs") | xargs)
+  echo "adding packages: $added"
+  rm -f "$BASE.ready"
+  cp -L /etc/resolv.conf "$BASE/etc/resolv.conf"
+  in_chroot "$BASE" "export DEBIAN_FRONTEND=noninteractive; apt-get update -qq; apt-get install -y -qq --no-install-recommends $added; apt-get clean" >/dev/null
+  echo "$pkgs" > "$BASE.list"; echo "$want" > "$BASE.ready"
+else
   # The kernel meta package would pull in ZFS and all firmware, so take the image it points to.
   kernel=$(curl -fsS "$MIRROR/dists/$SUITE-updates/main/binary-amd64/Packages.xz" | xz -d |
     awk '$1=="Package:"{p=($2=="linux-image-generic")} p&&$1=="Depends:"{print}' | grep -oE 'linux-image-[0-9.-]+-generic' | sort -V | tail -1)
   [ -n "$kernel" ] || die "no kernel package found"
-  rm -rf --one-file-system "${WORK:?}/base" "${WORK:?}/base.ready"
+  rm -rf --one-file-system "${WORK:?}/base" "${WORK:?}/base.ready" "${WORK:?}/base.list"
   mmdebstrap --variant=minbase --aptopt='APT::Install-Recommends "false"' \
     --dpkgopt='path-exclude=/usr/share/doc/*' --dpkgopt='path-exclude=/usr/share/man/*' --dpkgopt='path-exclude=/usr/share/info/*' \
     --include="$(echo "${pkgs/linux-kernel/$kernel ${kernel/image/modules}}" | tr ' ' ,)" \
     $SUITE "$BASE" "${SOURCES[@]}"
-  echo "$want" > "$BASE.ready"
+  echo "$pkgs" > "$BASE.list"; echo "$want" > "$BASE.ready"
 fi
 
 # 2. Our files on top.
@@ -42,13 +59,7 @@ IMAGE_VERSION=$VERSION
 END
 
 # 3. Finish inside the root: users, enabled units, initramfs.
-in_root() { # run shell code in the target root
-  unshare -m bash -c '
-    set -e; r=$1; mount --bind $r $r
-    mount -t proc proc $r/proc; mount --rbind /sys $r/sys; mount --rbind /dev $r/dev
-    mount -t tmpfs tmpfs $r/run; mount -t tmpfs tmpfs $r/tmp
-    exec chroot $r /bin/sh -ec "$2"' bash "$ROOT" "$1"
-}
+in_root() { in_chroot "$ROOT" "$1"; }
 in_root "$(cat "$REPO/image/finish-root")"
 KVER=$(ls "$ROOT/usr/lib/modules" | sort -V | tail -1)
 mkdir -p "$OUT/boot"

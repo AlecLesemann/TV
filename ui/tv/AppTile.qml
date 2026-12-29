@@ -38,11 +38,15 @@ Focusable {
             id: icon
             visible: !banner.ready && status === Image.Ready
             anchors.centerIn: parent
-            height: parent.height * 0.6
-            width: parent.width * 0.7
-            // Decoded for this size on this screen; a wide or a square logo both fit.
-            sourceSize: Qt.size(Math.ceil(width * icon.density), Math.ceil(height * icon.density))
-            readonly property real density: Theme.focusScale * Math.max(1, Screen.height * Screen.devicePixelRatio / 1080)
+            // At most 60% of the height and 70% of the width, and never a small bitmap blown up until it blurs.
+            readonly property size room: Qt.size(parent.width * 0.7, parent.height * 0.6)
+            readonly property real pixels: Math.max(0.5, Screen.height * Screen.devicePixelRatio / 1080)
+            readonly property real density: Theme.focusScale * Math.max(1, pixels)
+            width: status === Image.Ready ? Math.min(room.width, implicitWidth * 1.3 / pixels) : room.width
+            height: status === Image.Ready ? Math.min(room.height, implicitHeight * 1.3 / pixels) : room.height
+            // Qt enlarges a bitmap to sourceSize, which would hide its real size; only an SVG gets one.
+            sourceSize: /\.svgz?$/i.test(source) ? Qt.size(Math.ceil(room.width * density), Math.ceil(room.height * density)) : undefined
+            mipmap: true
             fillMode: Image.PreserveAspectFit
             asynchronous: true
             source: root.url(root.app.icon_path)

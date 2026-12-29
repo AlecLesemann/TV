@@ -10,7 +10,7 @@
     <method name="SetDefault">
       <arg name="id" type="s" direction="in"/>
     </method>
-    <!-- Percentage points, clamped to 0..100. Unmutes when positive. -->
+    <!-- Percentage points, clamped to 0..100. Unmutes when positive. Steps less than 110 ms after one in the same direction are dropped. -->
     <method name="StepVolume">
       <arg name="delta" type="i" direction="in"/>
     </method>

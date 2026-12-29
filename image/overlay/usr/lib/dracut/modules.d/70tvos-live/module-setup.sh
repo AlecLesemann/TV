@@ -1,9 +1,9 @@
 #!/bin/bash
-# Installation medium: mounts it at /run/tvosmedium so that root=/run/tvosmedium/tvos/root.erofs can be loop-mounted.
+# Installation medium: runs the system from /tvos/root.erofs on the volume labelled TVOS_INSTALL.
 check() { return 0; }
 depends() { echo systemd; }
 installkernel() { instmods loop iso9660 vfat erofs; }
 install() {
-  inst_simple "$moddir/run-tvosmedium.mount" /usr/lib/systemd/system/run-tvosmedium.mount
+  inst_simple "$moddir/generator" /usr/lib/systemd/system-generators/tvos-live-generator
   inst_hook cmdline 05 "$moddir/rootok.sh"
 }

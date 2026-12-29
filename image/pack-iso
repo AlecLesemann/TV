@@ -14,7 +14,7 @@ cp "$uki" $t/tvos/esp/EFI/Linux/$name.efi
 
 ukify build --linux=/out/boot/vmlinuz --initrd=/out/boot/initrd --os-release=@/rootfs/usr/lib/os-release \
   --stub=/usr/lib/systemd/boot/efi/linuxx64.efi.stub --output=/run/installer.efi \
-  --cmdline="root=/run/tvosmedium/tvos/root.erofs rootfstype=erofs rootflags=loop ro fstab=no systemd.volatile=state systemd.gpt_auto=no tvos.installer quiet loglevel=3 rd.systemd.show_status=false systemd.show_status=false vt.global_cursor_default=0 $extra" >/dev/null
+  --cmdline="ro fstab=no systemd.volatile=state systemd.gpt_auto=no tvos.installer quiet loglevel=3 rd.systemd.show_status=false systemd.show_status=false vt.global_cursor_default=0 $extra" >/dev/null
 size=$(( $(stat -c %s /run/installer.efi) / 1048576 + 16 ))
 truncate -s ${size}M /run/efi.img
 mkfs.vfat -F 32 -n TVOS_BOOT /run/efi.img >/dev/null

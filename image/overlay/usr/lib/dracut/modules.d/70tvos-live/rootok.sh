@@ -1,3 +1,3 @@
 #!/bin/sh
-# dracut does not know a file as root device; systemd mounts it.
-case $(getarg root=) in /run/tvosmedium/*) root=file; rootok=1 ;; esac
+# There is no root= on the installation medium; systemd mounts the root (see generator).
+if getargbool 0 tvos.installer; then root=tvos-live; rootok=1; fi

@@ -12,7 +12,8 @@
 
 ## 1. Write the USB stick
 
-On Windows, Mac or Linux, open [balenaEtcher](https://etcher.balena.io), choose `SmartTV-OS-0.1.0.iso`, choose the USB
+On Windows, Mac or Linux, open [balenaEtcher](https://etcher.balena.io), choose `SmartTV-OS-0.1.1.iso` (from
+[Releases](https://github.com/AlecLesemann/TV/releases/latest)), choose the USB
 stick, and start. In Rufus, choose "DD image" when it asks. Copying the file onto the stick does not work.
 
 ## 2. Set up the OptiPlex
@@ -54,11 +55,12 @@ Streaming services limit picture quality in browsers on Linux: expect SD to 1080
 For Ubuntu 22.04 or newer on a 64-bit Intel or AMD PC, with 12 GB of free disk space and 8 GB of memory.
 
 1. Put `install-smarttv.sh` (in [vm/](../vm/install-smarttv.sh)) and the installer in your Downloads folder. The installer can be
-   `SmartTV-OS-0.1.0.iso` or its 3 parts. Without it, the script downloads it.
+   `SmartTV-OS-0.1.1.iso` or its 3 parts. Without it, the script downloads it.
 2. Open a terminal and run `bash ~/Downloads/install-smarttv.sh`. It asks for your password to install QEMU.
 
 It makes the virtual TV, starts it, and adds **SmartTV OS** to your apps. The TV's disk is a file in
-`~/.local/share/smarttv-os`; your real disks are not opened. Running the script again keeps the TV.
+`~/.local/share/smarttv-os`; your real disks are not opened. Running the script again keeps the TV,
+and a newer script also brings it to that script's version without losing settings.
 
 - Keys: arrows, Enter and Esc. Ctrl+Alt+F leaves full screen, and Ctrl+Alt+G gives the mouse back.
 - Turn the TV off with its own power menu, not by closing the window. Don't use sleep: the picture may not come back.

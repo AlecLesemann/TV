@@ -1,14 +1,15 @@
 #!/bin/bash
 # Sets up SmartTV OS in a virtual machine on Ubuntu 22.04 or newer and adds it to the app menu.
-#   bash install-smarttv.sh             set up, then start the TV. Safe to run again: an existing TV is kept
+#   bash install-smarttv.sh             set up, then start the TV. Safe to run again: an existing TV is kept,
+#                                       and brought to this script's version with its settings and sign-ins
 #   bash install-smarttv.sh --reset     delete the virtual TV with its settings and sign-ins, and make a new one
 #   bash install-smarttv.sh --remove    delete everything this script made (the installed Ubuntu packages stay)
 # The TV's disk is an ordinary file in ~/.local/share/smarttv-os. No real disk is ever opened.
 set -euo pipefail
 
-VERSION=0.1.0
+VERSION=0.1.1
 ISO=SmartTV-OS-$VERSION.iso
-SHA256=76068d66bf3f306aa87557fd18bd340f3eae9d7cb79ccf50bd484daa54cc00ef
+SHA256=fab8299470ffe6d7c1ffacd4f02a2fc0a9fe126361ddafe9ef8d5e07223eb7fd
 URL=https://github.com/AlecLesemann/TV/releases/download/v$VERSION/$ISO
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}
 DIR=$DATA/smarttv-os
@@ -39,7 +40,13 @@ main() {
   mkdir -p "$DIR"
   packages
   kvm
-  if [ -f "$DIR/disk.img" ]; then say "The virtual TV already exists, so it is kept."; else get_iso; make_disk; fi
+  if [ -f "$DIR/disk.img" ]; then
+    upgrade
+  else
+    [ "$(df --output=avail -B1G "$DIR" | tail -1)" -ge 12 ] || die "there is not enough free space. The TV needs 12 GB to start with, and more as it fills up."
+    get_iso || die "$WHY"
+    make_disk
+  fi
   launcher
   say "Done. Starting the TV."
   echo "Next time, open SmartTV OS from your apps, or run: $CMD"
@@ -68,9 +75,8 @@ kvm() {
 
 good() { [ "$(sha256sum < "$1" | cut -d' ' -f1)" = $SHA256 ]; }
 
-# Sets FROM to the ISO: next to where you are, in Downloads (whole or in 3 parts), or downloaded.
+# Sets FROM to the ISO: next to where you are, in Downloads (whole or in 3 parts), or downloaded. Otherwise WHY says what failed.
 get_iso() {
-  [ "$(df --output=avail -B1G "$DIR" | tail -1)" -ge 12 ] || die "there is not enough free space. The TV needs 12 GB to start with, and more as it fills up."
   local d dl; dl=$(xdg-user-dir DOWNLOAD 2>/dev/null || echo "$HOME/Downloads")
   for d in "$PWD" "$dl" "$DIR"; do
     if [ -f "$d/$ISO" ]; then
@@ -87,18 +93,45 @@ get_iso() {
   done
   say "Downloading the TV system (1.4 GB)"
   curl -fL --retry 3 -C - -o "$DIR/$ISO.download" "$URL" ||
-    die "the TV system could not be downloaded. Check the internet connection. You can also put $ISO.part1, .part2 and .part3 from the project into $dl and run this again."
-  good "$DIR/$ISO.download" || { rm -f "$DIR/$ISO.download"; die "the download is damaged. Run this again to repeat it."; }
+    { WHY="the TV system could not be downloaded. Check the internet connection. You can also put $ISO.part1, .part2 and .part3 from the project into $dl and run this again."; return 1; }
+  good "$DIR/$ISO.download" || { rm -f "$DIR/$ISO.download"; WHY="the download is damaged. Run this again to repeat it."; return 1; }
   mv "$DIR/$ISO.download" "$DIR/$ISO"; FROM=$DIR/$ISO
+}
+
+unpack() { # into $1/tvos
+  rm -rf "${1:?}"; mkdir -p "$1"
+  xorriso -osirrox on -indev "$FROM" -extract /tvos "$1/tvos" >"$1/log" 2>&1 || { cat "$1/log"; die "the TV system could not be unpacked."; }
+  chmod -R u+w "$1/tvos"
+}
+
+# Does what a system update does: the new version goes into the unused slot, and the data partition is not touched.
+upgrade() {
+  local t=$DIR/new d=$DIR/disk.img esp current n slot
+  esp=$d@@1M
+  # Names like tvos_0.1.0.efi, or tvos_0.1.1+0-3.efi for one that failed to start.
+  current=$(mdir -b -i "$esp" ::/EFI/Linux | sed -n 's#.*/tvos_\(.*\)\.efi$#\1#p' | grep -v '+0-' | sed 's/+.*//' | sort -V | tail -1)
+  [ -n "$current" ] || die "the virtual TV's disk can't be read. To start over with an empty TV, run this with --reset."
+  if [ "$(printf '%s\n' "$VERSION" "$current" | sort -V | tail -1)" = "$current" ]; then
+    say "The virtual TV already exists with version $current, so it is kept."; return
+  fi
+  say "Your virtual TV has version $current. Bringing it to $VERSION, with your settings kept."
+  get_iso || { echo "Not possible now, so it stays at $current: $WHY"; return 0; }
+  unpack "$t"
+  slot=2; [ "$(sfdisk --part-label "$d" 2)" != "tvos_$current" ] || slot=3
+  for n in $(mdir -b -i "$esp" ::/EFI/Linux | grep '\.efi$' | grep -v "/tvos_${current}[.+]"); do mdel -i "$esp" "$n"; done
+  sfdisk -q "$d" --part-label $slot _empty
+  dd if="$t/tvos/root.erofs" of="$d" bs=1M seek=$((1025 + 5120 * (slot - 2))) conv=notrunc status=none
+  sfdisk -q "$d" --part-label $slot "tvos_$VERSION"
+  # Three tries to start, then the TV returns to the version it has now.
+  mcopy -i "$esp" "$t/tvos/esp/EFI/Linux/tvos_$VERSION.efi" "::/EFI/Linux/tvos_$VERSION+3-0.efi"
+  rm -rf "${t:?}"; rm -f "$DIR/$ISO"
 }
 
 # The same partitions as the TV's own installer makes (image/repart.d), written into a file.
 make_disk() {
   say "Making the virtual TV"
   local t=$DIR/new m=1048576 slot=tvos_$VERSION
-  rm -rf "${t:?}"; mkdir -p "$t"
-  xorriso -osirrox on -indev "$FROM" -extract /tvos "$t/tvos" >"$t/log" 2>&1 || { cat "$t/log"; die "the TV system could not be unpacked."; }
-  chmod -R u+w "$t/tvos"
+  unpack "$t"
   truncate -s 40G "$t/disk.img"
   sfdisk -q "$t/disk.img" >/dev/null <<E
 label: gpt

@@ -51,7 +51,7 @@ cmd_test()  { need_root; in_builder /src/tools/test-in-chroot; }
 cmd_image() { need_root; . "$REPO/image/build.sh"; }
 cmd_pack()  { need_root; in_builder /src/image/pack; }   # repeat only the last step of image
 cmd_iso()   { need_root; in_builder /src/image/pack-iso "$@"; }   # after image; --debug makes the test variant
-# Files for the update server: upload everything in out/release. TVOS_SIGNING_KEY is the private key file.
+# After iso. Files for the update server: out/publish-VERSION.sh uploads them. TVOS_SIGNING_KEY is the private key file.
 # --debug makes out/release-test for the update test, with a root shell on the serial port: never upload that one.
 cmd_release() {
   local r=$OUT/release g efi=tvos_$VERSION.efi; g=$(mktemp -d)
@@ -62,6 +62,11 @@ cmd_release() {
   gpg --homedir "$g" --batch --quiet --import "${TVOS_SIGNING_KEY:?set TVOS_SIGNING_KEY}"
   gpg --homedir "$g" --batch --yes --quiet --output "$r/SHA256SUMS.gpg" --detach-sign "$r/SHA256SUMS"
   gpgconf --homedir "$g" --kill all; rm -rf "${g:?}"; ls -lh "$r"
+  [ "${1:-}" != --debug ] || return 0
+  # One script that uploads all of it from another PC, where only the ISO is needed.
+  sed -e "s#@VERSION@#$VERSION#g; s#@REPO@#$(sed -E 's,https://github.com/([^/]+/[^/]+)/.*,\1,' "$REPO/image/update-url")#g" \
+    -e "s#@SUMS@#$(base64 -w0 "$r/SHA256SUMS")#; s#@SIG@#$(base64 -w0 "$r/SHA256SUMS.gpg")#" \
+    -e "s#@ISOSUM@#$(sha256sum "$OUT/SmartTV-OS-$VERSION.iso" | cut -d' ' -f1)#" "$REPO/tools/publish-template.sh" > "$OUT/publish-$VERSION.sh"
 }
 cmd_vm_test() { exec python3 "$REPO/tests/vm/run.py" "$@"; }
 cmd_vm() { python3 "$REPO/tests/vm/console.py" "$@"; }   # tools/tv vm start | sh | user | key | shot | stop

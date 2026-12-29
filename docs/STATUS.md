@@ -25,7 +25,7 @@ Run with `tools/tv vm-test system|install|release|update DIR|fallback` in QEMU w
 | Installing to an empty SATA disk (AHCI, UEFI), then starting from it | Tested, with the debug ISO and with the release ISO |
 | Update: find, verify the signature, download, restart into it, keep user data, mark as good | Tested with a local server, 0.1.0 to 0.1.1; it installs by itself, and starts at the next restart. In one of the runs the emulator itself stopped at the restart; the same step passed in the run before |
 | Update that cannot start: the working version returns by itself | Tested with a kernel that finds no system |
-| Chrome in the image: installed from Google on first use, YouTube and Netflix open under AppArmor, Home freezes them | Tested by the Chrome test on commit d3a6758, not signed in |
+| Chrome in the image: installed from Google on first use, YouTube and Netflix open under AppArmor, Home freezes them | Tested by the Chrome test on commits d3a6758 and 921fab8 (the 0.1.0 build), not signed in |
 | Start time and response on a PC | Not measured. Under emulation a key press took 0.8 s (median), which says nothing about a PC |
 | OptiPlex 3020 or any other real PC, graphics driver, hardware video decoding, sound output, real USB stick | Not tested. The drivers are in the image |
 | Installing over Windows or an earlier installation | Not tested |

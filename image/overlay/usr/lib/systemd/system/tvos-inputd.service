@@ -1,0 +1,20 @@
+[Unit]
+Description=TV remotes and gamepads
+ConditionPathExists=/usr/libexec/tvos/tvos-inputd
+StartLimitIntervalSec=0
+
+[Service]
+Type=dbus
+BusName=org.tvos.Input1
+ExecStart=/usr/libexec/tvos/tvos-inputd
+Restart=always
+RestartSec=500ms
+StateDirectory=tvos-system
+ProtectSystem=strict
+ProtectHome=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

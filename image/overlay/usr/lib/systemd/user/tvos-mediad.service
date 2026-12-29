@@ -1,0 +1,11 @@
+[Unit]
+Description=TV mediad
+PartOf=tvos-session.target
+ConditionPathExists=/usr/libexec/tvos/tvos-mediad
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/libexec/tvos/tvos-mediad
+Restart=always
+RestartSec=500ms
+Slice=session.slice

@@ -28,6 +28,7 @@ Run with `tools/tv vm-test system|install|release|update DIR|fallback` in QEMU w
 | Chrome in the image: installed from Google on first use, YouTube and Netflix open under AppArmor, Home freezes them | Tested by the Chrome test on commits d3a6758 and 921fab8 (the 0.1.0 build), not signed in |
 | Start time and response on a PC | Not measured. Under emulation a key press took 0.8 s (median), which says nothing about a PC |
 | OptiPlex 3020 or any other real PC, graphics driver, hardware video decoding, sound output, real USB stick | Not tested. The drivers are in the image |
+| Virtual machine on Ubuntu (`vm/install-smarttv.sh`) | Tested on Ubuntu 24.04 with emulation and OpenGL in software: setup, damaged download, second run, permission, fallback without OpenGL, removal. Not tested with KVM, a real graphics chip, sound or other Ubuntu versions |
 | Installing over Windows or an earlier installation | Not tested |
 | Updates from the internet | Not set up: nothing is published yet |
 

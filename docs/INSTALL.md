@@ -48,3 +48,20 @@ streaming apps, accept the download of Google Chrome when it asks.
 | A system update fails to start | Wait. After three tries it returns to the previous version by itself |
 
 Streaming services limit picture quality in browsers on Linux: expect SD to 1080p depending on the service, not 4K.
+
+# Run SmartTV OS in a virtual machine on Ubuntu
+
+For Ubuntu 22.04 or newer on a 64-bit Intel or AMD PC, with 12 GB of free disk space and 8 GB of memory.
+
+1. Put `install-smarttv.sh` (in [vm/](../vm/install-smarttv.sh)) and the installer in your Downloads folder. The installer can be
+   `SmartTV-OS-0.1.0.iso` or its 3 parts. Without it, the script downloads it.
+2. Open a terminal and run `bash ~/Downloads/install-smarttv.sh`. It asks for your password to install QEMU.
+
+It makes the virtual TV, starts it, and adds **SmartTV OS** to your apps. The TV's disk is a file in
+`~/.local/share/smarttv-os`; your real disks are not opened. Running the script again keeps the TV.
+
+- Keys: arrows, Enter and Esc. Ctrl+Alt+F leaves full screen, and Ctrl+Alt+G gives the mouse back.
+- Turn the TV off with its own power menu, not by closing the window. Don't use sleep: the picture may not come back.
+- Black or broken picture: right-click SmartTV OS in your apps and choose **Start without the graphics chip**.
+- `bash install-smarttv.sh --reset` makes a new TV, and `--remove` deletes it.
+- Video is decoded by the processor, so the virtual TV is slower than the same PC running SmartTV OS directly.

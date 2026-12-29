@@ -45,8 +45,8 @@ class Player(unittest.TestCase):
         self.assertIsNone(t.app.poll())                      # Back only hid the controls
         t.keys("ff ff ff", 0.1); time.sleep(1.2)             # 3 x 30 s in one go
         t.shot("video-seek", 0)
-        t.keys("ok"); time.sleep(0.5)
-        at = self.pos(film)
+        t.keys("ok")
+        at = t.wait(lambda: self.pos(film), "the position to be saved", 6)
         self.assertTrue(89 < at < 105, at)
         t.keys("back"); self.leaves()
         self.assertEqual([i["title"] for i in t.media("ContinueWatching", 5)], ["Test Pattern"])
@@ -82,6 +82,17 @@ class Player(unittest.TestCase):
         t.keys("menu"); time.sleep(0.5); t.shot("video-options", 0)
         t.keys("back"); time.sleep(0.3)
         self.assertIsNone(t.app.poll())
+        t.set("subtitles.enabled", False)
+
+    def test_2b_fast_keys(self):
+        """No key is lost, however fast they come."""
+        import json
+        t.set("subtitles.enabled", False)
+        self.open(self.item("cat:movies", "Test Pattern"), restart=True); t.wait(bars, "the picture"); time.sleep(0.5)
+        k = lambda names: [x for n in names.split() for x in ("-k", tv.KEYS[n])]
+        subprocess.run(["wtype", *k("up right right ok down down ok")], env=t.env, check=True)
+        t.wait(lambda: json.loads(t.get("subtitles.enabled")) is True, "the subtitles to be on", 6)
+        self.assertEqual(json.loads(t.get("subtitles.language")), "fra")
         t.set("subtitles.enabled", False)
 
     def test_3_formats(self):

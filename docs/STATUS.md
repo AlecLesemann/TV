@@ -45,6 +45,14 @@ Run with `shell/tests/test_shell.py` (real keys in headless sway, stand-in servi
 | Response | Software rendering only: usually 15 to 70 ms from the key reaching the shell to the next frame, but a key pressed during an animation can wait 100 to 300 ms first. Not measured on a GPU or the OptiPlex |
 | Shell inside the complete image | Home screen, Home key and volume work in a VM, without network and before the downloaded logos were merged. Setup and logos not seen there |
 | Voice search | Not built |
+
+## Media (services/mediad, apps/player, apps/media)
+
+Run with `services/mediad/tests/integration.py`, `apps/player/tests/test_player.py` and `apps/media/tests/test_media.py`
+(sway, grim, wtype, ffmpeg, minidlna needed) against generated files. No GPU, sound device or real server there.
+
+| Item | State |
+|---|---|
 | Library scan, search, history and resume (also after a crash), profiles, damaged database | Tested |
 | Player: controls, seeking, subtitles, audio tracks, next episode, music, photos, damaged file | Tested with remote keys |
 | H.264, HEVC 10-bit, VP9, AV1, MPEG-2, MPEG-4, E-AC-3 | Play in software. Smoothness on the OptiPlex not measured |

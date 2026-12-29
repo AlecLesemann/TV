@@ -44,3 +44,12 @@ Run with `shell/tests/test_shell.py` (real keys in headless sway, stand-in servi
 | Response | Software rendering only: usually 15 to 70 ms from the key reaching the shell to the next frame, but a key pressed during an animation can wait 100 to 300 ms first. Not measured on a GPU or the OptiPlex |
 | Shell inside the complete image | Home screen, Home key and volume work in a VM, without network and before the downloaded logos were merged. Setup and logos not seen there |
 | Voice search | Not built |
+| Library scan, search, history and resume (also after a crash), profiles, damaged database | Tested |
+| Player: controls, seeking, subtitles, audio tracks, next episode, music, photos, damaged file | Tested with remote keys |
+| H.264, HEVC 10-bit, VP9, AV1, MPEG-2, MPEG-4, E-AC-3 | Play in software. Smoothness on the OptiPlex not measured |
+| Library app: home, shows, albums, large folders, adding Jellyfin with a code | Tested with remote keys |
+| USB drives: plug in, unplug, eject | Tested against a stand-in for udisks2, no real drive |
+| Jellyfin and Plex | Tested against small stand-in servers only |
+| DLNA | Tested with a real minidlna |
+| SMB and NFS folders: password, guest, listing, server lost and back | Tested in a VM with real Samba and NFS servers on Ubuntu's kernel (`services/mediad/tests/shares-vm.sh`). No real NAS or Windows PC |
+| Hardware decoding, sound output, finding servers on the network | Not tested |

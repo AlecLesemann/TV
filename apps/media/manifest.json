@@ -6,6 +6,7 @@
   "exec": ["/usr/libexec/tvos/tvos-media"],
   "category": "video",
   "icon": "icon.svg",
+  "banner": "banner.svg",
   "color": "#3d6fd9",
   "keymap": "native",
   "preinstalled": true,

@@ -14,4 +14,4 @@ qt_add_qml_module(tvos-media
 )
 target_link_libraries(tvos-media PRIVATE tvos-ui)
 install(TARGETS tvos-media DESTINATION ${TVOS_LIBEXEC})
-install(FILES manifest.json icon.svg DESTINATION ${TVOS_DATA}/apps/media)
+install(FILES manifest.json icon.svg banner.svg DESTINATION ${TVOS_DATA}/apps/media)

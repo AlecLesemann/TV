@@ -54,8 +54,9 @@ impl Mounts {
             c.args(["-t", "cifs", "-o", &format!("{common},{auth},uid=1000,gid=1000,iocharset=utf8,echo_interval=15"), &format!("//{host}/{share}")]);
             secret = Some(f);
         } else {
+            // Nothing is written, so file locks (and their daemon, for NFS 3 servers) are not needed.
             let h = if host.contains(':') { format!("[{host}]") } else { host.into() };
-            c.args(["-t", "nfs", "-o", &format!("{common},timeo=100,retrans=2,retry=0"), &format!("{h}:/{share}")]);
+            c.args(["-t", "nfs", "-o", &format!("{common},nolock,timeo=100,retrans=2,retry=0"), &format!("{h}:/{share}")]);
         }
         c.arg(&p).stdin(Stdio::null()).kill_on_drop(true);
         let r = tokio::time::timeout(Duration::from_secs(20), c.output()).await;
@@ -68,7 +69,8 @@ impl Mounts {
         };
         let _ = std::fs::remove_dir(&p);
         eprintln!("mount {kind} {host}: {}", err.trim());
-        Err(if err.contains("error(13)") || err.to_lowercase().contains("permission denied") { Error::Denied("The user name or password was not accepted.".into()) }
+        Err(if kind == "nfs" && err.contains("denied") { Error::Denied("The server does not share this folder with the TV.".into()) }
+            else if err.contains("error(13)") || err.to_lowercase().contains("permission denied") { Error::Denied("The user name or password was not accepted.".into()) }
             else if err.contains("error(2)") || err.contains("No such file") { Error::NotFound("The shared folder does not exist.".into()) }
             else { Error::Failed("The server could not be reached.".into()) })
     }

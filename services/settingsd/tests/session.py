@@ -95,8 +95,31 @@ try:
     B.Disconnect("11:22:33:44:55:66"); check("disconnected", bool(wait(lambda: "member=Disconnect\n" in sysseen())))
     check("unknown device", err(B.Connect, "00:00:00:00:00:00"), "NotFound")
 
+    # Automatic updates
+    run("python3", "-m", "dbusmock", "--system", "org.tvos.Update1", "/org/tvos/Update1", "org.tvos.Update1", log="update")
+    up = lambda state: json.dumps({"state": state, "available": "9.9"}); applied = lambda: sysseen().count("member=Apply\n")
+    wait(lambda: mock("org.tvos.Update1", "/org/tvos/Update1").AddMethods("org.tvos.Update1", [("Status", "", "s", "ret = %r" % up("idle")), ("Apply", "", "", "")]) or True)
+    found = lambda state: mock("org.tvos.Update1", "/org/tvos/Update1").EmitSignal("org.tvos.Update1", "StatusChanged", "s", [up(state)])
+    S.Set("updates.automatic", "false"); found("idle"); time.sleep(2.5); check("update waits when not automatic", applied(), 0)
+    S.Set("updates.automatic", "true"); check("update installs once allowed", bool(wait(lambda: applied() == 1)))
+    found("downloading"); found("failed"); time.sleep(2.5); check("a failed update is left alone", applied(), 1)
+    found("idle"); check("tries again after the next check", bool(wait(lambda: applied() == 2)))
+
     # Power
     check("network without NetworkManager", json.loads(N.Status())["state"], "offline")
+    # Waking from sleep brings hundreds of signals at once, which once blocked the connection for good
+    run("python3", "-m", "dbusmock", "--system", "--template", "networkmanager", log="nm"); nm = wait(lambda: mock("org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager") if SYS.name_has_owner("org.freedesktop.NetworkManager") else None)
+    dev = nm.AddWiFiDevice("w0", "wlan0", 100)
+    for i in range(25): nm.AddAccessPoint(dev, f"A{i}", f"Net {i}", f"00:23:F8:7E:12:{i:02X}", 2, 2425, 5400, 50, 0x100)
+    burst = """import dbus, dbus.service
+b = dbus.SystemBus(); m = dbus.Interface(b.get_object("org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager"), "org.freedesktop.DBus.Mock")
+for i in range(40000): m.EmitSignal("x.y", "Z", "s", dbus.Array(["a"], signature="v"), ignore_reply=True)
+m.EmitSignal("x.y", "Z", "s", dbus.Array(["a"], signature="v"))"""
+    t = time.time(); r = subprocess.run(["python3", "-c", burst], capture_output=True, text=True).stderr; print(f"      burst took {time.time() - t:.1f} s", r)
+    def answer():
+        try: return len(json.loads(N.Networks(timeout=8)))
+        except dbus.DBusException as e: return e.get_dbus_name()
+    check("still answers after a burst of signals", answer(), 25)
     c = W.Inhibit("test", "playing"); W.Release(c)
     S.Set("power.cec_control", "false"); check("cec setting forwarded", bool(wait(lambda: '{"cec":false}' in sysseen().replace("\\", "")))); S.Set("power.cec_control", "true")
     W.Sleep(); s = wait(lambda: "member=Suspend" in sysseen()); check("suspends, TV off first", [bool(s), "member=TvPower" in sysseen().split("member=Suspend")[0]], [True, True])

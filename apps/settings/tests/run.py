@@ -85,7 +85,7 @@ try:
         # Every row of every page can be reached and left again.
         start(); keys("down*20 up*20"); check("still running after walking the menu", app.poll(), None)
         start("sound"); before = get("audio.volume"); keys("right*2"); check("volume slider", bool(wait(lambda: get("audio.volume") == before + 10)))
-        keys("down*2 ok"); check("surround toggle", bool(wait(lambda: get("audio.surround"))))
+        keys("down*3 ok"); check("surround toggle", bool(wait(lambda: get("audio.surround"))))
         keys("ok left"); keys("down ok down*2 ok"); time.sleep(.3)
         check("left returns to the menu, OK enters the next page", bool(wait(lambda: "Learn" not in log("Input1"))))
         start("remote"); keys("ok"); shot("teach-choose"); keys("down*2 ok"); shot("teach-wait"); check("learning", bool(wait(lambda: "Learn" in log("Input1"))))

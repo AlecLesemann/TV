@@ -11,7 +11,7 @@ FocusScope {
     anchors.fill: parent
     z: 1150
     opacity: shown ? 1 : 0
-    visible: opacity > 0
+    visible: shown || opacity > 0
     enabled: shown
     Behavior on opacity { NumberAnimation { duration: Theme.normal } }
     onShownChanged: {
@@ -25,7 +25,7 @@ FocusScope {
     Timer {
         interval: 25000
         running: root.shown
-        onTriggered: { const n = root.app.name; Tv.launching = ""; Tv.launchFailed(n, "It took too long to start. Check the network and try again.") }
+        onTriggered: { const n = root.app.name, id = Tv.launching; Tv.launching = ""; Tv.launchFailed(id, n, "It took too long to start. Check the network and try again.") }
     }
     Rectangle { anchors.fill: parent; anchors.margins: -400; color: Theme.bg }
     Backdrop { anchors.fill: parent; anchors.margins: -200; tint: root.app.color || Theme.colorFor(root.app.name || "") }

@@ -34,6 +34,13 @@ TvWindow {
     }
     DBusService { id: power; service: "Power1" }
 
+    Rectangle { anchors.fill: parent; anchors.margins: -400; color: Theme.bg }
+    Backdrop {
+        anchors.fill: parent
+        anchors.margins: -200
+        tint: ({welcome: "#7a4524", disks: "#24407a", progress: "#1f5a5e", done: "#7a4524", failed: "#6e2f45"})[win.step]
+    }
+
     component Step: FocusScope {
         id: self
         property string name
@@ -42,19 +49,19 @@ TvWindow {
         default property alias content: body.data
         readonly property bool shown: win.step === name
         anchors.fill: parent
-        enabled: shown; focus: shown; visible: opacity > 0
+        enabled: shown; focus: shown; visible: shown || opacity > 0
         opacity: shown ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.normal } }
         onShownChanged: if (shown) forceActiveFocus()
         Component.onCompleted: if (shown) forceActiveFocus()
         Column {
-            x: 240; width: 1100
+            x: Theme.marginX * 1.5; width: 1160
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.gapLarge
             Column {
                 width: parent.width; spacing: Theme.gap
-                TvText { text: self.title; font.pixelSize: Theme.display; width: parent.width; wrapMode: Text.WordWrap }
-                TvText { text: self.text; color: Theme.textMuted; width: parent.width; wrapMode: Text.WordWrap; visible: text !== "" }
+                TvText { text: self.title; kind: "display"; width: parent.width; wrapMode: Text.WordWrap }
+                TvText { text: self.text; muted: true; width: 940; wrapMode: Text.WordWrap; lineHeight: 1.3; font.weight: Font.Medium; visible: text !== "" }
             }
             Item { id: body; width: parent.width; height: childrenRect.height }
         }

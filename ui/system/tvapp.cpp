@@ -11,6 +11,7 @@
 #include <QQuickWindow>
 #include <QTimer>
 #include <QtQml>
+#include <malloc.h>
 #include <memory>
 
 Q_IMPORT_QML_PLUGIN(TV_UIPlugin)
@@ -50,7 +51,8 @@ void trace(QQuickWindow *window)
         QQuickItem *item = window->activeFocusItem();
         QString name;
         for (QQuickItem *i = item; i && name.isEmpty(); i = i->parentItem())
-            name = QQmlProperty(i, u"Accessible.name"_s, qmlContext(i)).read().toString();
+            if (QQmlContext *context = qmlContext(i); context && context->isValid()) // not while its page is being deleted
+                name = QQmlProperty(i, u"Accessible.name"_s, context).read().toString();
         const QString type = item ? QString::fromLatin1(item->metaObject()->className()).section(u'_', 0, 0) : u"none"_s;
         const QString line = window->title() + u'|' + type + u'|' + name;
         if (window->isActive() && line != *last)
@@ -108,7 +110,12 @@ public:
 
 int tv::run(int argc, char **argv, const QString &uri, const QString &type, const Options &options)
 {
+    // Give memory back after a menu or page closes: these apps stay open for weeks beside a browser.
+    mallopt(M_ARENA_MAX, 2);
+    mallopt(M_MMAP_THRESHOLD, 128 * 1024);
+    mallopt(M_TRIM_THRESHOLD, 128 * 1024);
     qputenv("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1");
+    qputenv("QT_NO_XDG_DESKTOP_PORTAL", "1"); // the image has none; asking for it only delays the start and logs a warning
     QQuickWindow::setTextRenderType(QQuickWindow::QtTextRendering); // stays sharp when scaled
     QGuiApplication app(argc, argv);
     app.setApplicationName(options.appId);

@@ -17,7 +17,8 @@ FocusScope {
             for (const m of Tv.recentMedia.slice(0, 4)) out.push({section: out.length ? "" : "Recent", title: m.title, subtitle: m.subtitle || "", image: m.poster || m.backdrop || "", icon: Tv.mediaIcon(m), run: () => Tv.openMedia(m)})
             return out
         }
-        const apps = found.filter(r => r.provider === "apps"), media = found.filter(r => r.provider !== "apps")
+        // Apps1 also offers "Search YouTube for ..." rows; "Search in" below already lists those.
+        const apps = found.filter(r => r.provider === "apps" && !String(r.id).endsWith(":search")), media = found.filter(r => r.provider !== "apps")
         const add = (list, name) => list.forEach((r, i) => out.push({
             section: i ? "" : name, title: r.title, subtitle: r.subtitle || "", image: r.image || "", app: r.provider === "apps" ? Tv.app(r.id) : null,
             icon: "film-strip", run: () => Tv.open(r.action.app, r.action.options || {})}))
@@ -29,7 +30,7 @@ FocusScope {
     }
     function appRow(a, section) { return {section: section, title: a.name, subtitle: "", image: "", app: a, icon: "", run: () => Tv.open(a.id)} }
     onQueryChanged: wait.restart()
-    Timer { id: wait; interval: 120; onTriggered: { const q = root.query.trim(); if (!q) root.found = []; Tv.search(q, r => root.found = r) } }
+    Timer { id: wait; interval: 120; onTriggered: { const q = root.query.trim(); if (!q) root.found = []; Tv.search(q, r => { if (root) root.found = r }) } }
 
     Keys.onPressed: event => {
         // A real keyboard types from anywhere on this screen.

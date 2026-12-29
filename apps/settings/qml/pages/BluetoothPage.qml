@@ -36,8 +36,8 @@ SettingsPage {
             else if (name === "PairFailed") { page.pairing = ""; page.pin = ""; App.ask("Couldn't pair " + (page.names[args[0]] || "the device"), args[1], ["OK"]) }
         }
     }
-    KeyedModel { id: paired }
-    KeyedModel { id: found }
+    SyncModel { id: paired }
+    SyncModel { id: found }
 
     Heading { note: true; text: page.status.available ? "" : "No Bluetooth adapter found. Plug a USB Bluetooth adapter into the computer to use Bluetooth remotes, speakers and controllers." }
     Line {

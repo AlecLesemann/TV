@@ -41,7 +41,7 @@ SettingsPage {
             else if (name === "ConnectFailed") { page.joining = ""; page.problem = args[0] + ": " + args[1] }
         }
     }
-    KeyedModel { id: networks }
+    SyncModel { id: networks }
 
     Line {
         icon: page.status.state === "online" ? "globe" : page.status.state === "limited" ? "globe-x" : "wifi-slash"

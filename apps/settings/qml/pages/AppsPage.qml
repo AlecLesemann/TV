@@ -24,8 +24,8 @@ SettingsPage {
         function onAvailableChanged() { page.load() }
         function onSignalReceived(name) { if (name === "AppsChanged" || name === "StateChanged") page.load() }
     }
-    KeyedModel { id: installed }
-    KeyedModel { id: available }
+    SyncModel { id: installed }
+    SyncModel { id: available }
     Component { id: detail; AppDetail {} }
 
     Heading { note: true; text: page.failed && !App.apps.available ? "The app service is not running. It restarts by itself in a moment." : "" }

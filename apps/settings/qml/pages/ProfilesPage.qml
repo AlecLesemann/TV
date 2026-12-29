@@ -7,7 +7,7 @@ SettingsPage {
     title: "Profiles"
     subtitle: "Everyone gets their own sign-ins, history and preferences."
     Component { id: editor; ProfileEditor {} }
-    KeyedModel { id: model }
+    SyncModel { id: model }
     function sync() { model.sync(App.profiles, "id") }
     Component.onCompleted: sync()
     Connections { target: App; function onProfilesChanged() { page.sync() } }

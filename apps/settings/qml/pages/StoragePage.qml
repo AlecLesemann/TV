@@ -16,7 +16,7 @@ SettingsPage {
         function onAvailableChanged() { page.load(); page.loadDrives() }
         function onSignalReceived() { page.loadDrives() }
     }
-    KeyedModel { id: drives }
+    SyncModel { id: drives }
 
     Item {
         width: parent.width

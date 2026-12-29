@@ -97,6 +97,9 @@ TvWindow {
             boundsBehavior: Flickable.StopAtBounds
             keyNavigationEnabled: true
             highlightMoveDuration: Theme.normal
+            highlightMoveVelocity: -1
+            highlightResizeDuration: 0
+            highlightResizeVelocity: -1
             preferredHighlightBegin: 160
             preferredHighlightEnd: height - 160
             highlightRangeMode: ListView.ApplyRange

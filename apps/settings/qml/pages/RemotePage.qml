@@ -47,7 +47,7 @@ SettingsPage {
             else if (name === "Learned") page.learned(args[0], args[1])
         }
     }
-    KeyedModel { id: model }
+    SyncModel { id: model }
 
     Line {
         icon: "magic-wand"

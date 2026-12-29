@@ -1,0 +1,14 @@
+[Unit]
+Description=Erase user data after a factory reset was requested
+ConditionPathExists=/var/lib/tvos/.factory-reset
+DefaultDependencies=no
+RequiresMountsFor=/var/lib/tvos /var/lib/tvos-system
+After=local-fs.target
+Before=sysinit.target systemd-tmpfiles-setup.service NetworkManager.service bluetooth.service
+
+[Service]
+Type=oneshot
+# The marker goes last, so that a power cut in between starts the erasing again.
+ExecStart=/usr/bin/find /var/lib/tvos /var/lib/tvos-system /var/lib/bluetooth /var/lib/flatpak -mindepth 1 -maxdepth 1 ! -name .factory-reset -exec rm -rf --one-file-system {} +
+ExecStart=/usr/bin/rm -f /var/lib/tvos/.factory-reset
+SuccessExitStatus=1

@@ -12,6 +12,7 @@ in_chroot() { # directory, shell code
     set -e; r=$1; mount --bind $r $r
     mount -t proc proc $r/proc; mount --rbind /sys $r/sys; mount --rbind /dev $r/dev
     mount -t tmpfs tmpfs $r/run; mount -t tmpfs tmpfs $r/tmp
+    mkdir -p $r/run/systemd/resolve; cp -L /etc/resolv.conf $r/run/systemd/resolve/stub-resolv.conf
     exec chroot $r /bin/sh -ec "$2"' bash "$1" "$2"
 }
 sorted() { tr ' ' '\n' <<<"$1" | sort -u; }
@@ -21,7 +22,6 @@ elif [ -e "$BASE.list" ] && [ -z "$(comm -23 <(sorted "$(cat "$BASE.list")") <(s
   added=$(comm -13 <(sorted "$(cat "$BASE.list")") <(sorted "$pkgs") | xargs)
   echo "adding packages: $added"
   rm -f "$BASE.ready"
-  cp -L /etc/resolv.conf "$BASE/etc/resolv.conf"
   in_chroot "$BASE" "export DEBIAN_FRONTEND=noninteractive; apt-get update -qq; apt-get install -y -qq --no-install-recommends $added; apt-get clean" >/dev/null
   echo "$pkgs" > "$BASE.list"; echo "$want" > "$BASE.ready"
 else

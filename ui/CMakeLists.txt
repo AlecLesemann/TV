@@ -8,7 +8,7 @@ file(GLOB _dbus_xml CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/interfaces/dbus/*.xml)
 # Source properties must be set before the modules that use them.
 file(GLOB _ui_qml RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS tv/*.qml)
 file(GLOB _ui_fonts RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} tv/fonts/*.ttf)
-foreach(f ${_ui_qml} ${_ui_fonts} tv/icons.js system/Clock.qml system/Settings.qml)
+foreach(f ${_ui_qml} ${_ui_fonts} tv/icons.js tv/focus.js system/Clock.qml system/Settings.qml)
     string(REGEX REPLACE "^(tv|system)/" "" _alias ${f})
     set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${_alias})
 endforeach()
@@ -19,6 +19,8 @@ qt_add_qml_module(tvos-system
     URI TV.System
     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml/TV/System
     SOURCES system/dbusservice.cpp system/dbusservice.h system/settingsdefaults.h
+        system/keyedmodel.cpp system/keyedmodel.h
+        system/timezones.h system/soundcheck.h
     QML_FILES system/Clock.qml system/Settings.qml
 )
 qt_add_resources(tvos-system tvos_dbus PREFIX /tvos/dbus BASE ${CMAKE_SOURCE_DIR}/interfaces/dbus FILES ${_dbus_xml})
@@ -32,7 +34,7 @@ qt_add_qml_module(tvos-tvui
     URI TV.UI
     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml/TV/UI
     DEPENDENCIES QtQuick TV.System
-    QML_FILES ${_ui_qml} tv/icons.js
+    QML_FILES ${_ui_qml} tv/icons.js tv/focus.js
     RESOURCES ${_ui_fonts}
 )
 file(GLOB _shaders RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}/tv CONFIGURE_DEPENDS tv/shaders/*.frag)

@@ -15,7 +15,7 @@ ShellService::ShellService(QObject *parent)
 {
     auto bus = QDBusConnection::sessionBus();
     bus.registerObject(u"/org/tvos/Shell1"_s, this,
-                       QDBusConnection::ExportScriptableSlots | QDBusConnection::ExportNonScriptableProperties);
+                       QDBusConnection::ExportScriptableSlots | QDBusConnection::ExportScriptableProperties);
     if (!bus.registerService(u"org.tvos.Shell1"_s))
         qWarning("Could not own org.tvos.Shell1: %s", qPrintable(bus.lastError().message()));
 }

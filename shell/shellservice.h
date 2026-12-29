@@ -10,7 +10,7 @@ class ShellService : public QObject, protected QDBusContext
     Q_OBJECT
     QML_ELEMENT
     Q_CLASSINFO("D-Bus Interface", "org.tvos.Shell1")
-    Q_PROPERTY(QString Overlay READ overlay NOTIFY overlayChanged)
+    Q_PROPERTY(QString Overlay READ overlay NOTIFY overlayChanged SCRIPTABLE true)
 
 public:
     explicit ShellService(QObject *parent = nullptr);

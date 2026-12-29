@@ -1,0 +1,14 @@
+[Unit]
+Description=TV installer backend
+ConditionKernelCommandLine=tvos.installer
+StartLimitIntervalSec=0
+
+[Service]
+Type=dbus
+BusName=org.tvos.Installer1
+ExecStart=/usr/libexec/tvos/tvos-installerd
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

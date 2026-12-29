@@ -50,7 +50,7 @@ FocusScope {
             Icon { name: "magnifying-glass"; size: 52; color: Theme.textMuted; anchors.verticalCenter: parent.verticalCenter }
             TvText {
                 kind: "title"
-                width: Math.min(implicitWidth, 1500)
+                width: 1500
                 elide: Text.ElideLeft
                 text: root.query || "Search"
                 dim: root.query === ""
@@ -68,17 +68,11 @@ FocusScope {
             Keys.onRightPressed: if (list.count > 0) list.forceActiveFocus()
         }
     }
-    ListView {
+    TvList {
         id: list
         anchors { left: parent.left; leftMargin: 760; right: parent.right; rightMargin: Theme.marginX - 20; top: parent.top; topMargin: 220; bottom: parent.bottom }
         clip: true
         model: root.rows
-        keyNavigationEnabled: true
-        boundsBehavior: Flickable.StopAtBounds
-        highlightMoveDuration: Theme.fast
-        preferredHighlightBegin: 60
-        preferredHighlightEnd: height - 120
-        highlightRangeMode: ListView.ApplyRange
         footer: Item { height: Theme.marginY }
         onModelChanged: currentIndex = 0
         onCountChanged: if (count === 0 && activeFocus) keys.forceActiveFocus()

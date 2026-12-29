@@ -1,11 +1,15 @@
 [Unit]
-Description=TV mediad
+Description=TV media library
 PartOf=tvos-session.target
-ConditionPathExists=/usr/libexec/tvos/tvos-mediad
+ConditionKernelCommandLine=!tvos.installer
 StartLimitIntervalSec=0
 
 [Service]
 ExecStart=/usr/libexec/tvos/tvos-mediad
 Restart=always
-RestartSec=500ms
-Slice=session.slice
+RestartSec=1
+# Scanning must never slow down the interface or playback.
+Nice=10
+IOSchedulingClass=idle
+CPUWeight=20
+MemoryHigh=400M

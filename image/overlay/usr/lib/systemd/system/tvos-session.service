@@ -1,6 +1,6 @@
 [Unit]
 Description=TV session
-After=systemd-user-sessions.service systemd-logind.service dbus.service systemd-tmpfiles-setup.service getty@tty1.service
+After=systemd-logind.service dbus.service systemd-tmpfiles-setup.service getty@tty1.service
 Wants=dbus.service systemd-logind.service
 Conflicts=getty@tty1.service
 StartLimitIntervalSec=0

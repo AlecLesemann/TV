@@ -1,0 +1,10 @@
+# Replaces the stock unit, which waits for the network and would delay the TV interface.
+[Unit]
+Description=Permit User Sessions
+After=remote-fs-pre.target nss-user-lookup.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/systemd/systemd-user-sessions start
+ExecStop=/usr/lib/systemd/systemd-user-sessions stop

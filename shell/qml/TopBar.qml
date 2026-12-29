@@ -63,7 +63,7 @@ FocusScope {
     Row {
         anchors { right: parent.right; rightMargin: Theme.marginX; verticalCenter: parent.verticalCenter }
         spacing: 10
-        Round { id: search; icon: "magnifying-glass"; label: "Search"; KeyNavigation.right: quick; onActivated: root.overlay("search") }
+        Round { id: search; icon: "magnifying-glass"; label: "Search"; KeyNavigation.left: library.visible ? library : apps; KeyNavigation.right: quick; onActivated: root.overlay("search") }
         Round { id: quick; icon: "sliders-horizontal"; label: "Quick settings"; onActivated: root.overlay("quick-settings") }
         Item { width: 14; height: 1 }
         Icon {

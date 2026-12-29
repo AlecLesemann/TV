@@ -1,12 +1,17 @@
 #include "TvApp.h"
 
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QQmlApplicationEngine>
+#include <QQmlProperty>
+#include <QQuickItem>
 #include <QQuickWindow>
+#include <QTimer>
 #include <QtQml>
+#include <memory>
 
 Q_IMPORT_QML_PLUGIN(TV_UIPlugin)
 Q_IMPORT_QML_PLUGIN(TV_SystemPlugin)
@@ -38,6 +43,65 @@ public:
     }
 };
 
+// TVOS_TRACE=1 logs the focused item, the time from each key press to the next frame shown, and slow frames.
+void trace(QQuickWindow *window)
+{
+    auto *poll = new QTimer(window);
+    QObject::connect(poll, &QTimer::timeout, window, [window, last = QString()]() mutable {
+        QQuickItem *item = window->activeFocusItem();
+        QString name;
+        for (QQuickItem *i = item; i && name.isEmpty(); i = i->parentItem())
+            name = QQmlProperty(i, u"Accessible.name"_s, qmlContext(i)).read().toString();
+        const QString type = item ? QString::fromLatin1(item->metaObject()->className()).section(u'_', 0, 0) : u"none"_s;
+        const QString line = window->title() + u'|' + type + u'|' + name;
+        if (window->isActive() && line != last)
+            qInfo("trace focus %s", qPrintable(line));
+        last = window->isActive() ? line : QString();
+    });
+    poll->start(40);
+    struct State { QElapsedTimer key, frame; bool waiting = false, drawn = false; };
+    auto state = std::make_shared<State>();
+    class Keys : public QObject
+    {
+    public:
+        Keys(std::shared_ptr<State> s, QObject *parent) : QObject(parent), s(std::move(s)) {}
+        bool eventFilter(QObject *, QEvent *e) override
+        {
+            if (e->type() == QEvent::KeyPress && !s->waiting) { s->key.start(); s->waiting = true; }
+            return false;
+        }
+        std::shared_ptr<State> s;
+    };
+    window->installEventFilter(new Keys(state, window));
+    // Only a frame that began after the key counts as its answer.
+    QObject::connect(window, &QQuickWindow::beforeSynchronizing, window, [state] { state->drawn = state->waiting; }, Qt::DirectConnection);
+    QObject::connect(window, &QQuickWindow::frameSwapped, window, [state, window] {
+        if (state->waiting && state->drawn) {
+            qInfo("trace key-to-frame %.1f ms", state->key.nsecsElapsed() / 1e6);
+            state->waiting = state->drawn = false;
+        }
+        const double gap = state->frame.isValid() ? state->frame.nsecsElapsed() / 1e6 : 0;
+        if (gap > 0 && gap < 250)
+            qInfo("trace frame %.1f ms %s", gap, qPrintable(window->title()));
+        state->frame.start();
+    });
+}
+
+class WindowTracer : public QObject
+{
+public:
+    using QObject::QObject;
+    bool eventFilter(QObject *target, QEvent *event) override
+    {
+        if (event->type() == QEvent::Show && target->isWindowType() && !target->property("tvTraced").toBool())
+            if (auto *window = qobject_cast<QQuickWindow *>(target)) {
+                window->setProperty("tvTraced", true);
+                trace(window);
+            }
+        return false;
+    }
+};
+
 } // namespace
 
 int tv::run(int argc, char **argv, const QString &uri, const QString &type, const Options &options)
@@ -60,6 +124,9 @@ int tv::run(int argc, char **argv, const QString &uri, const QString &type, cons
 
     KeyNormaliser keys;
     app.installEventFilter(&keys);
+    WindowTracer tracer;
+    if (qEnvironmentVariableIsSet("TVOS_TRACE"))
+        app.installEventFilter(&tracer);
 
     QQmlApplicationEngine engine;
     if (options.setup)

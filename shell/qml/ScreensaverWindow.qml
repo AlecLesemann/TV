@@ -60,13 +60,13 @@ Item {
                     readonly property var spots: [[0.12, 0.2], [0.55, 0.6], [0.2, 0.62], [0.58, 0.18], [0.34, 0.4]]
                     x: small ? Theme.marginX : parent.width * spots[window.tick % 5][0]
                     y: small ? parent.height - height - Theme.marginY : parent.height * spots[window.tick % 5][1]
-                    opacity: 0
-                    SequentialAnimation on opacity {
-                        loops: Animation.Infinite
-                        NumberAnimation { to: 0.85; duration: 1500 }
-                        PauseAnimation { duration: 17000 }
-                        NumberAnimation { to: 0; duration: 1500 }
-                    }
+                    // Nothing is drawn between the fades, so the GPU rests.
+                    property bool lit: false
+                    Component.onCompleted: lit = true
+                    Timer { id: fade; interval: 18000; running: true; onTriggered: face.lit = false }
+                    Connections { target: window; function onTickChanged() { face.lit = true; fade.restart() } }
+                    opacity: lit ? 0.85 : 0
+                    Behavior on opacity { NumberAnimation { duration: 1500 } }
                     TvText { text: Clock.time; font.pixelSize: face.small ? 72 : 190; font.weight: Font.Bold; font.letterSpacing: face.small ? -2 : -8 }
                     TvText { text: Clock.date; kind: "heading"; muted: true; font.weight: Font.Medium }
                 }

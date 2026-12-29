@@ -6,7 +6,7 @@ where `Main.qml` is a `TvWindow`. Lay out in 1920x1080; the window scales itself
 - `import TV.System`: `DBusService` (any org.tvos interface, see `system/dbusservice.h`), `Settings.values["key"]` and
   `Settings.set(key, value)`, `Clock`.
 - `import TV.UI`: `Theme`, `TvText`, `Icon` ([Phosphor](https://phosphoricons.com) names), `Focusable` (base of anything
-  selectable), `TvButton`, `SettingRow` (link, toggle, slider, info), `Card`, `AppTile`, `ContentRow`, `PageStack`, `Dialog`
+  selectable), `TvButton`, `SettingRow` (link, toggle, slider, info), `Card`, `AppTile`, `ContentRow`, `TvList`, `PageStack`, `Dialog`
   (`ask` and `choose`), `TextEntry`, `PinEntry`, `Keyboard`, `Backdrop`, `Avatar`, `ProgressLine`, `Spinner`, `EmptyState`.
   Each file starts with how to use it.
 

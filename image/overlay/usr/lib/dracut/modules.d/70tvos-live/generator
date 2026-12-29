@@ -1,0 +1,27 @@
+#!/bin/sh
+# Mounts the medium at /run/tvosmedium and the system on it at /sysroot, when tvos.installer is on the command line.
+grep -qw tvos.installer /proc/cmdline || exit 0
+cat > "$1/run-tvosmedium.mount" <<END
+[Unit]
+DefaultDependencies=no
+Before=umount.target
+Conflicts=umount.target
+[Mount]
+What=/dev/disk/by-label/TVOS_INSTALL
+Where=/run/tvosmedium
+Options=ro
+END
+cat > "$1/sysroot.mount" <<END
+[Unit]
+DefaultDependencies=no
+Requires=run-tvosmedium.mount
+After=run-tvosmedium.mount
+Before=initrd-root-fs.target
+[Mount]
+What=/run/tvosmedium/tvos/root.erofs
+Where=/sysroot
+Type=erofs
+Options=loop,ro
+END
+mkdir -p "$1/initrd-root-fs.target.requires"
+ln -s ../sysroot.mount "$1/initrd-root-fs.target.requires/sysroot.mount"

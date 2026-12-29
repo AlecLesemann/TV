@@ -9,7 +9,7 @@
     </method>
     <!-- Asynchronous; see NetworksChanged. -->
     <method name="Scan"/>
-    <!-- JSON: [{"ssid","strength","secure","saved","active"}]. -->
+    <!-- JSON: [{"ssid","strength","secure","saved","active","supported"}]. -->
     <method name="Networks">
       <arg name="networks" type="s" direction="out"/>
     </method>

@@ -82,6 +82,7 @@ class Tv:
         serving = dbus.bus.BusConnection(a, mainloop=dbus.mainloop.glib.DBusGMainLoop())
         self.apps, self.power = Apps(serving), Power(self)
         self.spawn(["stdbuf", "-oL", "dbus-monitor", "--address", a, "type='method_call',interface='org.tvos.Power1'"], "power")
+        GLib.timeout_add(20, lambda: serving.flush() or True)   # signals sent from the test's own thread would wait otherwise
         threading.Thread(target=GLib.MainLoop().run, daemon=True).start()
         self.bus = dbus.bus.BusConnection(a)
         self.spawn([BIN + "/tvos-settingsd"], "settingsd"); self.spawn([BIN + "/tvos-mediad"], "mediad")
@@ -104,12 +105,14 @@ class Tv:
                 if r: return r
             except (dbus.DBusException, IndexError): pass
             time.sleep(0.05)
+        if "WAYLAND_DISPLAY" in self.env: self.shot("failed", 0)
         raise AssertionError("timed out: " + what)
     def media(self, m, *a):
         sig = {"Browse": "suu", "ContinueWatching": "u", "Recent": "u", "Search": "su", "ReportProgress": "sxxs"}.get(m, "s" * len(a))
         r = dbus.Interface(self.bus.get_object("org.tvos.Media1", "/org/tvos/Media1", introspect=False), "org.tvos.Media1").get_dbus_method(m)(*a, signature=sig)
         return json.loads(r) if r else r
     def items(self, parent): return self.media("Browse", parent, 0, 500)["items"]
+    def get(self, k): return dbus.Interface(self.bus.get_object("org.tvos.Settings1", "/org/tvos/Settings1", introspect=False), "org.tvos.Settings1").Get(k, signature="s")
     def set(self, k, v): dbus.Interface(self.bus.get_object("org.tvos.Settings1", "/org/tvos/Settings1", introspect=False), "org.tvos.Settings1").Set(k, json.dumps(v), signature="ss")
     def start(self, app, options): self.app = self.spawn([f"{QT}/{app}/tvos-{app}", "--options", json.dumps(options)], app); return self.app
     def keys(self, names, pause=0.15):

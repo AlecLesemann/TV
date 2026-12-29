@@ -112,7 +112,7 @@ class VM:
         """Run a command as the TV user, inside the session."""
         q = cmd.replace("'", "'\\''")
         return self.sh(f"runuser -u tv -- env XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus "
-                       f"sh -c 'export SWAYSOCK=$(ls /run/user/1000/sway-ipc.*.sock 2>/dev/null | head -1) WAYLAND_DISPLAY=wayland-1; {q}'", **k)
+                       f"sh -c 'export SWAYSOCK=$(ls -t /run/user/1000/sway-ipc.*.sock 2>/dev/null | head -1) WAYLAND_DISPLAY=wayland-1; {q}'", **k)
 
     def until(self, cmd, pattern, timeout=120, user=False, every=1):
         end, out = time.time() + timeout, ""

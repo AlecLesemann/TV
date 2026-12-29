@@ -13,6 +13,26 @@ Only list something as working here once it has been run.
 | Sleep and wake | Tested in the complete image with suspend-to-idle, twice in a row: picture, keys and network return. The VM's firmware cannot wake from deep sleep, which the OptiPlex will use, and waking with a remote is not tested |
 | Automatic updates (`updates.automatic`) | Tested against a stand-in updater |
 | Everything else | Not built yet |
+| Factory reset, polkit rules, systemd units of these services | Written, not run |
+
+## Image, installer and updates (image, installer, services/installerd, services/updated)
+
+Run with `tools/tv vm-test system|install|release|update DIR|fallback` in QEMU without KVM or a GPU, 2026-12-29.
+
+| Item | State |
+|---|---|
+| Complete image: start, no failed services, wired network, app launch, Home and volume from an emulated USB remote | Tested |
+| Recovery after killing an app, the shell, sway, settingsd, appd or mediad | Tested |
+| Memory at the home screen | About 550 MB in total |
+| Installing from the debug ISO to an empty SATA disk (AHCI, UEFI), then starting from it | Tested |
+| Update: find, verify the signature, download, restart into it, keep user data, mark as good | Tested once with a local server, 0.1.0 to 0.1.1 |
+| Update that cannot start: the working version returns by itself | Tested with a kernel that finds no system |
+| Chrome in the image: installed from Google on first use, YouTube and Netflix open under AppArmor, Home freezes them | Tested by the Chrome test on commit d3a6758, not signed in |
+| Start time and response on a PC | Not measured. Under emulation a key press took 0.8 s (median), which says nothing about a PC |
+| OptiPlex 3020 or any other real PC, graphics driver, hardware video decoding, sound output, real USB stick | Not tested. The drivers are in the image |
+| Restart, sleep and power off from the interface; factory reset | Not tested in the image |
+| Installing over Windows or an earlier installation | Not tested |
+| Updates from the internet | Not set up: nothing is published yet |
 
 ## Apps (services/appd, apps/catalog)
 
@@ -24,7 +44,7 @@ settings service, using Chrome for Testing 159. No GPU, sound, AppArmor or real 
 | Launch, bring forward, home, close, return to the opening app, appd restart | Tested |
 | Freeze web video apps in the background; music keeps running | Tested (unit state; no sound device) |
 | Recovery: app crash, browser crash, dead page, app that never opens | Tested |
-| Sandbox: files, D-Bus, capabilities; the browser's own sandbox inside it | Tested. AppArmor profile only parsed, not enforced |
+| Sandbox: files, D-Bus, capabilities; the browser's own sandbox inside it | Tested. Under AppArmor in the image too (see below) |
 | Chrome download, signature checks, tampering | Tested against a local repository, and once against Google's by the Chrome test |
 | Flatpak install, run, close, uninstall | Tested with a small local app. Plex and Jellyfin not run through appd |
 | Remote navigation: focus, scrolling, frames, pointer, keyboard, lists, player, Back, offline page | Tested on test pages, not on the services' sites |
@@ -47,6 +67,14 @@ Run with `shell/tests/test_shell.py` (real keys in headless sway, stand-in servi
 | Response | Software rendering only: usually 15 to 70 ms from the key reaching the shell to the next frame, but a key pressed during an animation can wait 100 to 300 ms first. Not measured on a GPU or the OptiPlex |
 | Shell inside the complete image | Home screen, Home key and volume work in a VM, without network and before the downloaded logos were merged. Setup and logos not seen there |
 | Voice search | Not built |
+
+## Media (services/mediad, apps/player, apps/media)
+
+Run with `services/mediad/tests/integration.py`, `apps/player/tests/test_player.py` and `apps/media/tests/test_media.py`
+(sway, grim, wtype, ffmpeg, minidlna needed) against generated files. No GPU, sound device or real server there.
+
+| Item | State |
+|---|---|
 | Library scan, search, history and resume (also after a crash), profiles, damaged database | Tested |
 | Player: controls, seeking, subtitles, audio tracks, next episode, music, photos, damaged file | Tested with remote keys |
 | H.264, HEVC 10-bit, VP9, AV1, MPEG-2, MPEG-4, E-AC-3 | Play in software. Smoothness on the OptiPlex not measured |

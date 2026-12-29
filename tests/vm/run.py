@@ -2,14 +2,17 @@
 """End-to-end tests of the built images in QEMU.
 
   run.py system           boot, remote, app launch, Home, crash recovery, memory (needs out/tvos.img)
+  run.py respond|crashes  only that part of 'system'
   run.py install          install from out/test.iso ('tools/tv iso --debug') to an empty disk and start from it
+  run.py release          the same with the ISO that people download; look at the screenshots afterwards
   run.py update DIR       update from a signed release in DIR ('tools/tv release', built with a higher TVOS_VERSION),
-                          then offer a version that cannot start and check that the old one comes back
+                          and start the new version
+  run.py fallback         start with a newer version that cannot boot and check that the working one comes back
 Without KVM everything runs many times slower than on a PC, so times are only comparable between runs.
 """
-import functools, http.server, json, os, shutil, subprocess, sys, tempfile, threading, time
+import functools, http.server, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from vm import VM, OUT, REPO
+from vm import VM, OUT, REPO, KVM
 
 results = []
 SHOTS = os.path.join(OUT, "shots")
@@ -39,6 +42,45 @@ def fg(vm, want, timeout=60):
     vm.until("tvosctl foreground", rf"^{want}$", timeout, user=True)
 
 
+def respond(vm):
+    """Time from a key press reaching the shell to the next frame, with software rendering under emulation: a trend, not what a PC shows."""
+    vm.user("systemctl --user set-environment TVOS_TRACE=1; systemctl --user restart tvos-shell")
+    time.sleep(25)
+    since = vm.sh("date '+%F %T'")
+    for key in ["down"] * 4 + ["right"] * 6 + ["left"] * 6 + ["up"] * 4:
+        vm.sh(f"/usr/libexec/tvos/tvos-fakeremote {key}"); time.sleep(.5)
+    log = vm.sh(f"journalctl --no-pager -o cat --since '{since}' | grep key-to-frame || true")
+    ms = sorted(float(x) for x in re.findall(r"key-to-frame ([\d.]+) ms", log))
+    check("key presses are measured", len(ms) >= 10, f"{len(ms)} presses, median {ms[len(ms) // 2]:.0f} ms, slowest {ms[-1]:.0f} ms" if ms else log[-300:])
+    vm.user("systemctl --user unset-environment TVOS_TRACE; systemctl --user restart tvos-shell")
+    time.sleep(20)
+
+
+def crashes(vm):
+    vm.user("tvosctl launch settings"); fg(vm, "settings")
+    vm.sh("pkill -SEGV -x tvos-settings")
+    step("an app crash returns to the home screen", lambda: fg(vm, "") or "")
+    old = vm.sh("pidof tvos-shell"); vm.sh("pkill -SEGV -x tvos-shell")
+    step("the shell restarts after a crash", lambda: vm.until(f"pidof tvos-shell | grep -v {old}", r"\d", 30) and "")
+    vm.sh("pkill -KILL -x sway")
+    step("the display restarts after a crash", lambda: vm.until("systemctl --user is-active tvos-shell; swaymsg -t get_tree | grep -c tvos-shell", r"active\n[1-9]", 90, user=True) and "")
+    for d in ("settingsd", "appd", "mediad"):
+        vm.sh(f"pkill -KILL -x tvos-{d}")
+        step(f"{d} restarts after a crash", lambda: vm.until(f"systemctl --user is-active tvos-{d}", "^active", 20, user=True) and "")
+
+
+def part(f):
+    """One part of the system suite on a fresh machine."""
+    vm = VM(disk=os.path.join(OUT, "tvos.img"))
+    try:
+        step("interface is on screen", lambda: wait_ui(vm))
+        vm.user("tvosctl set system.setup_complete true; systemctl --user restart tvos-shell")
+        time.sleep(25)
+        f(vm)
+    finally:
+        vm.close()
+
+
 def system():
     vm = VM(disk=os.path.join(OUT, "tvos.img"))
     try:
@@ -57,17 +99,8 @@ def system():
         vm.screenshot(f"{SHOTS}/settings.png")
         step("Home on a USB remote returns to the home screen", lambda: (vm.sh(f"{remote} home"), fg(vm, "")) and "")
         step("volume keys work", lambda: (vm.sh(f"{remote} volup"), vm.until("tvosctl get audio.volume", "^5[1-9]$", 20, user=True))[1])
-        # Crashes
-        vm.user("tvosctl launch settings"); fg(vm, "settings")
-        vm.sh("pkill -SEGV -x tvos-settings")
-        step("an app crash returns to the home screen", lambda: fg(vm, "") or "")
-        old = vm.sh("pidof tvos-shell"); vm.sh("pkill -SEGV -x tvos-shell")
-        step("the shell restarts after a crash", lambda: vm.until(f"pidof tvos-shell | grep -v {old}", r"\d", 30) and "")
-        vm.sh("pkill -KILL -x sway")
-        step("the display restarts after a crash", lambda: vm.until("systemctl --user is-active tvos-shell; swaymsg -t get_tree | grep -c tvos-shell", r"active\n[1-9]", 90, user=True) and "")
-        for d in ("settingsd", "appd", "mediad"):
-            vm.sh(f"pkill -KILL -x tvos-{d}")
-            step(f"{d} restarts after a crash", lambda: vm.until(f"systemctl --user is-active tvos-{d}", "^active", 20, user=True) and "")
+        respond(vm)
+        crashes(vm)
         time.sleep(20)
         vm.screenshot(f"{SHOTS}/after-crashes.png")
         used = int(vm.sh("free -m | awk '/Mem/{print $3}'"))
@@ -92,7 +125,7 @@ def install():
         vm.screenshot(f"{SHOTS}/install-2.png")
         check("nothing is written before confirming", vm.sh("lsblk -no NAME $(readlink -f /dev/disk/by-id/ata-*disk0) | wc -l") == "1")
         vm.key("down", "ret")
-        step("installation finishes", lambda: vm.until("lsblk -no PARTLABEL /dev/disk/by-id/ata-*disk0; efibootmgr", "tvos-esp.*tvos_.*tvos-data.*SmartTV OS", 240, every=4) and "")
+        step("installation finishes", lambda: vm.until("lsblk -no PARTLABEL /dev/disk/by-id/ata-*disk0; efibootmgr", "(?s)tvos-esp.*tvos_.*tvos-data.*SmartTV OS", 240, every=4) and "")
         time.sleep(8)
         vm.screenshot(f"{SHOTS}/install-3.png")
         vm.sh("sync")
@@ -105,6 +138,40 @@ def install():
     finally:
         vm.close()
         shutil.rmtree(os.path.dirname(target))
+
+
+def release():
+    """The ISO people get: no root shell, so the disk file and screenshots (out/shots/release-*.png, to be looked at) tell the result."""
+    iso = next(os.path.join(OUT, f) for f in os.listdir(OUT) if f.startswith("SmartTV-OS-") and f.endswith(".iso"))
+    target = os.path.join(tempfile.mkdtemp(prefix="tvos-rel-"), "disk.img")
+    subprocess.run(["truncate", "-s", "24G", target], check=True)
+    parts = lambda: open(target, "rb").read(64 * 512).decode("utf-16-le", errors="replace")     # the names in the partition table
+    vm = VM(disk=target, cdrom=iso, keep_changes=True, sata=True)
+    try:
+        time.sleep(260 if not KVM else 40)
+        vm.screenshot(f"{SHOTS}/release-1.png")
+        vm.key("ret"); time.sleep(10); vm.key("ret"); time.sleep(8)
+        vm.screenshot(f"{SHOTS}/release-2.png")
+        check("nothing is written before confirming", "tvos" not in parts())
+        vm.key("down", "ret")
+        end = time.time() + 300
+        while time.time() < end and "tvos-data" not in parts():
+            time.sleep(3)
+        check("the disk is partitioned", "tvos-data" in parts())
+        time.sleep(150 if not KVM else 30)
+        vm.screenshot(f"{SHOTS}/release-3.png")
+        vm.serial.send(b"\necho sh''ell\n"); vm.pump(5)
+        check("no shell on the serial port", "shell" not in vm.buffer)
+    finally:
+        vm.close()
+    vm = VM(disk=target, keep_changes=True, sata=True)
+    try:
+        time.sleep(260 if not KVM else 40)
+        vm.screenshot(f"{SHOTS}/release-4.png")
+        vm.key("ret"); time.sleep(10)
+        vm.screenshot(f"{SHOTS}/release-5.png")
+    finally:
+        vm.close(); shutil.rmtree(os.path.dirname(target))
 
 
 def update(release):
@@ -134,15 +201,29 @@ def update(release):
         check("it is the new version", vm.sh("grep IMAGE_VERSION /usr/lib/os-release").endswith(new))
         check("user data is still there", vm.sh("cat /var/lib/tvos/marker") == "keep")
         step("it is marked as good", lambda: vm.until("ls /efi/EFI/Linux", rf"tvos_{new}\.efi", 200, every=4) and "")
-        # A version whose root does not exist: three tries, then back.
-        vm.sh(f"cp /efi/EFI/Linux/tvos_{new}.efi /var/bad.efi; sed -i 's/PARTLABEL=tvos_{new}/PARTLABEL=tvos_9.9.9/' /var/bad.efi; "
-              "cp /var/bad.efi '/efi/EFI/Linux/tvos_9.9.9+2-0.efi'; sync; systemctl reboot", check=False)
-        time.sleep(10); vm.buffer = ""; vm.started = time.time()
-        step("after a version that cannot start, the working one comes back", lambda: wait_ui(vm, 600))
-        check("the failed version was tried and given up", "tvos_9.9.9+0-2.efi" in vm.sh("ls /efi/EFI/Linux"), vm.sh("ls /efi/EFI/Linux"))
     finally:
         vm.close(); server.shutdown()
         shutil.rmtree(os.path.dirname(disk))
+
+
+def fallback():
+    """A version that cannot start is given up after its tries, without anyone touching the TV."""
+    d = tempfile.mkdtemp(prefix="tvos-fb-")
+    disk, bad, esp = os.path.join(d, "disk.img"), os.path.join(d, "bad.efi"), None
+    subprocess.run(["cp", "--sparse=always", os.path.join(OUT, "tvos.img"), disk], check=True)
+    good = next(f for f in os.listdir(OUT) if f.endswith(".debug.efi"))
+    version = good[5:-10]
+    data = open(os.path.join(OUT, good), "rb").read()
+    fake = "9" * len(version)                     # same length, so the file stays valid
+    open(bad, "wb").write(data.replace(f"PARTLABEL=tvos_{version}".encode(), f"PARTLABEL=tvos_{fake}".encode()))
+    subprocess.run(["mcopy", "-i", f"{disk}@@1M", bad, f"::EFI/Linux/tvos_{fake}+2-0.efi"], check=True)
+    vm = VM(disk=disk, keep_changes=True)
+    try:
+        step("the working version comes back by itself", lambda: wait_ui(vm, 600))
+        files = vm.sh("ls /efi/EFI/Linux")
+        check("the failed version was tried and given up", f"tvos_{fake}+0-2.efi" in files, files)
+    finally:
+        vm.close(); shutil.rmtree(d)
 
 
 if __name__ == "__main__":
@@ -150,7 +231,8 @@ if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "system"
     t = time.time()
     try:
-        {"system": system, "install": install, "update": update}[what](*sys.argv[2:])
+        {"system": system, "install": install, "release": release, "update": update, "fallback": fallback,
+         "respond": lambda: part(respond), "crashes": lambda: part(crashes)}[what](*sys.argv[2:])
     except Exception as e:
         check("test run", False, repr(e)[-800:])
     bad = [n for n, ok in results if not ok]

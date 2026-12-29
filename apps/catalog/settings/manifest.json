@@ -1,0 +1,15 @@
+{
+  "id": "settings",
+  "name": "Settings",
+  "kind": "native",
+  "exec": [
+    "/usr/libexec/tvos/tvos-settings"
+  ],
+  "category": "system",
+  "description": "Network, picture, sound, remotes, profiles and everything else about this TV.",
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "color": "#3a4654",
+  "preinstalled": true,
+  "removable": false
+}

@@ -1,0 +1,3 @@
+<!doctype html><title>codecs</title><button>x</button><script src=log.js></script>
+<script>const can=(c)=>MediaSource.isTypeSupported(`video/mp4; codecs="${c}"`)||MediaSource.isTypeSupported(`video/webm; codecs="${c}"`);
+log(`codecs vp9=${can('vp09.00.41.08')} short=${can('vp9')} av1=${can('av01.0.08M.08')} vp8=${can('vp8')}`)</script>

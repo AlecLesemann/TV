@@ -1,0 +1,32 @@
+{
+  "kind": "web",
+  "category": "video",
+  "keymap": "web",
+  "preinstalled": true,
+  "id": "paramountplus",
+  "name": "Paramount+",
+  "url": "https://www.paramountplus.com/",
+  "description": "Paramount films, CBS series and live sport.",
+  "drm": "widevine",
+  "subscription": true,
+  "limitations": [
+    "Requires a Paramount+ subscription.",
+    "Paramount+ lists only Windows and Mac computers as supported.",
+    "Not yet tested with a subscription on this TV."
+  ],
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "color": "#0064ff",
+  "logo": {
+    "color": "#0064ff",
+    "sources": [
+      {
+        "url": "https://www.paramountplus.com/assets/images/paramount-plus-app-store-logo-512.png"
+      },
+      {
+        "url": "https://www.paramountplus.com/",
+        "find": "apple-touch-icon"
+      }
+    ]
+  }
+}

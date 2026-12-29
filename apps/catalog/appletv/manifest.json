@@ -1,0 +1,33 @@
+{
+  "kind": "web",
+  "category": "video",
+  "keymap": "web",
+  "preinstalled": true,
+  "id": "appletv",
+  "name": "Apple TV",
+  "url": "https://tv.apple.com/",
+  "description": "Apple TV+ originals, films and live sport.",
+  "drm": "widevine",
+  "subscription": true,
+  "limitations": [
+    "Requires an Apple TV+ subscription.",
+    "Apple does not say whether playback works on Linux.",
+    "Not yet tested with a subscription on this TV."
+  ],
+  "search_url": "https://tv.apple.com/search?term={query}",
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "color": "#3a3d45",
+  "logo": {
+    "color": "#323232",
+    "sources": [
+      {
+        "url": "https://tv.apple.com/assets/app-icons/pwa-manifest/tv-icon_1024.png"
+      },
+      {
+        "url": "https://tv.apple.com/",
+        "find": "apple-touch-icon"
+      }
+    ]
+  }
+}

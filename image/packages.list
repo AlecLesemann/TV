@@ -3,7 +3,7 @@
 ## Base (image)
 linux-kernel systemd systemd-boot-efi systemd-resolved systemd-timesyncd systemd-repart systemd-container udev dbus dbus-user-session
 libpam-systemd polkitd dracut kmod ca-certificates tzdata locales-all login passwd util-linux e2fsprogs dosfstools erofs-utils
-apparmor systemd-zram-generator less procps iproute2 intel-microcode amd64-microcode
+apt efibootmgr apparmor systemd-zram-generator less procps iproute2 intel-microcode amd64-microcode
 linux-firmware-intel-graphics linux-firmware-intel-misc linux-firmware-intel-wireless linux-firmware-realtek
 linux-firmware-broadcom-wireless linux-firmware-mediatek linux-firmware-qualcomm-wireless linux-firmware-amd-graphics
 linux-firmware-amd-misc linux-firmware-misc firmware-sof-signed alsa-ucm-conf wireless-regdb
@@ -25,5 +25,9 @@ network-manager wpasupplicant bluez udisks2 ir-keytable pulseaudio-utils swayidl
 
 ## Apps
 bubblewrap flatpak curl gpgv dpkg
+# Libraries Google Chrome links to or loads (Chrome itself is downloaded on the TV)
+libnss3 libnspr4 libgtk-3-0t64 libcups2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libasound2t64
+libxcomposite1 libxdamage1 libxfixes3 libxext6 libxrandr2 libgbm1 libva2 libva-drm2 libpulse0 fonts-liberation xdg-utils
 
 ## Media
+ffmpeg libmpv2 vainfo cifs-utils nfs-common smbclient exfatprogs ntfs-3g qt6-image-formats-plugins

@@ -1,0 +1,60 @@
+#!/bin/bash
+# Installs or updates Google Chrome in /var/lib/tvos/runtimes, straight from Google's signed apt repository.
+#   chrome-install           print "PERCENT MESSAGE" lines, then exit 0
+#   chrome-install --check   print the version on offer
+# The chain of trust is Google's signing key (shipped in the image) > InRelease > Packages > the .deb's SHA-256.
+set -euo pipefail
+repo=${TVOS_CHROME_REPO:-https://dl.google.com/linux/chrome/deb}
+key=${TVOS_CHROME_KEY:-/usr/share/tvos/keys/google-linux.gpg}
+dest=${TVOS_RUNTIMES:-/var/lib/tvos/runtimes}
+fail() { echo "chrome-install: $*" >&2; exit 1; }
+fetch() { curl --fail --silent --show-error --location --retry 3 --connect-timeout 20 "$@"; }
+
+[ -r "$key" ] || fail "Google's signing key is missing from this system"
+mkdir -p "$dest"
+exec 9>"$dest/.lock"; flock -n 9 || fail "another install is already running"
+rm -rf --one-file-system "$dest"/.new.*
+tmp=$(mktemp -d "$dest/.new.XXXXXX"); trap 'rm -rf --one-file-system "$tmp"' EXIT
+
+fetch -o "$tmp/InRelease" "$repo/dists/stable/InRelease" || fail "could not reach Google's download server"
+gpgv --quiet --keyring "$key" --output "$tmp/Release" "$tmp/InRelease" 2>"$tmp/gpg.log" || fail "the signature of Google's repository is not valid"
+index=main/binary-amd64/Packages
+sum=$(awk -v f="$index" '/^SHA256:/{s=1;next} /^[^ ]/{s=0} s&&$3==f{print $1}' "$tmp/Release")
+[ -n "$sum" ] || fail "the repository lists no packages"
+fetch -o "$tmp/Packages" "$repo/dists/stable/$index"
+echo "$sum  $tmp/Packages" | sha256sum --check --status || fail "the package list is damaged"
+read -r version file size sha < <(awk -v RS= '/^Package: google-chrome-stable\n/{
+  n=split($0,l,"\n"); for(i=1;i<=n;i++){k=l[i];sub(/:.*/,"",k);v=l[i];sub(/^[^:]*: */,"",v);f[k]=v}
+  print f["Version"],f["Filename"],f["Size"],f["SHA256"]}' "$tmp/Packages" | sort -V | tail -1) || true
+[ -n "${sha:-}" ] || fail "Chrome is not in the repository"
+[[ $version =~ ^[0-9][0-9.-]*$ && $file != *..* && $size =~ ^[0-9]+$ ]] || fail "the package list is malformed"
+[ "${1:-}" != --check ] || { echo "$version"; exit 0; }
+
+current=$(readlink "$dest/chrome" 2>/dev/null || true)
+if [ "$current" = "chrome-$version" ] && [ -x "$dest/chrome/chrome" ]; then echo "100 Google Chrome is up to date"; exit 0; fi
+free=$(df --output=avail -B1 "$dest" | tail -1)
+[ "$free" -gt $((size * 6)) ] || fail "not enough free storage"
+
+echo "2 Downloading Google Chrome"
+fetch -o "$tmp/chrome.deb" "$repo/$file" & pid=$!
+while kill -0 $pid 2>/dev/null; do
+  sleep 0.5
+  got=$(stat -c %s "$tmp/chrome.deb" 2>/dev/null || echo 0)
+  echo "$((2 + got * 78 / size)) Downloading Google Chrome"
+done
+wait $pid || fail "the download was interrupted"
+echo "82 Checking the download"
+echo "$sha  $tmp/chrome.deb" | sha256sum --check --status || fail "the download is damaged"
+echo "86 Installing Google Chrome"
+dpkg-deb --extract "$tmp/chrome.deb" "$tmp/x"
+[ -x "$tmp/x/opt/google/chrome/chrome" ] || fail "the package has an unexpected layout"
+rm -rf --one-file-system "${dest:?}/chrome-$version"
+mv "$tmp/x/opt/google/chrome" "$dest/chrome-$version"
+sync -f "$dest"
+ln -s "chrome-$version" "$tmp/link"; mv -T "$tmp/link" "$dest/chrome"
+# Running apps keep the previous version until they close, so only older ones go.
+for old in "$dest"/chrome-*; do
+  name=${old##*/}
+  [ "$name" = "chrome-$version" ] || [ "$name" = "$current" ] || rm -rf --one-file-system "$old"
+done
+echo "100 Google Chrome is ready"

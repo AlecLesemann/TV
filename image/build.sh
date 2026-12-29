@@ -65,7 +65,7 @@ KVER=$(ls "$ROOT/usr/lib/modules" | sort -V | tail -1)
 mkdir -p "$OUT/boot"
 cp "$ROOT/boot/vmlinuz-$KVER" "$OUT/boot/vmlinuz"
 # The initramfs only depends on the base packages and dracut settings.
-initkey=$(cat "$BASE.ready" "$REPO"/image/overlay/usr/lib/dracut/dracut.conf.d/* | sha256sum | cut -c1-16)
+initkey=$(cat "$BASE.ready" $(find "$REPO/image/overlay/usr/lib/dracut" -type f | sort) | sha256sum | cut -c1-16)
 if [ "$(cat "$OUT/boot/initrd.key" 2>/dev/null)" != "$initkey" ]; then
   in_root "dracut --force --quiet --kver $KVER /boot/initrd.img"
   cp "$ROOT/boot/initrd.img" "$OUT/boot/initrd"; echo "$initkey" > "$OUT/boot/initrd.key"

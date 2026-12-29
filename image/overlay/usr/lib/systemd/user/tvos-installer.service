@@ -1,0 +1,11 @@
+[Unit]
+Description=TV installer
+PartOf=tvos-session.target
+ConditionKernelCommandLine=tvos.installer
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/libexec/tvos/tvos-installer
+Restart=always
+RestartSec=500ms
+Slice=session.slice

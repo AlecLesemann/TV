@@ -25,7 +25,7 @@ uki /out/$name.debug.efi "systemd.debug_shell=ttyS0 console=tty0"
 esp=/run/esp; mkdir -p $esp/EFI/{BOOT,systemd,Linux} $esp/loader
 cp /usr/lib/systemd/boot/efi/systemd-bootx64.efi $esp/EFI/BOOT/BOOTX64.EFI
 cp /usr/lib/systemd/boot/efi/systemd-bootx64.efi $esp/EFI/systemd/
-printf 'timeout 0\neditor no\nauto-firmware no\n' > $esp/loader/loader.conf
+cp /src/image/loader.conf $esp/loader/
 cp /out/$name.debug.efi $esp/EFI/Linux/$name.efi
 defs=/run/repart; cp -r /src/image/repart.d $defs
 echo "CopyFiles=/:/" >> $defs/10-esp.conf

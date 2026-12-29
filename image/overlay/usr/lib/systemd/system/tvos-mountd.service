@@ -1,0 +1,16 @@
+[Unit]
+Description=SmartTV OS network folders
+After=dbus.socket
+
+[Service]
+ExecStart=/usr/libexec/tvos/tvos-mountd
+Restart=always
+RestartSec=2
+# Mounts must be visible to the TV user, so this service cannot have its own mount namespace.
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE CAP_SETUID CAP_SETGID CAP_NET_BIND_SERVICE CAP_CHOWN CAP_FOWNER
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+MemoryMax=100M
+
+[Install]
+WantedBy=multi-user.target

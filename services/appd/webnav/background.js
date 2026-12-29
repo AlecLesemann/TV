@@ -1,0 +1,114 @@
+// Back and exit, focus hand-over between frames, the offline page, and recovery of dead pages.
+importScripts("rules.js");
+
+const pending = new Map(); // tab id -> how the next frame should take over
+const silent = new Map(); // tab id -> pings missed in a row
+const reloaded = new Set(); // tabs that were loaded again for codecs.js
+const OFFLINE = chrome.runtime.getURL("offline.html");
+
+async function goBack(tab) {
+  try {
+    await chrome.tabs.goBack(tab.id);
+  } catch (_) {
+    // No history left: leave the app. Closing the last window ends the browser, and the TV returns home.
+    await chrome.tabs.remove(tab.id);
+  }
+}
+
+// See codecs.js. The registration persists, so it covers every page load after the first.
+async function chooseCodecs({ h264, vp9, height }, tabId) {
+  // Up to 1080p, H.264 costs less even without hardware support.
+  const light = !vp9 && (h264 || height <= 1100);
+  const on = (await chrome.scripting.getRegisteredContentScripts({ ids: ["codecs"] })).length > 0;
+  if (light && !on) {
+    const matches = TVRules.lightCodecSites.map((s) => `*://*.${s}/*`);
+    await chrome.scripting.registerContentScripts([{ id: "codecs", js: ["codecs.js"], matches, allFrames: true, runAt: "document_start", world: "MAIN" }]);
+  } else if (!light && on) await chrome.scripting.unregisterContentScripts({ ids: ["codecs"] });
+  if (!light || reloaded.has(tabId)) return;
+  // The first page often loads before the script can apply, and these sites never load another: load it again.
+  const [{ result: untouched }] = await chrome.scripting.executeScript({
+    target: { tabId }, world: "MAIN", func: () => Function.prototype.toString.call(MediaSource.isTypeSupported).includes("[native code]"),
+  });
+  reloaded.add(tabId);
+  if (untouched) await chrome.tabs.reload(tabId);
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  const tab = sender.tab;
+  if (!tab) return;
+  if (msg.type === "back") goBack(tab);
+  else if (msg.type === "exit") chrome.tabs.remove(tab.id);
+  else if (msg.type === "codecs") chooseCodecs(msg, tab.id).catch(console.error);
+  else if (msg.type === "enter") pending.set(tab.id, msg);
+  else if (msg.type === "claim") {
+    reply(pending.get(tab.id) || null);
+    pending.delete(tab.id);
+  } else if (msg.type === "leave") {
+    chrome.webNavigation.getFrame({ tabId: tab.id, frameId: sender.frameId }).then((frame) => {
+      if (!frame || frame.parentFrameId < 0) return;
+      chrome.tabs.sendMessage(tab.id, { type: "inactive" }, { frameId: sender.frameId }).catch(() => {});
+      chrome.tabs.sendMessage(tab.id, { type: "childLeft", dir: msg.dir }, { frameId: frame.parentFrameId }).catch(() => {});
+    });
+  }
+});
+
+chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, url }) => {
+  if (frameId !== 0 || !/^https?:/.test(url)) return;
+  silent.delete(tabId);
+});
+
+// Pages can load before the browser has started us, always so for the first page of a new profile. Catch up on every
+// start of this worker.
+(async () => {
+  const files = chrome.runtime.getManifest().content_scripts[0].js;
+  for (const tab of await chrome.tabs.query({})) {
+    if (!/^https?:/.test(tab.url || "")) continue;
+    try {
+      const frames = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: () => !!globalThis.__tvnav });
+      const frameIds = frames.filter((f) => !f.result).map((f) => f.frameId);
+      if (frameIds.length) await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds }, files });
+    } catch (e) {
+      // Scripts cannot enter Chrome's error page, so a refusal means the first page did not load.
+      if (/error page/i.test(e.message)) showOffline(tab.id, tab.url, "");
+    }
+  }
+})();
+chrome.runtime.onStartup.addListener(() => {}); // makes the browser start us at once
+
+// Chrome's own error page ignores the remote, so show ours.
+function showOffline(tabId, url, error) {
+  chrome.tabs.update(tabId, { url: `${OFFLINE}?${new URLSearchParams({ url, error })}` }).catch(() => {});
+}
+chrome.webNavigation.onErrorOccurred.addListener(({ tabId, frameId, url, error }) => {
+  if (frameId !== 0 || !/^https?:/.test(url) || /ERR_ABORTED|ERR_BLOCKED_BY_CLIENT/.test(error)) return;
+  showOffline(tabId, url, error);
+});
+
+// Recovery of pages. Each page holds a port open: when it closes without a new page taking over, the page's process
+// has died, and Chrome shows an error that a remote cannot dismiss. The timer catches pages that hang instead.
+async function alive(tabId) {
+  const answer = await Promise.race([
+    chrome.tabs.sendMessage(tabId, { type: "ping" }, { frameId: 0 }).catch(() => null),
+    new Promise((done) => setTimeout(done, 5000, null)),
+  ]);
+  return answer === "ok";
+}
+chrome.runtime.onConnect.addListener((port) => {
+  const tabId = port.sender.tab && port.sender.tab.id;
+  if (!tabId) return;
+  port.onDisconnect.addListener(() => setTimeout(async () => {
+    if (await alive(tabId)) return;
+    await new Promise((done) => setTimeout(done, 3000)); // a slow page may still be on its way
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    if (tab && /^https?:/.test(tab.url || "") && !(await alive(tabId))) chrome.tabs.reload(tabId);
+  }, 1500));
+});
+chrome.alarms.create("check", { periodInMinutes: 0.5 });
+chrome.alarms.onAlarm.addListener(async () => {
+  for (const tab of await chrome.tabs.query({})) {
+    if (tab.status === "loading" || !/^https?:/.test(tab.url || "")) continue;
+    const missed = (await alive(tab.id)) ? 0 : (silent.get(tab.id) || 0) + 1;
+    silent.set(tab.id, missed % 2);
+    if (missed >= 2) chrome.tabs.reload(tab.id);
+  }
+});

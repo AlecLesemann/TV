@@ -23,8 +23,10 @@
       "enum": [
         "native",
         "web",
-        "flatpak"
-      ]
+        "flatpak",
+        "runtime"
+      ],
+      "description": "runtime: a browser that web apps need; installed like an app but never opened"
     },
     "exec": {
       "type": "array",
@@ -102,6 +104,49 @@
         "type": "string"
       },
       "description": "Plain sentences shown to the user"
+    },
+    "logo": {
+      "type": "object",
+      "description": "A logo we may not redistribute. appd downloads it from the service's own site and then reports it as icon_path, without a banner_path",
+      "required": [
+        "sources"
+      ],
+      "properties": {
+        "sources": {
+          "type": "array",
+          "description": "Tried in order. url is the image, or a page when find is given: apple-touch-icon follows that link, svg.NAME takes the inline SVG with that class",
+          "items": {
+            "type": "object",
+            "required": [
+              "url"
+            ],
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "find": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "color": {
+          "type": "string",
+          "description": "Background that suits the logo, #rrggbb"
+        }
+      }
+    },
+    "terms": {
+      "type": "object",
+      "description": "Must be shown and accepted before Install",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      }
     },
     "search_url": {
       "type": "string",

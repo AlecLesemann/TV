@@ -25,7 +25,7 @@
       <arg name="id" type="s" direction="in"/>
       <arg name="pin" type="s" direction="in"/>
     </method>
-    <!-- Rate limited. -->
+    <!-- Rate limited. An empty id accepts the PIN of any profile that is not for kids: use it for parental checks. -->
     <method name="CheckPin">
       <arg name="id" type="s" direction="in"/>
       <arg name="pin" type="s" direction="in"/>

@@ -11,6 +11,9 @@ for p in json.load(sys.stdin)["packages"]:
   case $b in tvosctl) d=usr/bin;; *) d=usr/libexec/tvos;; esac
   install -s -m755 "/work/target/release/$b" "/out/stage/$d/"
 done
+# Services with more than a binary bring an install.sh DESTDIR CACHE_DIR.
+for i in services/*/install.sh; do [ ! -f "$i" ] || "$i" /out/stage /work; done
 cmake -S . -B /work/qt -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build /work/qt
 DESTDIR=/out/stage cmake --install /work/qt --strip
+image/i965/build /work/i965 /out/stage

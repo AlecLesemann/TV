@@ -7,12 +7,36 @@
     <method name="Sources">
       <arg name="sources" type="s" direction="out"/>
     </method>
-    <!-- Credentials are accepted here and never returned. -->
+    <!-- Checks the source first. JSON by kind: smb/nfs {"kind","address","share","user","password","domain","name"}, dlna
+         {"kind","address","name"}, jellyfin {"kind","address","user","password"}, plex {"kind","address","token"}. Can take
+         25 seconds. Denied means wrong credentials. Credentials are accepted here and never returned. -->
     <method name="AddSource">
       <arg name="source" type="s" direction="in"/>
       <arg name="id" type="s" direction="out"/>
     </method>
     <method name="RemoveSource">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+    <!-- Servers found on the network within 3 seconds. kind: smb, nfs, dlna, plex or jellyfin. JSON: [{"kind","name","address"}]. -->
+    <method name="Discover">
+      <arg name="kind" type="s" direction="in"/>
+      <arg name="servers" type="s" direction="out"/>
+    </method>
+    <!-- Shared folders of a Windows or Samba server. JSON array of names. Empty user for guest access. -->
+    <method name="Shares">
+      <arg name="host" type="s" direction="in"/>
+      <arg name="user" type="s" direction="in"/>
+      <arg name="password" type="s" direction="in"/>
+      <arg name="shares" type="s" direction="out"/>
+    </method>
+    <!-- Sign in with a code entered on a phone. kind: plex (address empty) or jellyfin. JSON: {"link","code","url"}. See LinkChanged. -->
+    <method name="BeginLink">
+      <arg name="kind" type="s" direction="in"/>
+      <arg name="address" type="s" direction="in"/>
+      <arg name="link" type="s" direction="out"/>
+    </method>
+    <!-- Unmounts a USB drive so that it can be taken out. -->
+    <method name="Eject">
       <arg name="id" type="s" direction="in"/>
     </method>
     <!-- Asynchronous. Empty scans everything. -->
@@ -29,6 +53,17 @@
     <method name="Get">
       <arg name="id" type="s" direction="in"/>
       <arg name="item" type="s" direction="out"/>
+    </method>
+    <!-- For the player: {"item", "url", "headers", "subtitles":[{"url","title","language"}], "queue":[ids], "index", "warning", "converting"}.
+         parent is the list it was opened from, or empty. The url and headers can contain credentials: do not log or store them. -->
+    <method name="Playback">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="parent" type="s" direction="in"/>
+      <arg name="playback" type="s" direction="out"/>
+    </method>
+    <!-- Removes an item from the active profile's history. -->
+    <method name="Forget">
+      <arg name="id" type="s" direction="in"/>
     </method>
     <!-- Active profile. -->
     <method name="ContinueWatching">
@@ -58,6 +93,12 @@
     </signal>
     <signal name="HistoryChanged"/>
     <signal name="SourcesChanged"/>
+    <!-- state: done (detail: new source ids, comma-separated), failed (detail: message) or expired. -->
+    <signal name="LinkChanged">
+      <arg name="link" type="s"/>
+      <arg name="state" type="s"/>
+      <arg name="detail" type="s"/>
+    </signal>
     <signal name="ScanProgress">
       <arg name="source" type="s"/>
       <arg name="done" type="u"/>

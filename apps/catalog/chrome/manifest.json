@@ -1,0 +1,17 @@
+{
+  "id": "chrome",
+  "name": "Google Chrome",
+  "kind": "runtime",
+  "category": "system",
+  "description": "The browser that streaming apps run in. Downloaded from Google and kept up to date.",
+  "terms": {
+    "name": "Google Chrome and ChromeOS Additional Terms of Service",
+    "url": "https://www.google.com/chrome/terms/"
+  },
+  "limitations": [
+    "Streaming apps do not open without it."
+  ],
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "color": "#2b3a55"
+}

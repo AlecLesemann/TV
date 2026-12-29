@@ -5,7 +5,7 @@
 import argparse, os, socket, sys, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vm import VM, OUT
-SOCK = "/tmp/tvos-console"
+SOCK = os.environ.get("TVOS_CONSOLE", "/tmp/tvos-console")   # a different path for each VM
 
 
 def serve(a):

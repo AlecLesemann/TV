@@ -191,8 +191,8 @@ def update(release):
               f"sed 's#^Path=http.*#Path=http://10.0.2.2:{server.server_port}/#' $f > /run/sysupdate.d/${{f##*/}}; done")
         vm.sh(call + "Check")
         step("the new version is found", lambda: vm.until(call + "Status", new.replace(".", r"\."), 60) and new)
-        vm.sh(call + "Apply")
-        step("the update is downloaded, verified and written", lambda: vm.until(call + "Status", r'state\W+ready', 400, every=5) and "")
+        # Nobody asks for it: automatic updates are on by default.
+        step("the update is downloaded, verified and written by itself", lambda: vm.until(call + "Status", r'state\W+ready', 400, every=5) and "")
         check("both versions are on the disk", vm.sh("lsblk -no PARTLABEL /dev/vda | grep -c tvos_") == "2")
         print(vm.sh("ls /efi/EFI/Linux"))
         vm.sh("systemctl reboot", check=False)

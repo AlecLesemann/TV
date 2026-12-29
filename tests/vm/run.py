@@ -4,6 +4,7 @@
   run.py system           boot, remote, app launch, Home, crash recovery, memory (needs out/tvos.img)
   run.py respond|crashes  only that part of 'system'
   run.py install          install from out/test.iso ('tools/tv iso --debug') to an empty disk and start from it
+  run.py release          the same with the ISO that people download; look at the screenshots afterwards
   run.py update DIR       update from a signed release in DIR ('tools/tv release', built with a higher TVOS_VERSION),
                           and start the new version
   run.py fallback         start with a newer version that cannot boot and check that the working one comes back
@@ -11,7 +12,7 @@ Without KVM everything runs many times slower than on a PC, so times are only co
 """
 import functools, http.server, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from vm import VM, OUT, REPO
+from vm import VM, OUT, REPO, KVM
 
 results = []
 SHOTS = os.path.join(OUT, "shots")
@@ -139,6 +140,40 @@ def install():
         shutil.rmtree(os.path.dirname(target))
 
 
+def release():
+    """The ISO people get: no root shell, so the disk file and screenshots (out/shots/release-*.png, to be looked at) tell the result."""
+    iso = next(os.path.join(OUT, f) for f in os.listdir(OUT) if f.startswith("SmartTV-OS-") and f.endswith(".iso"))
+    target = os.path.join(tempfile.mkdtemp(prefix="tvos-rel-"), "disk.img")
+    subprocess.run(["truncate", "-s", "24G", target], check=True)
+    parts = lambda: open(target, "rb").read(64 * 512).decode("utf-16-le", errors="replace")     # the names in the partition table
+    vm = VM(disk=target, cdrom=iso, keep_changes=True, sata=True)
+    try:
+        time.sleep(260 if not KVM else 40)
+        vm.screenshot(f"{SHOTS}/release-1.png")
+        vm.key("ret"); time.sleep(10); vm.key("ret"); time.sleep(8)
+        vm.screenshot(f"{SHOTS}/release-2.png")
+        check("nothing is written before confirming", "tvos" not in parts())
+        vm.key("down", "ret")
+        end = time.time() + 300
+        while time.time() < end and "tvos-data" not in parts():
+            time.sleep(3)
+        check("the disk is partitioned", "tvos-data" in parts())
+        time.sleep(150 if not KVM else 30)
+        vm.screenshot(f"{SHOTS}/release-3.png")
+        vm.serial.send(b"\necho sh''ell\n"); vm.pump(5)
+        check("no shell on the serial port", "shell" not in vm.buffer)
+    finally:
+        vm.close()
+    vm = VM(disk=target, keep_changes=True, sata=True)
+    try:
+        time.sleep(260 if not KVM else 40)
+        vm.screenshot(f"{SHOTS}/release-4.png")
+        vm.key("ret"); time.sleep(10)
+        vm.screenshot(f"{SHOTS}/release-5.png")
+    finally:
+        vm.close(); shutil.rmtree(os.path.dirname(target))
+
+
 def update(release):
     new = next(f[5:-4] for f in os.listdir(release) if f.endswith(".efi"))
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=release)
@@ -196,7 +231,7 @@ if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "system"
     t = time.time()
     try:
-        {"system": system, "install": install, "update": update, "fallback": fallback,
+        {"system": system, "install": install, "release": release, "update": update, "fallback": fallback,
          "respond": lambda: part(respond), "crashes": lambda: part(crashes)}[what](*sys.argv[2:])
     except Exception as e:
         check("test run", False, repr(e)[-800:])

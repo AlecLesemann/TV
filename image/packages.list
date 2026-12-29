@@ -27,3 +27,4 @@ network-manager wpasupplicant bluez udisks2 ir-keytable pulseaudio-utils swayidl
 bubblewrap flatpak curl gpgv dpkg
 
 ## Media
+ffmpeg libmpv2 vainfo cifs-utils nfs-common smbclient exfatprogs ntfs-3g qt6-image-formats-plugins

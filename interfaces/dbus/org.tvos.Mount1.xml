@@ -1,0 +1,21 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- Mounts network shares read-only (tvos-mountd, root). Only tvos-mediad uses it. Bus: system. -->
+<node name="/org/tvos/Mount1">
+  <interface name="org.tvos.Mount1">
+    <!-- kind: smb or nfs. id names the mount and replaces an earlier one. -->
+    <method name="Mount">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="kind" type="s" direction="in"/>
+      <arg name="host" type="s" direction="in"/>
+      <arg name="share" type="s" direction="in"/>
+      <arg name="user" type="s" direction="in"/>
+      <arg name="password" type="s" direction="in"/>
+      <arg name="domain" type="s" direction="in"/>
+      <arg name="path" type="s" direction="out"/>
+    </method>
+    <method name="Unmount">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+  </interface>
+</node>

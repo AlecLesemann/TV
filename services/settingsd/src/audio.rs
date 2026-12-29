@@ -164,6 +164,9 @@ impl Audio {
         self.push.notify_one();
         // Always announced, even at the limits: the volume bar must answer every press.
         self.ctx.emit("Audio1", "VolumeChanged", &(volume, muted)).await;
+        let props = std::collections::HashMap::from([("Volume", zbus::zvariant::Value::from(volume)), ("Muted", muted.into())]);
+        let body = ("org.tvos.Audio1", props, Vec::<&str>::new());
+        let _ = self.ctx.session.emit_signal(None::<&str>, "/org/tvos/Audio1", "org.freedesktop.DBus.Properties", "PropertiesChanged", &body).await;
         let _ = self.ctx.set("audio.volume", Some(volume.into())).await;
     }
 

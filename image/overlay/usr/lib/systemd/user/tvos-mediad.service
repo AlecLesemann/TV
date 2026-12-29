@@ -1,9 +1,8 @@
 [Unit]
-Description=SmartTV OS media library
-After=dbus.socket
-
-ConditionKernelCommandLine=!tvos.installer
+Description=TV media library
 PartOf=tvos-session.target
+ConditionKernelCommandLine=!tvos.installer
+StartLimitIntervalSec=0
 
 [Service]
 ExecStart=/usr/libexec/tvos/tvos-mediad
@@ -14,6 +13,3 @@ Nice=10
 IOSchedulingClass=idle
 CPUWeight=20
 MemoryHigh=400M
-
-[Install]
-WantedBy=default.target

@@ -16,7 +16,7 @@ FocusScope {
 
     Rectangle {
         id: panel
-        width: 720
+        width: Math.max(720, footer.implicitWidth + 96)
         anchors { top: parent.top; bottom: parent.bottom; right: parent.right; margins: 32 }
         radius: Theme.radiusLarge
         color: Theme.bgRaised
@@ -29,17 +29,14 @@ FocusScope {
             NumberAnimation on x { to: 0; duration: Theme.normal; easing.type: Theme.easing }
         }
         TvText { id: time; x: 52; y: 40; text: Clock.time; kind: "title" }
-        TvText { x: 52; y: time.y + time.implicitHeight; text: Clock.date; muted: true }
+        TvText { id: date; x: 52; y: time.y + time.implicitHeight; text: Clock.date; muted: true }
 
-        ListView {
+        TvList {
             id: list
-            anchors { left: parent.left; right: parent.right; top: parent.top; bottom: footer.top; leftMargin: 24; rightMargin: 24; topMargin: 190; bottomMargin: 20 }
+            anchors { left: parent.left; right: parent.right; top: parent.top; bottom: footer.top; leftMargin: 24; rightMargin: 24; topMargin: date.y + date.implicitHeight + 28; bottomMargin: 20 }
             focus: true
             clip: true
             spacing: 6
-            keyNavigationEnabled: true
-            boundsBehavior: Flickable.StopAtBounds
-            highlightMoveDuration: Theme.fast
             KeyNavigation.down: footer
             model: [
                 {id: "volume"}, {id: "output"}, {id: "network"}, {id: "bluetooth"}, {id: "timer"}

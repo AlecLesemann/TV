@@ -7,7 +7,9 @@ FocusScope {
     id: root
     property AppFlow flow
     signal details(string id)
+    signal browse()
     property int index: 0
+    property bool paused: false             // scrolled away
     readonly property var features: build(Tv.continueWatching, Tv.suggested, Tv.installed, Tv.available)
     readonly property var feature: features[Math.min(index, features.length - 1)]
 
@@ -40,7 +42,7 @@ FocusScope {
     Timer {
         id: rotate
         interval: 12000
-        running: root.features.length > 1 && Tv.foreground === "" && !Theme.reduceMotion && !Tv.idle && view.contentY < 10
+        running: root.features.length > 1 && Tv.foreground === "" && !Theme.reduceMotion && !Tv.idle && !paused
         repeat: true
         onTriggered: root.index = (root.index + 1) % root.features.length
     }
@@ -86,7 +88,7 @@ FocusScope {
                     const f = root.feature
                     if (f.media) Tv.openMedia(f.media)
                     else if (f.app) Tv.open(f.app.id)
-                    else shell.navigateApps()
+                    else root.browse()
                 }
             }
             TvButton {

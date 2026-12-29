@@ -1,11 +1,12 @@
 import QtQuick
+import TV.System
 
 // A titled horizontal row. The focused card stays near the left edge while the row moves under it, and the row
 // remembers its position. Delegates get the usual `index` and `modelData`, and must be Focusable.
 FocusScope {
     id: root
     property string title
-    property alias model: list.model
+    property var items: []                 // objects with an `id`
     property alias delegate: list.delegate
     property alias currentIndex: list.currentIndex
     property alias currentItem: list.currentItem
@@ -23,11 +24,12 @@ FocusScope {
         color: root.activeFocus ? Theme.text : Theme.textMuted
         height: implicitHeight
     }
-    ListView {
+    TvList {
         id: list
         y: header.height + 22
         width: parent.width
         height: root.itemHeight
+        model: KeyedModel { items: root.items }
         focus: true
         orientation: ListView.Horizontal
         spacing: 28
@@ -38,9 +40,6 @@ FocusScope {
         preferredHighlightEnd: width - Theme.marginX
         highlightRangeMode: ListView.ApplyRange
         highlightMoveDuration: Theme.normal
-        highlightMoveVelocity: -1
-        keyNavigationEnabled: true
-        boundsBehavior: Flickable.StopAtBounds
         cacheBuffer: 600
         reuseItems: true
         // Mouse focus goes to an item directly; make it the current one.

@@ -11,7 +11,7 @@ from gi.repository import Gio, GLib
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")
 opts = argparse.ArgumentParser()
-opts.add_argument("--fresh", action="store_true"); opts.add_argument("--empty", action="store_true")
+opts.add_argument("--fresh", action="store_true"); opts.add_argument("--wired", action="store_true", help="no Wi-Fi adapter"); opts.add_argument("--empty", action="store_true")
 opts.add_argument("--profiles", type=int, default=1); opts.add_argument("--art", default="")
 opts = opts.parse_args()
 now = int(time.time())
@@ -120,7 +120,7 @@ handlers = {
     "Audio1": dict(List=lambda: J([dict(id="hdmi", name="TV (HDMI)", default=state["sink"] == "hdmi"), dict(id="analog", name="Headphones", default=state["sink"] == "analog")]),
                    SetDefault=lambda i: state.update(sink=i), StepVolume=lambda d: volume(state["volume"] + d), SetVolume=lambda v: volume(v), ToggleMute=lambda: volume(muted=not state["muted"])),
     "Network1": dict(Status=lambda: J(state["network"]), Scan=lambda: emit("Network1", "NetworksChanged"), Connect=connect,
-                     Networks=lambda: J([dict(ssid="Home", strength=82, secure=True, saved=False, active=False), dict(ssid="Cafe", strength=40, secure=False, saved=False, active=False)])),
+                     Networks=lambda: J([] if opts.wired else [dict(ssid="Home", strength=82, secure=True, saved=False, active=False), dict(ssid="Cafe", strength=40, secure=False, saved=False, active=False)])),
     "Bluetooth1": dict(Devices=lambda: J([dict(id="1", name="Remote", kind="remote", paired=True, connected=True)])),
     "Power1": dict(Sleep=lambda: None, Restart=lambda: None, PowerOff=lambda: None, SetSleepTimer=lambda m: None),
 }

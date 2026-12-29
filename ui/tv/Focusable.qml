@@ -9,6 +9,7 @@ FocusScope {
     property bool hasMenu: false
     readonly property bool focused: activeFocus && enabled
     property bool pressed: false
+    property var intercept: null          // function(event): return true to take a key before anything else
     activeFocusOnTab: enabled
     Accessible.focusable: true
     Accessible.focused: focused
@@ -16,6 +17,10 @@ FocusScope {
     Accessible.onPressAction: activated()
 
     Keys.onPressed: event => {
+        if (root.intercept && root.intercept(event)) {
+            event.accepted = true
+            return
+        }
         if (event.key === Qt.Key_Return || event.key === Qt.Key_Space) {
             event.accepted = true
             if (!event.isAutoRepeat) {

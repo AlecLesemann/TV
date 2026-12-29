@@ -39,8 +39,10 @@ Focusable {
             visible: !banner.ready && status === Image.Ready
             anchors.centerIn: parent
             height: parent.height * 0.6
-            width: height
-            sourceSize: Qt.size(256, 256)
+            width: parent.width * 0.7
+            // Decoded for this size on this screen; a wide or a square logo both fit.
+            sourceSize: Qt.size(Math.ceil(width * icon.density), Math.ceil(height * icon.density))
+            readonly property real density: Theme.focusScale * Math.max(1, Screen.height * Screen.devicePixelRatio / 1080)
             fillMode: Image.PreserveAspectFit
             asynchronous: true
             source: root.url(root.app.icon_path)

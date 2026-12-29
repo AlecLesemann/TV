@@ -15,7 +15,7 @@ Window {
     visibility: Application.arguments.indexOf("--windowed") > 0 ? Window.Windowed : Window.FullScreen
     color: Theme.bg
 
-    Item {
+    FocusScope {
         id: stage
         width: Math.round(root.width / root.fit)
         height: Math.round(root.height / root.fit)

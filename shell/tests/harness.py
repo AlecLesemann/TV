@@ -11,7 +11,7 @@ class Tv:
         self.out = os.environ.get("OUT", "/tmp/shots"); os.makedirs(self.out, exist_ok=True)
         self.dir = tempfile.mkdtemp(prefix="tvshell"); os.chmod(self.dir, 0o700)
         self.env = dict(os.environ, XDG_RUNTIME_DIR=self.dir, WLR_BACKENDS="headless", WLR_RENDERER="pixman", WLR_LIBINPUT_NO_DEVICES="1",
-                        LIBGL_ALWAYS_SOFTWARE="1", QT_QPA_PLATFORM="wayland", QT_FORCE_STDERR_LOGGING="1", **(env or {}))
+                        LIBGL_ALWAYS_SOFTWARE="1", QT_QPA_PLATFORM="wayland", QT_FORCE_STDERR_LOGGING="1", TVOS_TRACE="1", **(env or {}))
         self.procs = []
         atexit.register(self.close)
         self.env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={self.dir}/bus"
@@ -44,12 +44,13 @@ class Tv:
             except Exception: pass
             if getattr(self, "shell", None) and self.shell.poll() is not None: break
             time.sleep(0.05)
-        raise AssertionError(f"timed out waiting for {what}\n" + self.log("shell.log")[-2000:] + self.log("sway.log")[-1500:])
+        raise AssertionError(f"timed out waiting for {what}\n" + "\n".join(l for l in self.log("shell.log").splitlines() if "trace frame" not in l and "key-to" not in l)[-1200:])
     def log(self, name):
         try: return open(f"{self.dir}/{name}").read()
         except FileNotFoundError: return ""
     def bus(self, name, path, method, *args):
-        return subprocess.run(["gdbus", "call", "--session", "-d", name, "-o", path, "-m", method, "--", *args], env=self.env, capture_output=True, text=True).stdout.strip()
+        return subprocess.run(["gdbus", "call", "--session", "-d", name, "-o", path, "-m", method, "--",
+                              *("'" + a.replace("\\", "\\\\").replace("'", "\\'") + "'" for a in args)], env=self.env, capture_output=True, text=True).stdout.strip()
     def shell1(self, method, *args): return self.bus("org.tvos.Shell1", "/org/tvos/Shell1", "org.tvos.Shell1." + method, *args)
     def overlay(self):
         return self.bus("org.tvos.Shell1", "/org/tvos/Shell1", "org.freedesktop.DBus.Properties.Get", "org.tvos.Shell1", "Overlay").split("'")[1]
@@ -64,7 +65,21 @@ class Tv:
     def type(self, text): subprocess.run(["wtype", text], env=self.env, check=True)
     def shot(self, name, settle=0.9):
         time.sleep(settle); subprocess.run(["grim", f"{self.out}/{name}.png"], env=self.env, check=True)
-    def warnings(self): return [l for l in self.log("shell.log").splitlines() if l.strip() and "propagateSizeHints" not in l]
+    def lines(self): return [l[5:] if l.startswith("qml: ") else l for l in self.log("shell.log").splitlines() if l.strip()]
+    def warnings(self): return [l for l in self.lines() if not l.startswith("trace ")]
+    def focus(self, settle=0.0):
+        """(window title, item type, accessible name) of the newest focused item."""
+        time.sleep(settle)
+        for l in reversed(self.lines()):
+            if l.startswith("trace focus "):
+                f = tuple(l[12:].split("|"))
+                if f[1] != "none": return f
+        return ("", "", "")
+    def expect(self, name, timeout=4):
+        """Wait until the focused item is called `name`."""
+        self.wait(lambda: self.focus()[2] == name, timeout, f"focus on {name!r}, it is on {self.focus()}")
+    def expect_call(self, *call, timeout=4, after=0):
+        self.wait(lambda: list(call) in [c[:len(call)] for c in self.calls()[after:]], timeout, f"call {call}; last calls {self.calls()[-6:]}")
     def close(self):
         for p in reversed(self.procs):
             if p.poll() is None: p.terminate()

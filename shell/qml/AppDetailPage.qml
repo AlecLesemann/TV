@@ -39,7 +39,7 @@ FocusScope {
                     Row {
                         required property var modelData
                         spacing: 18
-                        width: parent.width
+                        width: (parent ? parent.width : 0)
                         Icon { name: modelData.icon; size: 32; color: Theme.accent; y: 4 }
                         TvText { text: modelData.text; kind: "caption"; muted: true; width: parent.width - 50; wrapMode: Text.WordWrap }
                     }

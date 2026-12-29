@@ -13,12 +13,12 @@
   };
 
   const SITES = {
-    "youtube.com": { start: "ytd-rich-item-renderer a#thumbnail, ytd-rich-item-renderer a[href^='/watch']", lightCodecs: true, fullscreen: ".ytp-fullscreen-button" },
+    "youtube.com": { start: "ytd-watch-flexy video, ytd-video-renderer a#thumbnail, ytd-rich-item-renderer a#thumbnail, ytd-rich-item-renderer a[href^='/watch']", lightCodecs: true, fullscreen: ".ytp-fullscreen-button" },
     "open.spotify.com": { start: "main [data-testid='play-button'], main a[href], main [role=button]" },
     "spa.localhost": { start: ".card", noHover: ".side", fullscreen: "#full" }, // tests/e2e.py
     "codecs.localhost": { lightCodecs: true }, // tests/e2e.py
     "netflix.com": { start: ".profile-link, .billboard-links a, .slider-item a" },
-    "twitch.tv": { start: "[data-a-target='preview-card-image-link']", noHover: ".side-nav *", fullscreen: "[data-a-target='player-fullscreen-button']" },
+    "twitch.tv": { start: ".persistent-player video, [data-a-target='preview-card-image-link']", noHover: "*", fullscreen: "[data-a-target='player-fullscreen-button']" },
   };
 
   root.TVRules = function (host) {

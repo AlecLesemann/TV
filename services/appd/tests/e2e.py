@@ -492,6 +492,8 @@ def test_flatpak():
     call("Install", "flat", sig="s")
     signal("InstallProgress", '"flat",100', since=since, timeout=30)
     assert get("flat")["installed"]
+    steps = [json.loads(l)["payload"]["data"][1] for l in progress("flat", since)]
+    assert len(set(steps)) > 4, steps  # start, contact, download, at least one from flatpak itself, done
     launch("flat")
     ran = STATE / "profiles" / active() / "apps/flat/.var/app/org.tvos.TestApp"
     wait("it ran in its own home", lambda: (ran / "data/ran").exists())

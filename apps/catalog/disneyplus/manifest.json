@@ -27,6 +27,7 @@
         "url": "https://www.disneyplus.com/",
         "find": "apple-touch-icon"
       }
-    ]
+    ],
+    "fill": true
   }
 }

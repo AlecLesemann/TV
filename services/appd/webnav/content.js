@@ -271,7 +271,7 @@
     if (el.localName === "video") return void (goFullscreen() || togglePlay(el));
     remembered.set(page, mark(el));
     if (remembered.size > 50) remembered.delete(remembered.keys().next().value);
-    if (rules.fullscreen) fullscreenUntil = Date.now() + 5000;
+    if (rules.fullscreen) fullscreenUntil = Date.now() + 15000;
     click(el, x, y);
   }
 
@@ -458,6 +458,7 @@
       return;
     }
     settleUntil = 0;
+    fullscreenUntil = 0;
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     const take = () => {
       e.preventDefault();

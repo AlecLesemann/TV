@@ -28,6 +28,7 @@
         "url": "https://tv.apple.com/",
         "find": "apple-touch-icon"
       }
-    ]
+    ],
+    "fill": true
   }
 }

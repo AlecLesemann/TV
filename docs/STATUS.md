@@ -23,10 +23,10 @@ settings service, using Chrome for Testing 159. No GPU, sound, AppArmor or real 
 | Recovery: app crash, browser crash, dead page, app that never opens | Tested |
 | Sandbox: files, D-Bus, capabilities; the browser's own sandbox inside it | Tested. AppArmor profile only parsed, not enforced |
 | Chrome download, signature checks, tampering | Tested against a local repository, and once against Google's by the Chrome test |
-| Flatpak install, run, close, uninstall | Tested with a small local app. Plex and Jellyfin not run through appd |
-| Remote navigation: focus, scrolling, frames, pointer, keyboard, lists, player, Back, offline page | Tested on test pages, not on the services' sites |
+| Flatpak install, run, close, uninstall | Tested with a small local app; Jellyfin and Plex installed and opened through appd (Chrome test) |
+| Remote navigation: focus, scrolling, frames, pointer, keyboard, lists, player, Back, offline page | Tested on test pages, and signed out on Twitch, Spotify, YouTube and Netflix |
 | Profiles: separate data, allowed apps, apps close on switching | Tested |
-| H.264 preference on PCs without VP9 decoding | Tested in the browser, not with YouTube or on the OptiPlex |
-| Logos downloaded from the services | Mechanism tested; addresses not run through appd |
+| H.264 preference on PCs without VP9 decoding | YouTube is told so, but no YouTube video could be played from the cloud; not tried on the OptiPlex |
+| Logos downloaded from the services | Tested, all of them (Chrome test) |
 | Automatic updates | Code only |
 | Any streaming service signed in | Not tested |

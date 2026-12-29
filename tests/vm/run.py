@@ -5,7 +5,7 @@
   run.py respond|crashes  only that part of 'system'
   run.py install          install from out/test.iso ('tools/tv iso --debug') to an empty disk and start from it
   run.py release          the same with the ISO that people download; look at the screenshots afterwards
-  run.py update DIR       update from a signed release in DIR ('tools/tv release', built with a higher TVOS_VERSION),
+  run.py update DIR       update from a signed release in DIR ('tools/tv release --debug', built with a higher TVOS_VERSION),
                           and start the new version
   run.py fallback         start with a newer version that cannot boot and check that the working one comes back
 Without KVM everything runs many times slower than on a PC, so times are only comparable between runs.

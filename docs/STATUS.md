@@ -43,7 +43,9 @@ Run with `shell/tests/test_shell.py` (real keys in headless sway, stand-in servi
 | Shell with the real settings and media services | Tried by hand once; the app service was a stand-in |
 | Service logos on tiles | Seen with the real files |
 | Response | Software rendering only: usually 15 to 70 ms from the key reaching the shell to the next frame, but a key pressed during an animation can wait 100 to 300 ms first. Not measured on a GPU or the OptiPlex |
-| Shell inside the complete image | Home screen, Home key and volume work in a VM, without network and before the downloaded logos were merged. Setup and logos not seen there |
+| Shell inside the complete image | Setup, home, search, quick settings, power menu, settings and library opened in a VM with the real services. The downloaded logos have not been seen there: that VM had no internet |
+| Memory | About 250 MB at start and up to 320 MB after menus were opened, with software rendering, whose compiler alone is about 60 MB. Not measured on a GPU |
+| Installer screens | All but the failure screen driven with keys against a stand-in installer service |
 | Voice search | Not built |
 | Library scan, search, history and resume (also after a crash), profiles, damaged database | Tested |
 | Player: controls, seeking, subtitles, audio tracks, next episode, music, photos, damaged file | Tested with remote keys |

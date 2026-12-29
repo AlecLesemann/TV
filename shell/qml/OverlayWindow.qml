@@ -7,9 +7,10 @@ import TV.UI
 Item {
     id: root
     property string name: ""
+    property string shownName: ""       // stays while the layer fades out
     signal profilesRequested()
 
-    function show(which) { name = which }
+    function show(which) { shownName = which; name = which }
     function hide() { name = "" }
 
     Loader {
@@ -23,8 +24,6 @@ Item {
             LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
             LayerShell.Window.exclusionZone: -1
             LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityExclusive
-            property string shownName: root.name
-            Connections { target: root; function onNameChanged() { if (root.name) window.shownName = root.name } }
             Item {
                 anchors.fill: parent
                 focus: true
@@ -34,13 +33,13 @@ Item {
                 Rectangle {
                     anchors.fill: parent
                     anchors.margins: -400
-                    color: window.shownName === "search" ? Theme.bg : Theme.scrim
+                    color: root.shownName === "search" ? Theme.bg : Theme.scrim
                     MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: root.hide() }
                 }
                 Loader {
                     anchors.fill: parent
                     focus: true
-                    sourceComponent: window.shownName === "search" ? searchView : window.shownName === "power" ? powerView : quickView
+                    sourceComponent: root.shownName === "search" ? searchView : root.shownName === "power" ? powerView : quickView
                     onLoaded: item.forceActiveFocus()
                 }
                 Keys.onPressed: event => {

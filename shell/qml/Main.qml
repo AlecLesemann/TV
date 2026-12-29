@@ -64,7 +64,7 @@ TvWindow {
         target: Tv
         function onProfilesChanged() { window.greet() }
         function onOpenRequested(app, options) { Tv.goHome(); appFlow.begin(app, options) }
-        function onLaunchFailed(name, reason) { appFlow.problem(name, reason) }
+        function onLaunchFailed(id, name, reason) { appFlow.problem(name, reason, id) }
         function onProfileSwitched() { stack.popToFirst() }
     }
 }

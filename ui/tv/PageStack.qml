@@ -54,7 +54,7 @@ FocusScope {
             height: root.height
             enabled: shown
             opacity: shown ? 1 : 0
-            visible: opacity > 0
+            visible: shown || opacity > 0
             transform: Translate { x: self.shown ? 0 : self.leaving ? 60 : -40; Behavior on x { NumberAnimation { duration: Theme.normal; easing.type: Theme.easing } } }
             Behavior on opacity { NumberAnimation { duration: Theme.normal; easing.type: Theme.easing } }
             onVisibleChanged: if (!visible && leaving) destroy()

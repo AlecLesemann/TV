@@ -58,11 +58,19 @@ FocusScope {
         Item { width: 10; height: 1 }
         Tab { id: home; focus: true; text: "Home"; selected: root.section === "home"; KeyNavigation.right: apps; onActivated: root.navigate("home") }
         Tab { id: apps; text: "Apps"; selected: root.section === "apps"; KeyNavigation.right: library.visible ? library : search; onActivated: root.navigate("apps") }
-        Tab { id: library; text: "My media"; visible: Tv.app("media") !== null; KeyNavigation.right: search; onActivated: Tv.open("media") }
+        Tab { id: library; text: (Tv.app("media") || {}).name || ""; visible: Tv.app("media") !== null; KeyNavigation.right: search; onActivated: Tv.open("media") }
     }
     Row {
         anchors { right: parent.right; rightMargin: Theme.marginX; verticalCenter: parent.verticalCenter }
         spacing: 10
+        Row {
+            visible: Tv.downloadText !== ""
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 12
+            rightPadding: 14
+            Icon { name: "download-simple"; size: 30; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+            TvText { text: Tv.downloadText; muted: true; anchors.verticalCenter: parent.verticalCenter }
+        }
         Round { id: search; icon: "magnifying-glass"; label: "Search"; KeyNavigation.left: library.visible ? library : apps; KeyNavigation.right: quick; onActivated: root.overlay("search") }
         Round { id: quick; icon: "sliders-horizontal"; label: "Quick settings"; onActivated: root.overlay("quick-settings") }
         Item { width: 14; height: 1 }

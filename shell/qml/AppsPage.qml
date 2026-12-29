@@ -81,7 +81,7 @@ FocusScope {
                         width: root.tileWidth
                         app: modelData
                         focus: index === Math.min(root.cell, cells.count - 1)
-                        progress: Tv.progress[modelData.id] === undefined ? -1 : Tv.progress[modelData.id]
+                        progress: Tv.progressOf(modelData.id)
                         onActivated: modelData.installed ? Tv.open(modelData.id) : root.flow.showDetails(modelData)
                         onMenuRequested: root.flow.menu(modelData, false)
                         onFocusedChanged: if (focused) {

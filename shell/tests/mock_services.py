@@ -66,7 +66,7 @@ profiles = [dict(id=f"p{i}", name=n, color=c, avatar="", kids=k, has_pin=bool(pi
     [("Viewer", "#3f6fd8", False, "", None), ("Alex", "#c8553d", False, "1234", None), ("Kiddo", "#2f9e78", True, "", ["youtube", "media", "settings"])][:opts.profiles])]
 keys = json.load(open(f"{ROOT}/interfaces/settings-keys.json"))
 state = dict(values={k: v["default"] for k, v in keys.items()}, active="p0", foreground="", volume=40, muted=False,
-             network=dict(state="online", kind="wifi", ssid="Home", strength=80, address="192.0.2.10"), sink="hdmi", slow=False)
+             network=dict(state="online", kind="wifi", ssid="Home", strength=80, address="192.0.2.10"), sink="hdmi", slow=False, refuse=False)
 state["values"]["system.setup_complete"] = not opts.fresh
 if opts.fresh: state["network"] = dict(state="offline", kind="none")
 class Err(Exception): pass
@@ -81,6 +81,7 @@ def results(q, seq, make):
 def launch(id, options):
     a = find(id)
     if not a["installed"]: raise Err("NotFound", "Not installed")
+    if state["refuse"]: raise Err("Failed", "It took too long to start.")
     if a.get("needs"): raise Err("NotSupported", "Needs the browser")
     a["state"] = "starting"; emit("Apps1", "StateChanged", id, "starting", "")
     def up():
@@ -95,6 +96,7 @@ def home(): state["foreground"] = ""; emit("Apps1", "ForegroundChanged", "")
 def install(id):
     a = find(id); step = [0]
     def tick():
+        if state["slow"]: emit("Apps1", "InstallProgress", id, 40, ""); return True
         step[0] += 25; emit("Apps1", "InstallProgress", id, step[0], "")
         if step[0] < 100: return True
         a["installed"] = True; a["update_available"] = False
@@ -121,10 +123,19 @@ def connect(ssid, password):
         if password == "wrongpass": emit("Network1", "ConnectFailed", ssid, "The password isn't right."); return False
         state["network"] = dict(state="online", kind="wifi", ssid=ssid, strength=80); emit("Network1", "StatusChanged", json.dumps(state["network"])); return False
     GLib.timeout_add(500, done)
+def install_os(disk, confirm):
+    if disk != confirm: raise Err("Invalid", "confirm")
+    steps = iter([(5, "Preparing the disk"), (40, "Copying the system"), (75, "Copying the system"), (95, "Making it start by itself"), (100, "")])
+    def tick():
+        s = next(steps, None)
+        if s: emit("Installer1", "Progress", *s)
+        return s is not None
+    GLib.timeout_add(700, tick)
 J = json.dumps
 handlers = {
     "Apps1": dict(List=lambda: J(apps), Get=lambda i: J(find(i)), Launch=launch, Close=close, GoHome=home, Install=install, Uninstall=uninstall, Update=install,
-                  Search=lambda q, n: J(results(q, apps, lambda a, s: dict(provider="apps", id=a["id"], title=a["name"], subtitle=a["description"], score=s, action=dict(app=a["id"]))))),
+                  Search=lambda q, n: J(results(q, apps, lambda a, s: dict(provider="apps", id=a["id"], title=a["name"], subtitle=a["description"], score=s, action=dict(app=a["id"]))) + [
+                      dict(provider="apps", id=a["id"] + ":search", title=f"Search {a['name']}", subtitle="Opens the app", score=.2, action=dict(app=a["id"], options={})) for a in apps if a.get("search_url") and a["installed"]])),
     "Media1": dict(Browse=lambda p, o, n: J(dict(total=len(items), items=items)), Sources=lambda: "[]", Scan=lambda s: None,
                    ContinueWatching=lambda n: J([i for i in items if 0 < i["position_ms"] < i["duration_ms"]]), Recent=lambda n: J([i for i in items if i["last_played"]]),
                    Search=lambda q, n: J(results(q, items, lambda m, s: dict(provider="media", id=m["id"], title=m["title"], subtitle=m["subtitle"], image=m["backdrop"], score=s, action=dict(app="player", options=dict(media=m["id"])))))),
@@ -136,6 +147,8 @@ handlers = {
     "Network1": dict(Status=lambda: J(state["network"]), Scan=lambda: emit("Network1", "NetworksChanged"), Connect=connect,
                      Networks=lambda: J([] if opts.wired else [dict(ssid="Home", strength=82, secure=True, saved=False, active=False), dict(ssid="Cafe", strength=40, secure=False, saved=False, active=False)])),
     "Bluetooth1": dict(Devices=lambda: J([dict(id="1", name="Remote", kind="remote", paired=True, connected=True)])),
+    "Installer1": dict(Install=install_os, Disks=lambda: J([dict(id="a", model="Samsung SSD 870", size=500107862016, removable=False, contents="Windows", is_boot_medium=False),
+                       dict(id="b", model="WDC WD10EZEX", size=1000204886016, removable=False, contents="Empty", is_boot_medium=False), dict(id="usb", model="USB stick", size=16e9, removable=True, contents="", is_boot_medium=True)])),
     "Power1": dict(Sleep=lambda: None, Restart=lambda: None, PowerOff=lambda: None, SetSleepTimer=lambda m: None),
 }
 props = {"Apps1": dict(Foreground=lambda: GLib.Variant("s", state["foreground"])), "Profiles1": dict(Active=lambda: GLib.Variant("s", state["active"])),

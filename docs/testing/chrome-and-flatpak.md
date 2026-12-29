@@ -54,6 +54,13 @@ Google Chrome 159.0.8154.112 from Google's repository. No account was signed in 
 - The signed-out YouTube page starts on the search box, and Back on Twitch returns to the opened card.
 - Closing Plex HTPC asks it to quit; it was gone after 153 ms.
 
+## In the TV image built from 921fab8 (QEMU, AppArmor on)
+
+- First use: YouTube's tile shows a progress bar during Chrome's download, and YouTube then opens by itself at the first
+  attempt. No kernel denials. The percentage in the top bar was not seen, because the page was scrolled down.
+- "Turn off" with Netflix in front and YouTube frozen: Chrome recorded a clean end for both. Netflix's newest cookies
+  were written during shutdown; YouTube had none left to save. YouTube still reached the 10 second limit in the emulator.
+
 ## Behaviour to design around
 
 | Finding | Consequence |

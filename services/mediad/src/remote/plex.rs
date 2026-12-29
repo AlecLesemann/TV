@@ -128,6 +128,8 @@ impl Plex {
         let part = &best["Part"][0];
         if item.kind == "track" || item.kind == "photo" || caps.smooth(&video(best)) {
             p.url = format!("{}{}", self.base, text(part, "key"));
+            // Pictures are loaded without headers.
+            if item.kind == "photo" { p.url = format!("{}/photo/:/transcode?width=1920&height=1080&upscale=0&url={}&X-Plex-Token={}", self.base, percent(text(part, "key")), percent(&self.token)); }
             for s in part["Stream"].as_array().into_iter().flatten().filter(|s| s["streamType"] == 3) {
                 if let Some(k) = s["key"].as_str() { p.subtitles.push(Subtitle { url: format!("{}{k}", self.base), title: text(s, "displayTitle").into(), language: text(s, "languageCode").into() }); }
             }

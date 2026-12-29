@@ -1,0 +1,14 @@
+{
+  "id": "player",
+  "name": "Player",
+  "description": "Plays videos, music and photos.",
+  "kind": "native",
+  "exec": ["/usr/libexec/tvos/tvos-player"],
+  "category": "system",
+  "icon": "icon.svg",
+  "color": "#ff9a5a",
+  "keymap": "native",
+  "preinstalled": true,
+  "removable": false,
+  "hidden": true
+}

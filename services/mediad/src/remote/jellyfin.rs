@@ -141,8 +141,9 @@ impl Jellyfin {
     }
     pub async fn playback(&self, id: &str, caps: &Caps) -> Result<Playback> {
         let item = self.get(id).await?;
-        let mut p = Playback { url: format!("{}/Items/{id}/Download", self.base), headers: [("Authorization".to_string(), auth(&self.c, &self.token))].into(), item, ..Default::default() };
-        if p.item.kind == "photo" { return Ok(p); }
+        let mut p = Playback { headers: [("Authorization".to_string(), auth(&self.c, &self.token))].into(), item, ..Default::default() };
+        // Pictures need no sign-in on Jellyfin, and the server also converts formats such as HEIC.
+        if p.item.kind == "photo" { p.url = format!("{}/Items/{}/Images/Primary?maxWidth=1920&maxHeight=1080&quality=92", self.base, percent(id)); p.headers.clear(); return Ok(p); }
         let body = json!({"UserId": self.user, "DeviceProfile": device_profile(caps), "MaxStreamingBitrate": 200_000_000, "AutoOpenLiveStream": true, "EnableDirectPlay": true, "EnableDirectStream": true, "EnableTranscoding": true});
         let r = self.json(self.post(&format!("/Items/{}/PlaybackInfo", percent(id))).query(&[("userId", &self.user)]).json(&body)).await?;
         let m = &r["MediaSources"][0];

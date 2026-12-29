@@ -72,7 +72,17 @@ pub fn http() -> reqwest::Client {
 }
 /// JSON body, or an error that says what failed. Large answers are refused.
 pub async fn json(r: reqwest::RequestBuilder) -> Result<Value> {
-    let r = r.send().await?.error_for_status()?;
+    // Never shows the address: it can hold a token, and this text may end up on the TV.
+    let r = r.send().await.and_then(|r| r.error_for_status()).map_err(|e| {
+        let why = match e.status().map(|s| s.as_u16()) {
+            Some(401 | 403) => "The server refused the sign-in. Remove it in Places and connect it again.".into(),
+            Some(404) => "The server no longer has this.".into(),
+            Some(n) => format!("The server answered with an error ({n})."),
+            None if e.is_timeout() => "The server took too long to answer.".into(),
+            None => "The server can't be reached.".into(),
+        };
+        anyhow::Error::new(e.without_url()).context(why)
+    })?;
     if r.content_length().is_some_and(|l| l > 64 << 20) { bail!("answer too large"); }
     r.json().await.context("the server sent something unexpected")
 }

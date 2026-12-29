@@ -11,14 +11,16 @@ use zbus::{proxy::CacheProperties, zvariant, Connection, Proxy};
 
 const PATH: &str = "/org/tvos/Apps1";
 const IFACE: &str = "org.tvos.Apps1";
-/// An app that shows nothing for this long has failed to open.
-const OPEN_TIMEOUT: Duration = Duration::from_secs(40);
+/// An app that shows nothing for this long has failed to open. `TVOS_OPEN_TIMEOUT` (seconds) overrides it in tests.
+fn open_timeout() -> Duration {
+    Duration::from_secs(std::env::var("TVOS_OPEN_TIMEOUT").ok().and_then(|v| v.parse().ok()).unwrap_or(40))
+}
 /// Below this much available memory (KiB), background apps close, least recently used first.
 const LOW_MEMORY: u64 = 700 * 1024;
 /// Up to this much total memory (KiB) only one app stays open behind the current one; otherwise three.
 const SMALL_PC: u64 = 7 * 1024 * 1024;
 
-struct Running { state: &'static str, windows: BTreeSet<i64>, closing: bool, frozen: bool, active: bool, serial: u64, used: Instant }
+struct Running { state: &'static str, windows: BTreeSet<i64>, closing: bool, frozen: bool, active: bool, serial: u64, used: Instant, from: String }
 
 #[derive(Default)]
 struct Inner {
@@ -104,7 +106,7 @@ impl Apps {
         // Apps keep running when appd restarts, so pick them up again.
         for id in units.running().await? {
             if inner.apps.contains_key(&id) {
-                inner.running.insert(id, Running { state: "running", windows: BTreeSet::new(), closing: false, frozen: false, active: true, serial: 0, used: Instant::now() });
+                inner.running.insert(id, Running { state: "running", windows: BTreeSet::new(), closing: false, frozen: false, active: true, serial: 0, used: Instant::now(), from: String::new() });
             }
         }
         let system = zbus::Connection::system().await.map_err(|e| eprintln!("no system bus: {e}")).ok();
@@ -272,7 +274,13 @@ impl Apps {
             (known, front)
         };
         let Some(r) = known else { return };
-        if front { if let Err(e) = self.show_home().await { eprintln!("{e:#}"); } }
+        if front {
+            // An app opened from another one, such as the player from the library, returns there.
+            let back = !failure && !r.closing && self.lock().running.get(&r.from).is_some_and(|f| f.state == "running" && !f.closing);
+            if back { self.lock().wanted = r.from.clone(); self.thaw(&r.from).await; }
+            let shown = if back { sway::command(&workspace(&r.from)).await } else { self.show_home().await };
+            if let Err(e) = shown { eprintln!("{e:#}"); }
+        }
         if failure && !r.closing { self.state_changed(id, "crashed", &reason).await; } else { self.state_changed(id, "stopped", "").await; }
     }
 
@@ -348,7 +356,8 @@ impl Apps {
             i.serial += 1;
             i.crashed.remove(id);
             let serial = i.serial;
-            i.running.insert(id.into(), Running { state: "starting", windows: BTreeSet::new(), closing: false, frozen: false, active: false, serial, used: Instant::now() });
+            let from = i.foreground.clone();
+            i.running.insert(id.into(), Running { state: "starting", windows: BTreeSet::new(), closing: false, frozen: false, active: false, serial, used: Instant::now(), from });
             serial
         };
         self.touch(id, &profile);
@@ -360,7 +369,7 @@ impl Apps {
         }
         let (me, id) = (self.clone(), id.to_owned());
         tokio::spawn(async move {
-            tokio::time::sleep(OPEN_TIMEOUT).await;
+            tokio::time::sleep(open_timeout()).await;
             let stuck = me.lock().running.get(&id).is_some_and(|r| r.serial == serial && r.state == "starting" && !r.closing);
             if stuck {
                 let _ = me.stop_and_wait(&id).await;

@@ -47,36 +47,59 @@ chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, url }) => {
   setZoom(tabId, url);
 });
 
-// The very first page of a new profile loads before the browser has installed us.
-chrome.runtime.onInstalled.addListener(async () => {
+// Pages can load before the browser has started us, always so for the first page of a new profile. Catch up on every
+// start of this worker.
+(async () => {
   const files = chrome.runtime.getManifest().content_scripts[0].js;
   for (const tab of await chrome.tabs.query({})) {
     if (!/^https?:/.test(tab.url || "")) continue;
-    chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files }).catch(() => {});
     setZoom(tab.id, tab.url);
+    try {
+      const frames = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: () => !!globalThis.__tvnav });
+      const frameIds = frames.filter((f) => !f.result).map((f) => f.frameId);
+      if (frameIds.length) await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds }, files });
+    } catch (e) {
+      // Scripts cannot enter Chrome's error page, so a refusal means the first page did not load.
+      if (/error page/i.test(e.message)) showOffline(tab.id, tab.url, "");
+    }
   }
-});
+})();
+chrome.runtime.onStartup.addListener(() => {}); // makes the browser start us at once
 
 // Chrome's own error page ignores the remote, so show ours.
+function showOffline(tabId, url, error) {
+  chrome.tabs.update(tabId, { url: `${OFFLINE}?${new URLSearchParams({ url, error })}` }).catch(() => {});
+}
 chrome.webNavigation.onErrorOccurred.addListener(({ tabId, frameId, url, error }) => {
   if (frameId !== 0 || !/^https?:/.test(url) || /ERR_ABORTED|ERR_BLOCKED_BY_CLIENT/.test(error)) return;
-  chrome.tabs.update(tabId, { url: `${OFFLINE}?${new URLSearchParams({ url, error })}` }).catch(() => {});
+  showOffline(tabId, url, error);
 });
 
-// A page whose process died or hung answers no pings: reload it.
+// Recovery of pages. Each page holds a port open: when it closes without a new page taking over, the page's process
+// has died, and Chrome shows an error that a remote cannot dismiss. The timer catches pages that hang instead.
+async function alive(tabId) {
+  const answer = await Promise.race([
+    chrome.tabs.sendMessage(tabId, { type: "ping" }, { frameId: 0 }).catch(() => null),
+    new Promise((done) => setTimeout(done, 5000, null)),
+  ]);
+  return answer === "ok";
+}
+chrome.runtime.onConnect.addListener((port) => {
+  const tabId = port.sender.tab && port.sender.tab.id;
+  if (!tabId) return;
+  port.onDisconnect.addListener(() => setTimeout(async () => {
+    if (await alive(tabId)) return;
+    await new Promise((done) => setTimeout(done, 3000)); // a slow page may still be on its way
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    if (tab && /^https?:/.test(tab.url || "") && !(await alive(tabId))) chrome.tabs.reload(tabId);
+  }, 1500));
+});
 chrome.alarms.create("check", { periodInMinutes: 0.5 });
 chrome.alarms.onAlarm.addListener(async () => {
-  for (const tab of await chrome.tabs.query({ status: "complete" })) {
-    if (!/^https?:/.test(tab.url || "")) continue;
-    const answer = await Promise.race([
-      chrome.tabs.sendMessage(tab.id, { type: "ping" }, { frameId: 0 }).catch(() => null),
-      new Promise((done) => setTimeout(done, 5000, null)),
-    ]);
-    const missed = answer === "ok" ? 0 : (silent.get(tab.id) || 0) + 1;
-    silent.set(tab.id, missed);
-    if (missed >= 2) {
-      silent.delete(tab.id);
-      chrome.tabs.reload(tab.id);
-    }
+  for (const tab of await chrome.tabs.query({})) {
+    if (tab.status === "loading" || !/^https?:/.test(tab.url || "")) continue;
+    const missed = (await alive(tab.id)) ? 0 : (silent.get(tab.id) || 0) + 1;
+    silent.set(tab.id, missed % 2);
+    if (missed >= 2) chrome.tabs.reload(tab.id);
   }
 });

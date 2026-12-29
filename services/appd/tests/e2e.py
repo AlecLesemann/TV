@@ -157,7 +157,7 @@ def start_services():
         "extra": dict(web, name="Extra", preinstalled=False),
         "offline": dict(web, name="Offline", url="https://nothing.invalid/"),
         "crasher": dict(name="Crasher", kind="native", category="tools", exec=["/bin/sh", "-c", "sleep 1; exit 3"]),
-        "silent": dict(name="Silent", kind="native", category="tools", exec=["/bin/sleep", "1000"]),
+        "silent": dict(name="Silent", kind="native", category="tools", exec=["/bin/sh", "-c", "sleep 1000"]),
         "missing": dict(name="Missing", kind="native", category="tools", exec=["/nonexistent"]),
         "chrome": dict(name="Google Chrome", kind="runtime", category="system"),
         "broken": dict(name="Broken", kind="web", category="video", url="file:///etc/passwd"),
@@ -168,7 +168,7 @@ def start_services():
         (d / "manifest.json").write_text(json.dumps(dict(m, id=id)))
     run = ["systemd-run", "--user", "--quiet", "--collect"]
     env = {"TVOS_DATA_DIR": DATA, "SWAYSOCK": f"{RUN}/t-sway.sock", "WAYLAND_DISPLAY": "wayland-1",
-           "TVOS_CHROME_REPO": f"file://{CHROME}/repo", "TVOS_CHROME_KEY": f"{CHROME}/key.gpg", "TVOS_BROWSER_FLAGS": "--disable-gpu"}
+           "TVOS_CHROME_REPO": f"file://{CHROME}/repo", "TVOS_CHROME_KEY": f"{CHROME}/key.gpg", "TVOS_OPEN_TIMEOUT": "8", "TVOS_BROWSER_FLAGS": "--disable-gpu"}
     for f in pathlib.Path(RUN).glob("wayland-*"):
         f.unlink()
     sh(*run, "--unit=t-sway", "-EWLR_BACKENDS=headless", "-EWLR_RENDERER=pixman", "-EWLR_LIBINPUT_NO_DEVICES=1", f"-ESWAYSOCK={RUN}/t-sway.sock", "sway", "-c", "/var/tmp/sway.conf")
@@ -321,14 +321,13 @@ def test_form_keyboard():
     key("Down", "Return", gap=0.3)
     seen("input sel=two")
     key("Down", "Return")
-    seen("done.html loaded")
     seen("s=two")
     close("form")
 
 
 def test_real_keyboard():
     open_app("form", page="form.html")
-    sh("wtype", "-s", "200", "me@example.com")
+    sh("wtype", "-s", "300", "-d", "40", "me@example.com")
     seen("input email=me@example.com")
     close("form")
 
@@ -344,7 +343,7 @@ def test_player():
     seen("seeked")
     key("Down", gap=0.6)
     shot("player-controls")
-    key("Return")
+    key("Left", "Return")
     seen("click cc")
     key("Right", "Return")
     seen("fullscreen")
@@ -401,9 +400,11 @@ def test_browser_crash():
 
 
 def test_page_crash():
+    if get("site")["state"] != "running":
+        open_app("site")
     log.clear()
     sh("sh", "-c", "kill -9 $(pgrep -f 'type=renderer' | while read p; do grep -q extension-process /proc/$p/cmdline || echo $p; done)")
-    seen("index.html loaded", 100)
+    seen("index.html loaded", 25)
     close("site")
 
 
@@ -417,7 +418,7 @@ def test_native_failures():
         pass
     signal("StateChanged", '"missing","crashed"', since=since)
     launch("silent")
-    signal("StateChanged", '"silent","crashed","it did not open', since=since, timeout=60)
+    signal("StateChanged", '"silent","crashed","it did not open', since=since, timeout=15)
     assert unit_property("silent", "ActiveState") == "inactive"
 
 

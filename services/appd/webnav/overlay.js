@@ -25,7 +25,7 @@
     .row { display: flex; gap: 8px; max-width: 1100px; margin: 0 auto 8px; }
     .key { flex: 1 1 0; min-width: 0; text-align: center; font-size: 24px; line-height: 50px; border-radius: 10px;
       background: #262b36; white-space: nowrap; overflow: hidden; }
-    .key.wide { flex-grow: 2; } .key.space { flex-grow: 5; }
+    .key.wide { flex-grow: 2; } .key.space { flex-grow: 3; } .key.chip { flex-grow: 1.4; font-size: 20px; } .key.chip.wide { flex-grow: 3; }
     .key.on, .item.on { background: #fff; color: #10131a; }
     .list { max-height: 60vh; overflow: hidden; max-width: 1100px; margin: 0 auto; }
     .item { font-size: 26px; padding: 12px 20px; border-radius: 10px; }
@@ -129,7 +129,7 @@
         row.className = "row";
         keys.forEach((k, c) => {
           const key = document.createElement("div");
-          key.className = "key" + (k.wide ? " wide" : "") + (k.space ? " space" : "") + (r === at.row && c === at.col ? " on" : "");
+          key.className = "key" + (k.wide ? " wide" : "") + (k.space ? " space" : "") + (k.chip ? " chip" : "") + (r === at.row && c === at.col ? " on" : "");
           key.textContent = k.label;
           row.append(key);
         });

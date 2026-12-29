@@ -416,7 +416,7 @@
     if (!e.isTrusted) return;
     if (!TOP && !active) activateFrame();
     active = true;
-    const name = KEYS[e.key] || KEYS[e.code];
+    const name = KEYS[e.key] || (e.key === "Unidentified" ? KEYS[e.code] : undefined);
     if (!name) {
       const field = document.activeElement;
       if (e.key.length === 1 && field && isTextField(field)) {
@@ -598,6 +598,16 @@
       O.hideRing();
     }
   });
+
+  // See "Recovery of pages" in background.js.
+  function connect() {
+    try {
+      chrome.runtime.connect().onDisconnect.addListener(() => setTimeout(connect, 1000));
+    } catch (_) {
+      // The extension was updated; the next page load gets the new one.
+    }
+  }
+  if (TOP) connect();
 
   const start = () => {
     O.ensure();

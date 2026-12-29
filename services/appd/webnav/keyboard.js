@@ -21,7 +21,7 @@
     keys.push([
       { label: "Shift", act: "shift", wide: true },
       { label: symbols ? "abc" : "#+=", act: "symbols", wide: true },
-      ...(field && /^(text|email|url|)$/.test(field.type || "") ? CHIPS.map((c) => ({ label: c, text: true, wide: c.length > 4 })) : []),
+      ...(field && /^(text|email|url|)$/.test(field.type || "") ? CHIPS.map((c) => ({ label: c, text: true, chip: true, wide: c.length > 4 })) : []),
       { label: "Space", insert: " ", space: true },
       { label: "Delete", act: "delete", wide: true },
       { label: "Clear", act: "clear", wide: true },
@@ -92,7 +92,7 @@
       const next = at.row + (dir === "down" ? 1 : -1);
       if (next < 0 || next >= r.length) return;
       // Keep the horizontal position between rows whose keys have different widths.
-      const weight = (k) => (k.space ? 5 : k.wide ? 2 : 1);
+      const weight = (k) => (k.space ? 3 : k.chip ? (k.wide ? 3 : 1.4) : k.wide ? 2 : 1);
       const total = r[at.row].reduce((s, k) => s + weight(k), 0);
       const x = (r[at.row].slice(0, at.col).reduce((s, k) => s + weight(k), 0) + weight(r[at.row][at.col]) / 2) / total;
       const nextTotal = r[next].reduce((s, k) => s + weight(k), 0);

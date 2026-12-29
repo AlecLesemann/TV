@@ -14,7 +14,7 @@ changes additive. Status: interfaces are settled; what is implemented and tested
 | Compositor | sway 1.11 (wlroots), driven over its IPC, no visible desktop features | Gives layer-shell overlays above apps, output modes and key bindings. cage cannot do overlays; a custom compositor is not justified. Only `appd` and `settingsd` may talk to sway, so it can be replaced. |
 | UI | Qt 6 / QML, compiled C++ hosts | GPU scene graph, built-in key focus, modest memory use. A browser-based shell would cost several hundred MB more. |
 | Services | Rust, D-Bus (zbus), run by systemd | Small, crash-isolated, restartable. |
-| Web apps | One browser process per app, own profile directory, behind a replaceable *runtime* (section 5) | Ubuntu ships Chromium only as a snap, without Widevine. Google Chrome is the planned runtime; see `streaming-compatibility.md` from the research thread. |
+| Web apps | One browser process per app, own profile directory, behind a replaceable *runtime* (section 5) | Ubuntu ships Chromium only as a snap, without Widevine. Unmodified Google Chrome is the runtime, with Firefox as fallback; the shell must work without either. |
 | Native apps | Flatpak | Sandboxed and updated independently of the read-only root. |
 | Media | mpv (libmpv) with VA-API; PipeWire audio | Broadest format, subtitle and audio-track support. |
 
@@ -83,7 +83,7 @@ app brings it forward. When an app exits, appd returns to `home`; on a non-zero 
 Browser runtime: an executable at `/usr/libexec/tvos/runtime-web`, called as
 `runtime-web --app-id ID --url URL --data-dir DIR [--user-agent UA]`. It must exec the browser in the foreground. Google
 Chrome may not be redistributed in our image, so it is downloaded from Google to `/var/lib/tvos/runtimes/chrome` on the
-TV, with signature verification, and updated there. Nothing else may refer to a browser.
+TV after the user accepts its terms, with signature verification, and updated there. Never disguise the browser to raise DRM quality. Nothing else may refer to a browser.
 
 ## 6. Settings, profiles and storage
 

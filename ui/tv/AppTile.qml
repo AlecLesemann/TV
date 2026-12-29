@@ -56,6 +56,8 @@ Focusable {
             kind: "heading"
             color: "#ffffff"
         }
+        // Keeps nearly black tiles apart from the page.
+        Rectangle { anchors.fill: parent; radius: Theme.radius; color: "transparent"; border.width: 1; border.color: "#24ffffff" }
         // Running and update markers
         Rectangle {
             visible: root.app.state === "running" || root.app.state === "starting"

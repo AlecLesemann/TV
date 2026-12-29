@@ -13,6 +13,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")
 opts = argparse.ArgumentParser()
 opts.add_argument("--fresh", action="store_true"); opts.add_argument("--wired", action="store_true", help="no Wi-Fi adapter"); opts.add_argument("--empty", action="store_true")
 opts.add_argument("--profiles", type=int, default=1); opts.add_argument("--art", default="")
+opts.add_argument("--catalog", default="", help="folder of real app manifests"); opts.add_argument("--no-banners", action="store_true")
 opts.add_argument("--only", default="", help="comma-separated services to provide, when others run for real")
 opts = opts.parse_args()
 now = int(time.time())
@@ -37,6 +38,18 @@ apps = [] if opts.empty else [
     app("twitch", "Twitch", "video", "#6c3bc4", "Live streams of games, music and more.", False),
     app("chrome", "Google Chrome", "system", "#3b6fd1", "", False, kind="runtime", terms=dict(name="Google Chrome Terms of Service", url="https://www.google.com/chrome/terms/")),
 ]
+
+if opts.catalog:
+    import glob
+    native = [a for a in apps if a["kind"] == "native"]
+    apps = []
+    for f in sorted(glob.glob(f"{opts.catalog}/*/manifest.json")):
+        m, d = json.load(open(f)), os.path.dirname(f)
+        m = dict(m, installed=m.get("preinstalled", False), state="stopped", last_opened=0, icon_path=f"{d}/{m['icon']}" if m.get("icon") else "",
+                 banner_path=f"{d}/{m['banner']}" if m.get("banner") and not opts.no_banners else "")
+        if m["kind"] == "web": m["needs"] = "chrome"
+        apps.append(m)
+    apps += [a for a in native if a["id"] not in [x["id"] for x in apps]]
 
 def art(n):
     p = os.path.join(opts.art, f"{n}.png")

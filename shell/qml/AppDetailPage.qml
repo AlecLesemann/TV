@@ -15,7 +15,7 @@ FocusScope {
 
     readonly property var facts: {
         const out = []
-        if (app.subscription) out.push({icon: "credit-card", text: "Needs your own subscription"})
+        if (app.subscription && !(app.limitations || []).some(l => /subscription/i.test(l))) out.push({icon: "credit-card", text: "Needs your own subscription"})
         if (app.drm === "widevine") out.push({icon: "lock-key", text: "Plays protected video through Google Chrome"})
         for (const l of app.limitations || []) out.push({icon: "info", text: l})
         return out

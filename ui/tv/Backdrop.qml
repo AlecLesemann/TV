@@ -44,7 +44,7 @@ Item {
             anchors.fill: parent
             property var source: picture
             property size size: Qt.size(width, height)
-            property size imageSize: Qt.size(picture.implicitWidth, picture.implicitHeight)
+            property size pictureSize: Qt.size(picture.implicitWidth, picture.implicitHeight)
             fragmentShader: "qrc:/qt/qml/TV/UI/shaders/art.frag.qsb"
         }
     }

@@ -6,13 +6,14 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     vec2 size;
-    vec2 imageSize;
+    vec2 pictureSize;
     float radius;
     float zoom;
 };
+// "imageSize" would clash with a GLSL function and silently read as zero.
 layout(binding = 1) uniform sampler2D source;
 void main() {
-    vec2 r = size / max(imageSize, vec2(1.0));
+    vec2 r = size / max(pictureSize, vec2(1.0));
     vec2 uv = (qt_TexCoord0 - 0.5) * r / max(r.x, r.y) / zoom + 0.5;
     vec4 c = texture(source, uv);
     vec2 p = abs(qt_TexCoord0 * size - size * 0.5) - (size * 0.5 - radius);

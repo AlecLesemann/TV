@@ -13,7 +13,7 @@ apps=
 for pid in $(cat "$@" 2>/dev/null); do
   [ "$pid" != $$ ] || continue
   # Not the sandbox around the app, its launch scripts or a browser's helper processes.
-  case $(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null) in ''|*" --type="*) continue ;; esac
+  case $(tr '\0' ' ' 2>/dev/null < "/proc/$pid/cmdline") in ''|*" --type="*) continue ;; esac
   case $(cat "/proc/$pid/comm" 2>/dev/null) in
     ''|bwrap|web-sandbox|flatpak*|xdg-dbus-proxy|sh|bash|dash|chrome_crashpad*) continue ;;
   esac

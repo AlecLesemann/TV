@@ -42,7 +42,7 @@ settings service, using Chrome for Testing 159. No GPU, sound, AppArmor or real 
 | Freeze web video apps in the background; music keeps running | Tested (unit state; no sound device) |
 | Recovery: app crash, browser crash, dead page, app that never opens | Tested |
 | Sandbox: files, D-Bus, capabilities; the browser's own sandbox inside it | Tested. With AppArmor active in the complete image (VM, d3a6758), real Chrome opens YouTube and Netflix with no denials |
-| Apps quit properly when closed, also from the background, so a cookie set seconds before is kept | Tested, power-off included (by hand in the container, not in the image). Flatpak apps and real sign-ins not checked |
+| Apps quit properly when closed, also from the background, so a cookie set seconds before is kept | Tested, with real Chrome too. Power-off: cookies kept in the container and, with these files added by hand, in the image, where emulation was so slow that both apps hit the 10 second limit. Flatpak apps' settings and real sign-ins not checked |
 | Remote navigation updates with the TV in existing browser profiles | Tested by hand once |
 | Sandbox: files, D-Bus, capabilities; the browser's own sandbox inside it | Tested. Under AppArmor in the image too (see below) |
 | Chrome download, signature checks, tampering | Tested against a local repository, and once against Google's by the Chrome test |

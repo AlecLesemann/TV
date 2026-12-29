@@ -1,0 +1,26 @@
+{
+  "kind": "web",
+  "category": "video",
+  "keymap": "web",
+  "preinstalled": true,
+  "id": "youtube",
+  "name": "YouTube",
+  "url": "https://www.youtube.com/",
+  "description": "Videos, live streams and music from creators around the world.",
+  "limitations": [
+    "Works without signing in. Sign in for subscriptions and history.",
+    "Purchased films may play in lower quality in a browser."
+  ],
+  "search_url": "https://www.youtube.com/results?search_query={query}",
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "color": "#c4161c",
+  "logo": {
+    "color": "#0f0f0f",
+    "sources": [
+      {
+        "url": "https://www.gstatic.com/youtube/img/web/maskable/logo_512x512.png"
+      }
+    ]
+  }
+}

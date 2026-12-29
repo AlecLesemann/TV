@@ -39,8 +39,10 @@ Focusable {
             visible: !banner.ready && status === Image.Ready
             anchors.centerIn: parent
             height: parent.height * 0.6
-            width: height
-            sourceSize: Qt.size(256, 256)
+            width: parent.width * 0.7
+            // Decoded for this size on this screen; a wide or a square logo both fit.
+            sourceSize: Qt.size(Math.ceil(width * icon.density), Math.ceil(height * icon.density))
+            readonly property real density: Theme.focusScale * Math.max(1, Screen.height * Screen.devicePixelRatio / 1080)
             fillMode: Image.PreserveAspectFit
             asynchronous: true
             source: root.url(root.app.icon_path)
@@ -54,6 +56,8 @@ Focusable {
             kind: "heading"
             color: "#ffffff"
         }
+        // Keeps nearly black tiles apart from the page.
+        Rectangle { anchors.fill: parent; radius: Theme.radius; color: "transparent"; border.width: 1; border.color: "#24ffffff" }
         // Running and update markers
         Rectangle {
             visible: root.app.state === "running" || root.app.state === "starting"

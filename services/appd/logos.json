@@ -1,0 +1,118 @@
+{
+  "youtube": {
+    "logo": {
+      "color": "#0f0f0f",
+      "sources": [
+        {
+          "url": "https://www.gstatic.com/youtube/img/web/maskable/logo_512x512.png"
+        }
+      ]
+    }
+  },
+  "netflix": {
+    "logo": {
+      "color": "#000000",
+      "sources": [
+        {
+          "url": "https://www.netflix.com/",
+          "find": "svg.n-logo-svg"
+        }
+      ]
+    }
+  },
+  "primevideo": {
+    "logo": {
+      "color": "#0578ff",
+      "sources": [
+        {
+          "url": "https://m.media-amazon.com/images/G/01/digital/video/DVUI/favicons/apple-touch-icon-152x152.png"
+        },
+        {
+          "url": "https://www.primevideo.com/",
+          "find": "apple-touch-icon"
+        }
+      ]
+    }
+  },
+  "disneyplus": {
+    "logo": {
+      "color": "#053346",
+      "sources": [
+        {
+          "url": "https://static-assets.bamgrid.com/product/disneyplus/favicons/msftpwa-512x512-aurora.b544236c6734eb78083b1f4f31d6f873.png"
+        },
+        {
+          "url": "https://www.disneyplus.com/",
+          "find": "apple-touch-icon"
+        }
+      ]
+    }
+  },
+  "appletv": {
+    "logo": {
+      "color": "#323232",
+      "sources": [
+        {
+          "url": "https://tv.apple.com/assets/app-icons/pwa-manifest/tv-icon_1024.png"
+        },
+        {
+          "url": "https://tv.apple.com/",
+          "find": "apple-touch-icon"
+        }
+      ]
+    }
+  },
+  "crave": {
+    "logo": {
+      "color": "#0b1530",
+      "sources": [
+        {
+          "url": "https://www.crave.ca/en",
+          "find": "apple-touch-icon"
+        }
+      ]
+    }
+  },
+  "paramountplus": {
+    "logo": {
+      "color": "#0064ff",
+      "sources": [
+        {
+          "url": "https://www.paramountplus.com/assets/images/paramount-plus-app-store-logo-512.png"
+        },
+        {
+          "url": "https://www.paramountplus.com/",
+          "find": "apple-touch-icon"
+        }
+      ]
+    }
+  },
+  "twitch": {
+    "logo": {
+      "color": "#6341a5",
+      "sources": [
+        {
+          "url": "https://www.twitch.tv/apple-touch-icon.png"
+        },
+        {
+          "url": "https://www.twitch.tv/",
+          "find": "apple-touch-icon"
+        }
+      ]
+    }
+  },
+  "spotify": {
+    "logo": {
+      "color": "#191414",
+      "sources": [
+        {
+          "url": "https://open.spotifycdn.com/cdn/images/icons/Spotify_MWP_512.50dd387d.png"
+        },
+        {
+          "url": "https://open.spotify.com/",
+          "find": "apple-touch-icon"
+        }
+      ]
+    }
+  }
+}

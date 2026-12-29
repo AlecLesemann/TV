@@ -7,6 +7,7 @@ QtObject {
     id: root
     property var values: SettingsDefaults.values
     readonly property bool available: service.available
+    property bool loaded: false          // the stored values have arrived at least once
 
     function set(key, value, callback) {
         const next = Object.assign({}, values)
@@ -23,8 +24,10 @@ QtObject {
     }
     function reload() {
         service.json("GetAll", [""], (all, error) => {
-            if (!error && all)
+            if (!error && all) {
                 values = Object.assign({}, SettingsDefaults.values, all)
+                loaded = true
+            }
         })
     }
 

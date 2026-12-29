@@ -1,3 +1,3 @@
 [Unit]
 Description=TV interface
-Wants=tvos-settingsd.service tvos-appd.service tvos-mediad.service tvos-shell.service
+Wants=tvos-settingsd.service tvos-appd.service tvos-mediad.service tvos-shell.service tvos-installer.service

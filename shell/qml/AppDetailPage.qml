@@ -15,7 +15,7 @@ FocusScope {
 
     readonly property var facts: {
         const out = []
-        if (app.subscription) out.push({icon: "credit-card", text: "Needs your own subscription"})
+        if (app.subscription && !(app.limitations || []).some(l => /subscription/i.test(l))) out.push({icon: "credit-card", text: "Needs your own subscription"})
         if (app.drm === "widevine") out.push({icon: "lock-key", text: "Plays protected video through Google Chrome"})
         for (const l of app.limitations || []) out.push({icon: "info", text: l})
         return out
@@ -39,7 +39,7 @@ FocusScope {
                     Row {
                         required property var modelData
                         spacing: 18
-                        width: parent.width
+                        width: (parent ? parent.width : 0)
                         Icon { name: modelData.icon; size: 32; color: Theme.accent; y: 4 }
                         TvText { text: modelData.text; kind: "caption"; muted: true; width: parent.width - 50; wrapMode: Text.WordWrap }
                     }

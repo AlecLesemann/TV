@@ -12,6 +12,8 @@ for p in /etc/apparmor.d/*; do
     *) [ -f "$p" ] && rm "$p" ;;
   esac
 done
+# Web apps start through a copy of bwrap that has its own AppArmor profile, tvos-web-sandbox.
+[ ! -x /usr/libexec/tvos/tvos-appd ] || install -m755 /usr/bin/bwrap /usr/libexec/tvos/web-sandbox
 # systemd creates these as directories by default; here they are links into /var.
 sed -i '/^[a-zA-Z+!]* \/\(home\|root\) /d' /usr/lib/tmpfiles.d/home.conf /usr/lib/tmpfiles.d/provision.conf
 : > /etc/machine-id

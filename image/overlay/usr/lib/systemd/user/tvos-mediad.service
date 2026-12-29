@@ -1,28 +1,15 @@
 [Unit]
-<<<<<<< HEAD
-Description=SmartTV OS media library
-After=dbus.socket
-=======
-Description=TV mediad
+Description=TV media library
 PartOf=tvos-session.target
-ConditionPathExists=/usr/libexec/tvos/tvos-mediad
+ConditionKernelCommandLine=!tvos.installer
 StartLimitIntervalSec=0
->>>>>>> origin/main
 
 [Service]
 ExecStart=/usr/libexec/tvos/tvos-mediad
 Restart=always
-<<<<<<< HEAD
 RestartSec=1
 # Scanning must never slow down the interface or playback.
 Nice=10
 IOSchedulingClass=idle
 CPUWeight=20
 MemoryHigh=400M
-
-[Install]
-WantedBy=default.target
-=======
-RestartSec=500ms
-Slice=session.slice
->>>>>>> origin/main

@@ -12,7 +12,8 @@
       <arg name="id" type="s" direction="in"/>
       <arg name="app" type="s" direction="out"/>
     </method>
-    <!-- Start or bring forward. options: JSON object, {} or {"url": deep link}. -->
+    <!-- Start or bring forward. options: JSON object, {} or {"url": deep link within the app's own site}.
+         Denied: not allowed for this profile. NotSupported: install the app named in "needs" first. -->
     <method name="Launch">
       <arg name="id" type="s" direction="in"/>
       <arg name="options" type="s" direction="in"/>
@@ -23,7 +24,7 @@
     </method>
     <!-- Show the shell. The app keeps running. -->
     <method name="GoHome"/>
-    <!-- Asynchronous; see InstallProgress. -->
+    <!-- Asynchronous; see InstallProgress. For an app with terms, show them first: this call is the acceptance. -->
     <method name="Install">
       <arg name="id" type="s" direction="in"/>
     </method>
@@ -58,6 +59,11 @@
       <arg name="id" type="s"/>
       <arg name="percent" type="i"/>
       <arg name="message" type="s"/>
+    </signal>
+    <!-- Launch was called with options for an app that is already running. -->
+    <signal name="OptionsReceived">
+      <arg name="id" type="s"/>
+      <arg name="options" type="s"/>
     </signal>
     <property name="Foreground" type="s" access="read"/>
   </interface>

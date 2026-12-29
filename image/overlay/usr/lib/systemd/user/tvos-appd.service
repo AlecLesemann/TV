@@ -1,6 +1,7 @@
 [Unit]
 Description=TV appd
 PartOf=tvos-session.target
+ConditionKernelCommandLine=!tvos.installer
 ConditionPathExists=/usr/libexec/tvos/tvos-appd
 StartLimitIntervalSec=0
 

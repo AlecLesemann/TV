@@ -1,0 +1,29 @@
+{
+  "kind": "web",
+  "category": "video",
+  "keymap": "web",
+  "preinstalled": true,
+  "id": "twitch",
+  "name": "Twitch",
+  "url": "https://www.twitch.tv/",
+  "description": "Live streams of games, music and conversation.",
+  "limitations": [
+    "Works without signing in. Sign in to chat and follow channels."
+  ],
+  "search_url": "https://www.twitch.tv/search?term={query}",
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "color": "#9146ff",
+  "logo": {
+    "color": "#6341a5",
+    "sources": [
+      {
+        "url": "https://www.twitch.tv/apple-touch-icon.png"
+      },
+      {
+        "url": "https://www.twitch.tv/",
+        "find": "apple-touch-icon"
+      }
+    ]
+  }
+}

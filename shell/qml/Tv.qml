@@ -12,7 +12,7 @@ QtObject {
     property var progress: ({})                 // id: 0..1 while installing or updating
     property string foreground: ""              // "" is the shell
     property string launching: ""               // id shown on the launch screen
-    readonly property var visibleApps: apps.filter(a => !a.hidden && a.kind !== "runtime" && allowed(a.id))
+    readonly property var visibleApps: apps.filter(a => !a.hidden && a.kind !== "runtime" && a.allowed !== false && allowed(a.id))
     readonly property var installed: ordered(visibleApps.filter(a => a.installed))
     readonly property var available: visibleApps.filter(a => !a.installed)
     readonly property var running: visibleApps.filter(a => a.state === "running" || a.state === "starting")
@@ -190,7 +190,8 @@ QtObject {
     property var sinks: []
     readonly property bool audioAvailable: audioService.available
     signal volumeTouched()
-    function setVolume(v) { volume = v; audioService.call("SetVolume", [v]) }
+    property real _ownChange: 0                 // the slider that changed it already shows the volume
+    function setVolume(v) { volume = v; _ownChange = Date.now(); audioService.call("SetVolume", [v]) }
     function toggleMute() { audioService.call("ToggleMute") }
     function setSink(id) { audioService.call("SetDefault", [id], () => reloadSinks()) }
     function reloadSinks() { audioService.json("List", [], (r, e) => { if (!e) sinks = r || [] }) }
@@ -204,7 +205,7 @@ QtObject {
         onSignalReceived: (name, args) => {
             if (name !== "VolumeChanged") return
             tv.volume = args[0]; tv.muted = args[1]
-            tv.volumeTouched()
+            if (Date.now() - tv._ownChange > 700) tv.volumeTouched()
         }
     }
 

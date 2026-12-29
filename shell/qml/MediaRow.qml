@@ -5,9 +5,10 @@ import TV.UI
 ContentRow {
     id: root
     signal here(var item)
-    visible: count > 0
+    property bool present: count > 0      // not `visible`, which is also false while the page is hidden
+    visible: present
     width: parent ? parent.width : 0
-    height: visible ? implicitHeight + Theme.gapLarge : 0
+    height: present ? implicitHeight + Theme.gapLarge : 0
     itemHeight: 216 + 20 + Theme.caption * 2.6
     onActiveFocusChanged: if (activeFocus && currentItem) here(currentItem.modelData)
     delegate: Card {

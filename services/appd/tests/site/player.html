@@ -1,0 +1,4 @@
+<!doctype html><title>player</title><style>body{margin:0;background:#000}video{width:100vw;height:100vh}#c{position:fixed;bottom:40px;left:40px}button{width:200px;height:60px}</style>
+<div id=box><video id=v loop muted></video><div id=c><button id=cc onclick="log('click cc')">Subtitles</button><button id=fs onclick="box.requestFullscreen().then(()=>log('fullscreen'),e=>log('refused '+e))">Full</button></div></div>
+<script src=log.js></script><script>v.src='clip.webm';v.onplay=()=>log('play');v.onpause=()=>log('pause');v.onseeked=()=>log('seeked');v.play();
+document.onfullscreenchange=()=>{if(!document.fullscreenElement)log('left fullscreen')}</script>

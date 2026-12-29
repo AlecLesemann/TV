@@ -1,135 +1,80 @@
-//! tvos-settingsd. So far: Settings1. See interfaces/dbus for the other names it will own.
-use common::{load_json, save_json, state_dir, Error, Result};
-use serde::Deserialize;
-use serde_json::{Map, Value};
-use std::{collections::BTreeMap, path::PathBuf};
-use zbus::{interface, object_server::SignalEmitter};
+//! tvos-settingsd: settings, profiles and the system functions behind the settings app.
+//! Interfaces are in interfaces/dbus. Each module serves one of them.
+mod audio;
+mod bluetooth;
+mod bus;
+mod ctx;
+mod display;
+mod network;
+mod power;
+mod profiles;
+mod settings;
+mod storage;
+mod store;
+mod sway;
+mod system;
 
-const REGISTRY: &str = include_str!("../../../interfaces/settings-keys.json");
-
-#[derive(Deserialize)]
-struct Key {
-    #[serde(rename = "type")]
-    kind: String,
-    default: Value,
-    scope: String,
-    min: Option<f64>,
-    max: Option<f64>,
-    #[serde(rename = "enum")]
-    allowed: Option<Vec<Value>>,
-}
-
-struct Settings {
-    registry: BTreeMap<String, Key>,
-    values: Map<String, Value>,
-    profile: String,
-    path: PathBuf,
-}
-
-impl Settings {
-    fn open(path: PathBuf) -> Self {
-        Self { registry: serde_json::from_str(REGISTRY).expect("settings-keys.json"), values: load_json(&path), profile: "default".into(), path }
-    }
-    fn key(&self, name: &str) -> Result<&Key> {
-        self.registry.get(name).ok_or_else(|| Error::NotFound(format!("unknown setting {name}")))
-    }
-    fn slot(&self, name: &str) -> Result<String> {
-        Ok(if self.key(name)?.scope == "profile" { format!("{}/{name}", self.profile) } else { name.into() })
-    }
-    fn read(&self, name: &str) -> Result<Value> {
-        let k = self.key(name)?;
-        Ok(self.values.get(&self.slot(name)?).filter(|v| check(k, v).is_ok()).unwrap_or(&k.default).clone())
-    }
-    /// Returns whether the value changed.
-    fn write(&mut self, name: &str, value: Option<Value>) -> Result<bool> {
-        if let Some(v) = &value { check(self.key(name)?, v).map_err(Error::InvalidArgument)?; }
-        let before = self.read(name)?;
-        let slot = self.slot(name)?;
-        match value { Some(v) => self.values.insert(slot, v), None => self.values.remove(&slot) };
-        save_json(&self.path, &self.values).map_err(common::failed)?;
-        Ok(self.read(name)? != before)
-    }
-}
-
-fn check(k: &Key, v: &Value) -> std::result::Result<(), String> {
-    let ok = match k.kind.as_str() {
-        "boolean" => v.is_boolean(),
-        "string" => v.is_string(),
-        "integer" => v.is_i64(),
-        "number" => v.is_number(),
-        "array" => v.is_array(),
-        _ => false,
-    };
-    if !ok { return Err(format!("expected {}", k.kind)); }
-    if let Some(n) = v.as_f64() {
-        if k.min.is_some_and(|m| n < m) || k.max.is_some_and(|m| n > m) { return Err("out of range".into()); }
-    }
-    if k.allowed.as_ref().is_some_and(|a| !a.contains(v)) { return Err("not an allowed value".into()); }
-    Ok(())
-}
-
-#[interface(name = "org.tvos.Settings1")]
-impl Settings {
-    fn get(&self, key: &str) -> Result<String> { Ok(self.read(key)?.to_string()) }
-
-    fn get_all(&self, prefix: &str) -> Result<String> {
-        let m: Map<String, Value> = self.registry.keys().filter(|k| k.starts_with(prefix)).map(|k| (k.clone(), self.read(k).unwrap())).collect();
-        Ok(Value::Object(m).to_string())
-    }
-
-    async fn set(&mut self, key: &str, value: &str, #[zbus(signal_emitter)] e: SignalEmitter<'_>) -> Result<()> {
-        let v = serde_json::from_str(value).map_err(|x| Error::InvalidArgument(x.to_string()))?;
-        if self.write(key, Some(v))? { Self::changed(&e, key, &self.read(key)?.to_string()).await?; }
-        Ok(())
-    }
-
-    async fn reset(&mut self, key: &str, #[zbus(signal_emitter)] e: SignalEmitter<'_>) -> Result<()> {
-        if self.write(key, None)? { Self::changed(&e, key, &self.read(key)?.to_string()).await?; }
-        Ok(())
-    }
-
-    #[zbus(signal)]
-    async fn changed(e: &SignalEmitter<'_>, key: &str, value: &str) -> zbus::Result<()>;
-}
+use common::state_dir;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::signal::unix::{signal, SignalKind};
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> anyhow::Result<()> {
-    let s = Settings::open(state_dir().join("settings.json"));
-    let _bus = zbus::connection::Builder::session()?.serve_at("/org/tvos/Settings1", s)?.name("org.tvos.Settings1")?.build().await?;
-    std::future::pending::<()>().await;
-    Ok(())
-}
+    let session = zbus::Connection::session().await?;
+    let system = match zbus::Connection::system().await {
+        Ok(c) => Some(c),
+        Err(e) => {
+            eprintln!("no system bus: {e}");
+            None
+        }
+    };
+    let profiles = profiles::Profiles::open(state_dir().join("profiles.json"));
+    let mut store = store::Store::open(state_dir().join("settings.json"));
+    store.switch_profile(&profiles.active());
+    let store = Arc::new(Mutex::new(store));
+    let ctx = ctx::Ctx { store: store.clone(), changes: tokio::sync::broadcast::channel(64).0, session: session.clone(), system };
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    fn temp(n: &str) -> Settings {
-        let p = std::env::temp_dir().join(format!("tvos-settings-{}-{n}.json", std::process::id()));
-        let _ = std::fs::remove_file(&p);
-        Settings::open(p)
+    let audio = audio::Audio::new(ctx.clone());
+    let display = display::Display::new(ctx.clone());
+    let network = network::Network::new(ctx.clone());
+    let bluetooth = bluetooth::Bluetooth::new(ctx.clone());
+    let power = power::Power::new(ctx.clone());
+
+    let s = session.object_server();
+    s.at("/org/tvos/Settings1", settings::Settings { ctx: ctx.clone(), profiles: profiles.clone() }).await?;
+    s.at("/org/tvos/Profiles1", profiles::ProfilesBus { ctx: ctx.clone(), profiles: profiles.clone() }).await?;
+    s.at("/org/tvos/Audio1", audio.clone()).await?;
+    s.at("/org/tvos/Display1", display.clone()).await?;
+    s.at("/org/tvos/Network1", network.clone()).await?;
+    s.at("/org/tvos/Bluetooth1", bluetooth.clone()).await?;
+    s.at("/org/tvos/Power1", power.clone()).await?;
+    s.at("/org/tvos/Storage1", storage::Storage::new(ctx.clone())).await?;
+    s.at("/org/tvos/System1", system::System::new(ctx.clone(), profiles)).await?;
+    for n in ["Settings1", "Profiles1", "Audio1", "Display1", "Network1", "Bluetooth1", "Power1", "Storage1", "System1"] {
+        session.request_name(format!("org.tvos.{n}")).await?;
     }
-    #[test]
-    fn every_default_is_valid() {
-        let s = temp("defaults");
-        for (n, k) in &s.registry { check(k, &k.default).unwrap_or_else(|e| panic!("{n}: {e}")); }
+    // Names first: none of the following may delay the rest of the TV.
+    audio.start();
+    display.start();
+    network.start();
+    bluetooth.start().await;
+    power.start();
+
+    let (mut term, mut int) = (signal(SignalKind::terminate())?, signal(SignalKind::interrupt())?);
+    let mut tick = tokio::time::interval(Duration::from_millis(1500));
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tokio::select! {
+            // Saves are gathered, so that holding the volume key does not write the disk at every step.
+            _ = tick.tick() => {
+                let mut s = store.lock().unwrap();
+                if s.is_dirty() { s.flush(); }
+            }
+            _ = term.recv() => break,
+            _ = int.recv() => break,
+        }
     }
-    #[test]
-    fn set_validate_reset_and_persist() {
-        let mut s = temp("set");
-        assert!(s.write("audio.volume", Some(70.into())).unwrap());
-        assert!(!s.write("audio.volume", Some(70.into())).unwrap());
-        assert!(s.write("audio.volume", Some(101.into())).is_err());
-        assert!(s.write("audio.volume", Some("x".into())).is_err());
-        assert!(s.write("no.such.key", Some(1.into())).is_err());
-        assert_eq!(Settings::open(s.path.clone()).read("audio.volume").unwrap(), 70);
-        assert!(s.write("audio.volume", None).unwrap());
-        assert_eq!(s.read("audio.volume").unwrap(), 50);
-    }
-    #[test]
-    fn profile_settings_are_separate() {
-        let mut s = temp("profile");
-        s.write("accessibility.high_contrast", Some(true.into())).unwrap();
-        s.profile = "other".into();
-        assert_eq!(s.read("accessibility.high_contrast").unwrap(), false);
-    }
+    store.lock().unwrap().flush();
+    Ok(())
 }

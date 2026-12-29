@@ -35,8 +35,13 @@ cmd_builder() {
   local want; want=$(sha256sum "$REPO/image/builder-packages.list" | cut -c1-16)
   [ "$(cat "$WORK/builder/.ready" 2>/dev/null)" = "$want" ] && { echo "builder is up to date"; return; }
   command -v mmdebstrap >/dev/null || die "install mmdebstrap and ubuntu-keyring"
-  mkdir -p "$WORK"; rm -rf --one-file-system "$WORK/builder"
-  mmdebstrap --variant=minbase --include="$(grep -v '^#' "$REPO/image/builder-packages.list" | xargs | tr ' ' ,)" \
+  if [ -e "$WORK/builder/.ready" ]; then   # the list changed: add what is missing
+    in_builder sh -ec 'mkdir -p /run/lock /run/systemd/resolve; cp /run/resolv.conf /run/systemd/resolve/stub-resolv.conf; cp /run/resolv.conf /etc/resolv.conf 2>/dev/null || true
+      apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $(grep -v "^#" image/builder-packages.list)' >/dev/null
+    echo "$want" > "$WORK/builder/.ready"; return
+  fi
+  mkdir -p "$WORK"
+  mmdebstrap --variant=minbase --include="apt,$(grep -v '^#' "$REPO/image/builder-packages.list" | xargs | tr ' ' ,)" \
     $SUITE "$WORK/builder" "${SOURCES[@]}"
   echo "$want" > "$WORK/builder/.ready"
 }
@@ -45,12 +50,13 @@ cmd_build() { need_root; in_builder /src/tools/build-in-chroot; }
 cmd_test()  { need_root; in_builder /src/tools/test-in-chroot; }
 cmd_image() { need_root; . "$REPO/image/build.sh"; }
 cmd_pack()  { need_root; in_builder /src/image/pack; }   # repeat only the last step of image
+cmd_iso()   { need_root; in_builder /src/image/pack-iso "$@"; }   # after image; --debug makes the test variant
 cmd_vm_test() { exec python3 "$REPO/tests/vm/run.py" "$@"; }
 cmd_vm() { exec python3 "$REPO/tests/vm/run.py" --interactive "$@"; }
 
 case "${1:-}" in
-  builder|build|test|image|pack|shell|vm) c=$1; shift; "cmd_$c" "$@" ;;
+  builder|build|test|image|pack|iso|shell|vm) c=$1; shift; "cmd_$c" "$@" ;;
   vm-test) shift; cmd_vm_test "$@" ;;
-  all) "$0" builder; "$0" build; "$0" test; "$0" image; "$0" vm-test ;;
-  *) echo "usage: tools/tv builder|build|test|image|vm-test|vm|shell|all"; exit 1 ;;
+  all) "$0" builder; "$0" build; "$0" test; "$0" image; "$0" iso; "$0" vm-test ;;
+  *) echo "usage: tools/tv builder|build|test|image|iso|vm-test|vm|shell|all"; exit 1 ;;
 esac

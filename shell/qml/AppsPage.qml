@@ -45,7 +45,7 @@ FocusScope {
     }
 
     TvText { id: heading; x: Theme.marginX; y: Theme.marginY; text: "Apps"; kind: "title" }
-    ListView {
+    TvList {
         id: list
         anchors { fill: parent; topMargin: 150 }
         clip: true

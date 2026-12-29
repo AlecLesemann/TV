@@ -7,7 +7,7 @@ FocusScope {
     readonly property var app: Tv.launching ? Tv.app(Tv.launching) || {name: ""} : last
     property var last: ({name: ""})
     readonly property bool shown: Tv.launching !== ""
-    property Item returnTo: null
+    signal finished()
     anchors.fill: parent
     z: 1150
     opacity: shown ? 1 : 0
@@ -15,8 +15,8 @@ FocusScope {
     enabled: shown
     Behavior on opacity { NumberAnimation { duration: Theme.normal } }
     onShownChanged: {
-        if (shown) { last = app; returnTo = Window.activeFocusItem; forceActiveFocus() }
-        else { focus = false; if (returnTo) returnTo.forceActiveFocus(); returnTo = null }
+        if (shown) { last = app; forceActiveFocus() }
+        else { focus = false; finished() }
     }
     Keys.onPressed: event => {
         event.accepted = true

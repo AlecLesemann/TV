@@ -23,7 +23,7 @@ Modal {
         anchors.centerIn: parent
         spacing: 72
         TvText { anchors.horizontalCenter: parent.horizontalCenter; text: "Who's watching?"; kind: "display" }
-        ListView {
+        TvList {
             id: list
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(contentWidth, root.width - 2 * Theme.marginX)
@@ -31,9 +31,7 @@ Modal {
             orientation: ListView.Horizontal
             spacing: 48
             focus: true
-            keyNavigationEnabled: true
             highlightMoveDuration: Theme.normal
-            boundsBehavior: Flickable.StopAtBounds
             model: Tv.profiles.concat(root.mayAdd ? [{id: "", name: "Add profile"}] : [])
             currentIndex: Math.max(0, Tv.profiles.findIndex(p => p.id === Tv.activeProfile))
             delegate: Focusable {

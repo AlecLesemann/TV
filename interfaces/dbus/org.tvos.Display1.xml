@@ -16,6 +16,8 @@
       <arg name="confirm_seconds" type="u" direction="in"/>
     </method>
     <method name="Confirm"/>
+    <!-- Goes back at once instead of waiting for the time to run out. -->
+    <method name="Revert"/>
     <signal name="Changed"/>
   </interface>
 </node>

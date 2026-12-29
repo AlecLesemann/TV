@@ -23,27 +23,24 @@ settings service, using Chrome for Testing 159. No GPU, sound, AppArmor or real 
 | Recovery: app crash, browser crash, dead page, app that never opens | Tested |
 | Sandbox: files, D-Bus, capabilities; the browser's own sandbox inside it | Tested. AppArmor profile only parsed, not enforced |
 | Chrome download, signature checks, tampering | Tested against a local repository, and once against Google's by the Chrome test |
-| Flatpak install, run, close, uninstall | Tested with a small local app; Jellyfin and Plex installed and opened through appd (Chrome test) |
-| Remote navigation: focus, scrolling, frames, pointer, keyboard, lists, player, Back, offline page | Tested on test pages, and signed out on Twitch, Spotify, YouTube and Netflix |
+| Flatpak install, run, close, uninstall | Tested with a small local app. Plex and Jellyfin not run through appd |
+| Remote navigation: focus, scrolling, frames, pointer, keyboard, lists, player, Back, offline page | Tested on test pages, not on the services' sites |
 | Profiles: separate data, allowed apps, apps close on switching | Tested |
-| H.264 preference on PCs without VP9 decoding | YouTube is told so, but no YouTube video could be played from the cloud; not tried on the OptiPlex |
-| Logos downloaded from the services | Tested, all of them (Chrome test) |
+| H.264 preference on PCs without VP9 decoding | Tested in the browser, not with YouTube or on the OptiPlex |
+| Logos downloaded from the services | Mechanism tested; addresses not run through appd |
 | Automatic updates | Code only |
 | Any streaming service signed in | Not tested |
 
-## Media (services/mediad, apps/player, apps/media)
+## Home screen and shared interface (shell, ui)
 
-Run with `services/mediad/tests/integration.py`, `apps/player/tests/test_player.py` and `apps/media/tests/test_media.py`
-(sway, grim, wtype, ffmpeg, minidlna needed) against generated files. No GPU, sound device or real server there.
+Run with `shell/tests/test_shell.py` (real keys in headless sway, stand-in services) and `shell/tests/perf.py`.
 
 | Item | State |
 |---|---|
-| Library scan, search, history and resume (also after a crash), profiles, damaged database | Tested |
-| Player: controls, seeking, subtitles, audio tracks, next episode, music, photos, damaged file | Tested with remote keys |
-| H.264, HEVC 10-bit, VP9, AV1, MPEG-2, MPEG-4, E-AC-3 | Play in software. Smoothness on the OptiPlex not measured |
-| Library app: home, shows, albums, large folders, adding Jellyfin with a code | Tested with remote keys |
-| USB drives: plug in, unplug, eject | Tested against a stand-in for udisks2, no real drive |
-| Jellyfin and Plex | Tested against small stand-in servers only |
-| DLNA | Tested with a real minidlna |
-| SMB and NFS folders | Mount helper's checks tested; nothing has been mounted |
-| Hardware decoding, sound output, finding servers on the network | Not tested |
+| Home rows, app launch, install, reorder, search, quick settings, profiles and PIN, power menu, screensaver, shell restart | Tested with stand-in services |
+| First-start setup: Wi-Fi, wired, offline, apps, browser terms | Tested with stand-in services. The test sound's playback has not been heard |
+| Shell with the real settings and media services | Tried by hand once; the app service was a stand-in |
+| Service logos on tiles | Seen with the real files |
+| Response | Software rendering only: usually 15 to 70 ms from the key reaching the shell to the next frame, but a key pressed during an animation can wait 100 to 300 ms first. Not measured on a GPU or the OptiPlex |
+| Shell inside the complete image | Not tested |
+| Voice search | Not built |

@@ -25,12 +25,15 @@ Focusable {
         Behavior on scale { NumberAnimation { duration: Theme.fast; easing.type: Theme.easing } }
         FocusRing { shown: root.focused }
         Rectangle {
+            id: tile
             anchors.fill: parent
             radius: Theme.radius
             visible: !banner.ready
+            // Flat behind an icon: many services' logos are squares of this same colour, and shading would show their edges.
+            readonly property bool flat: icon.status === Image.Ready
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.lighter(root.tint, 1.12) }
-                GradientStop { position: 1; color: Qt.darker(root.tint, 1.35) }
+                GradientStop { position: 0; color: tile.flat ? root.tint : Qt.lighter(root.tint, 1.12) }
+                GradientStop { position: 1; color: tile.flat ? root.tint : Qt.darker(root.tint, 1.35) }
             }
         }
         RoundedImage { id: banner; anchors.fill: parent; source: root.url(root.app.banner_path) }
@@ -38,11 +41,15 @@ Focusable {
             id: icon
             visible: !banner.ready && status === Image.Ready
             anchors.centerIn: parent
-            height: parent.height * 0.6
-            width: parent.width * 0.7
-            // Decoded for this size on this screen; a wide or a square logo both fit.
-            sourceSize: Qt.size(Math.ceil(width * icon.density), Math.ceil(height * icon.density))
-            readonly property real density: Theme.focusScale * Math.max(1, Screen.height * Screen.devicePixelRatio / 1080)
+            // At most 60% of the height and 70% of the width, and never a small bitmap blown up until it blurs.
+            readonly property size room: Qt.size(parent.width * 0.7, parent.height * 0.6)
+            readonly property real pixels: Math.max(0.5, Screen.height * Screen.devicePixelRatio / 1080)
+            readonly property real density: Theme.focusScale * Math.max(1, pixels)
+            width: status === Image.Ready ? Math.min(room.width, implicitWidth * 1.3 / pixels) : room.width
+            height: status === Image.Ready ? Math.min(room.height, implicitHeight * 1.3 / pixels) : room.height
+            // Qt enlarges a bitmap to sourceSize, which would hide its real size; only an SVG gets one.
+            sourceSize: /\.svgz?$/i.test(source) ? Qt.size(Math.ceil(room.width * density), Math.ceil(room.height * density)) : undefined
+            mipmap: true
             fillMode: Image.PreserveAspectFit
             asynchronous: true
             source: root.url(root.app.icon_path)

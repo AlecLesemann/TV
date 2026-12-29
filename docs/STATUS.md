@@ -11,9 +11,7 @@ Only list something as working here once it has been run.
 | Global keys | Tested in a VM from an emulated remote through the kernel and sway to tvosctl: Home, quick settings, search, power, volume, mute |
 | Permissions (polkit), USB drive plug and eject, restart, power off, factory reset | Tested in the complete image in a VM |
 | Sleep and wake | Tested in the complete image with suspend-to-idle, twice in a row: picture, keys and network return. The VM's firmware cannot wake from deep sleep, which the OptiPlex will use, and waking with a remote is not tested |
-| Automatic updates (`updates.automatic`) | Tested against a stand-in updater |
-| Everything else | Not built yet |
-| Factory reset, polkit rules, systemd units of these services | Written, not run |
+| Automatic updates (`updates.automatic`) | Tested against a stand-in updater, and with the real one in the image |
 
 ## Image, installer and updates (image, installer, services/installerd, services/updated)
 
@@ -24,13 +22,12 @@ Run with `tools/tv vm-test system|install|release|update DIR|fallback` in QEMU w
 | Complete image: start, no failed services, wired network, app launch, Home and volume from an emulated USB remote | Tested |
 | Recovery after killing an app, the shell, sway, settingsd, appd or mediad | Tested |
 | Memory at the home screen | About 550 MB in total |
-| Installing from the debug ISO to an empty SATA disk (AHCI, UEFI), then starting from it | Tested |
-| Update: find, verify the signature, download, restart into it, keep user data, mark as good | Tested once with a local server, 0.1.0 to 0.1.1 |
+| Installing to an empty SATA disk (AHCI, UEFI), then starting from it | Tested, with the debug ISO and with the release ISO |
+| Update: find, verify the signature, download, restart into it, keep user data, mark as good | Tested with a local server, 0.1.0 to 0.1.1; it installs by itself, and starts at the next restart. In one of the runs the emulator itself stopped at the restart; the same step passed in the run before |
 | Update that cannot start: the working version returns by itself | Tested with a kernel that finds no system |
 | Chrome in the image: installed from Google on first use, YouTube and Netflix open under AppArmor, Home freezes them | Tested by the Chrome test on commit d3a6758, not signed in |
 | Start time and response on a PC | Not measured. Under emulation a key press took 0.8 s (median), which says nothing about a PC |
 | OptiPlex 3020 or any other real PC, graphics driver, hardware video decoding, sound output, real USB stick | Not tested. The drivers are in the image |
-| Restart, sleep and power off from the interface; factory reset | Not tested in the image |
 | Installing over Windows or an earlier installation | Not tested |
 | Updates from the internet | Not set up: nothing is published yet |
 

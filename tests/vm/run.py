@@ -193,7 +193,8 @@ def update(release):
         step("the new version is found", lambda: vm.until(call + "Status", new.replace(".", r"\."), 60) and new)
         # Nobody asks for it: automatic updates are on by default.
         step("the update is downloaded, verified and written by itself", lambda: vm.until(call + "Status", r'state\W+ready', 400, every=5) and "")
-        check("both versions are on the disk", vm.sh("lsblk -no PARTLABEL /dev/vda | grep -c tvos_") == "2")
+        # The new partition name takes a moment to reach udev, where lsblk reads it.
+        step("both versions are on the disk", lambda: vm.until("lsblk -no PARTLABEL /dev/vda | grep -c tvos_", "^2$", 20) and "")
         print(vm.sh("ls /efi/EFI/Linux"))
         vm.sh("systemctl reboot", check=False)
         time.sleep(10); vm.buffer = ""; vm.started = time.time()

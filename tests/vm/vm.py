@@ -69,6 +69,8 @@ class VM:
                 self.log.write(d); self.log.flush()
             except BlockingIOError:
                 time.sleep(0.05)
+            except ConnectionError:
+                raise RuntimeError(f"the emulator stopped with exit code {self.proc.wait(10)}")
 
     def expect(self, pattern, timeout):
         end = time.time() + timeout
@@ -78,7 +80,7 @@ class VM:
                 self.buffer = self.buffer[m.end():]
                 return m
             if self.proc.poll() is not None:
-                raise RuntimeError("the virtual machine stopped")
+                raise RuntimeError(f"the emulator stopped with exit code {self.proc.returncode}")
             self.pump()
         raise TimeoutError(f"no {pattern!r} on the serial port after {timeout}s; see {self.log.name}\n{self.buffer[-1500:]}")
 

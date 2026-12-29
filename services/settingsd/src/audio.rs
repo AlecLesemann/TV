@@ -101,13 +101,16 @@ pub struct Audio {
     state: Arc<Mutex<State>>,
     push: Arc<Notify>,
     route: mpsc::UnboundedSender<()>,
+    last_step: Arc<std::sync::Mutex<Option<(std::time::Instant, bool)>>>,
 }
+
+const STEP_INTERVAL: std::time::Duration = std::time::Duration::from_millis(110);
 
 impl Audio {
     pub fn new(ctx: Ctx) -> Self {
         let (route, rx) = mpsc::unbounded_channel();
         let state = State { volume: ctx.get_u32("audio.volume"), muted: false, sink: None, current: None };
-        let me = Audio { ctx, state: Arc::new(Mutex::new(state)), push: Default::default(), route };
+        let me = Audio { ctx, state: Arc::new(Mutex::new(state)), push: Default::default(), route, last_step: Default::default() };
         tokio::spawn(me.clone().router(rx));
         me
     }
@@ -282,6 +285,15 @@ impl Audio {
     }
 
     async fn step_volume(&self, delta: i32) {
+        // A held key repeats faster than anyone can stop in time, so steps in one direction have a minimum distance.
+        let now = std::time::Instant::now();
+        {
+            let mut last = self.last_step.lock().unwrap();
+            if last.is_some_and(|(at, up)| up == (delta > 0) && now.duration_since(at) < STEP_INTERVAL) {
+                return;
+            }
+            *last = Some((now, delta > 0));
+        }
         self.change(|s| {
             s.volume = s.volume.saturating_add_signed(delta).min(100);
             if delta > 0 {

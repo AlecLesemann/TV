@@ -73,9 +73,9 @@ try:
     wait(lambda: "PipeWire" in pactl("info"), 10)
     pactl("load-module", "module-null-sink", "sink_name=speakers", "sink_properties=device.description=Speakers"); time.sleep(1)
     out = json.loads(A.List()); print("     ", out); check("sink listed", [x["id"] for x in out], ["speakers"])
-    A.SetDefault("speakers"); time.sleep(1); A.SetVolume(40); A.StepVolume(5)
+    A.SetDefault("speakers"); time.sleep(1); A.SetVolume(40); A.StepVolume(5); A.StepVolume(5)  # the second comes too soon to count
     check("volume reaches PipeWire", bool(wait(lambda: " 45%" in pactl("get-sink-volume", "speakers"))))
-    for _ in range(30): A.StepVolume(5)
+    for _ in range(12): A.StepVolume(5); time.sleep(.12)
     check("volume limit and saved setting", [wait(lambda: " 100%" in pactl("get-sink-volume", "speakers")), S.Get("audio.volume")], [True, "100"])
     A.ToggleMute(); check("mute", bool(wait(lambda: "yes" in pactl("get-sink-mute", "speakers"))))
     A.StepVolume(-5); check("lowering keeps mute", "yes" in pactl("get-sink-mute", "speakers")); A.StepVolume(5); check("raising unmutes", bool(wait(lambda: "no" in pactl("get-sink-mute", "speakers"))))

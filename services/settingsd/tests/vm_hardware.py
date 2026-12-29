@@ -1,5 +1,7 @@
 """Runs in a VM as root: settingsd with real NetworkManager and simulated radios, real display modes (vkms) and a sound card.
-Usage: vm_hardware.py DIR_WITH_BINARIES screen|wifi"""
+`dialog` drives the resolution question in the settings app; `keys` presses keys on emulated devices, through inputd,
+the kernel, libinput and sway's global bindings (KEYS=50-keys.conf), to tvosctl.
+Usage: vm_hardware.py DIR_WITH_BINARIES screen|wifi|dialog|keys"""
 import glob, json, os, subprocess, sys, time
 import dbus
 BIN, PART, fails = sys.argv[1], sys.argv[2], []
@@ -19,11 +21,13 @@ sh = lambda c: subprocess.run(c, shell=True, capture_output=True, text=True).std
 bg = lambda c, log: subprocess.Popen(c, shell=True, stdout=open(f"/tmp/{log}", "w"), stderr=subprocess.STDOUT)
 
 T = "/run/tv"; os.makedirs(T, 0o700, exist_ok=True); os.makedirs("/var/lib/tvos-system/network", exist_ok=True)
-os.environ.update(XDG_RUNTIME_DIR=T, TVOS_STATE_DIR="/var/lib/tvos", LIBSEAT_BACKEND="seatd", WLR_RENDERER="pixman", WLR_LIBINPUT_NO_DEVICES="1", WLR_DRM_DEVICES=sorted(glob.glob("/dev/dri/card*"))[0])
+os.environ.update(XDG_RUNTIME_DIR=T, TVOS_STATE_DIR="/var/lib/tvos", LIBSEAT_BACKEND="seatd", WLR_RENDERER="pixman", WLR_DRM_DEVICES=sorted(glob.glob("/dev/dri/card*"))[0])
 os.makedirs("/var/lib/tvos", exist_ok=True)
+if PART != "keys": os.environ["WLR_LIBINPUT_NO_DEVICES"] = "1"
 out = subprocess.run(["dbus-daemon", "--session", "--fork", "--print-address=1"], capture_output=True, text=True).stdout.split(); os.environ["DBUS_SESSION_BUS_ADDRESS"] = out[0]
 bg("seatd", "seatd.log"); bg("NetworkManager -n", "nm.log"); time.sleep(.5)
-open("/tmp/sway.conf", "w").write("")
+os.environ["PATH"] = BIN + ":" + os.environ["PATH"]   # tvosctl
+open("/tmp/sway.conf", "w").write("default_border none\n" + (f"include {BIN}/50-keys.conf\n" if PART == "keys" else ""))
 bg("sway -c /tmp/sway.conf", "sway.log")
 for p in ("pipewire", "pipewire-pulse", "wireplumber"): bg(p, p + ".log")
 bg("dbus-monitor --session", "mon.log"); seen = lambda: open("/tmp/mon.log").read()
@@ -81,7 +85,48 @@ def wifi():
     N.SetWifiEnabled(True); check("reconnects by itself", bool(wait(lambda: json.loads(N.Status())["kind"] == "wifi", 40)))
     N.Forget("Home WiFi"); check("forgotten", bool(wait(lambda: json.loads(N.Status())["kind"] == "none")))
 
-{"screen": screen, "wifi": wifi}[PART]()
+def mock(name, *methods):
+    bg(f"python3 -m dbusmock --session org.tvos.{name} /org/tvos/{name} org.tvos.{name}", name + ".log")
+    m = wait(lambda: dbus.Interface(SES.get_object("org.tvos." + name, "/org/tvos/" + name), "org.freedesktop.DBus.Mock"))
+    for n, i in methods: m.AddMethod("org.tvos." + name, n, i, "", "")
+def display():
+    os.environ.update(WAYLAND_DISPLAY=wait(lambda: [f for f in os.listdir(T) if f.startswith("wayland-") and "lock" not in f][0]), QT_QPA_PLATFORM="wayland", QT_QUICK_BACKEND="software", QT_FORCE_STDERR_LOGGING="1")
+
+def dialog():
+    display(); mode = lambda: (lambda c: "%dx%d" % (c["width"], c["height"]))(json.loads(D.List())[0]["current"])
+    wait(lambda: json.loads(D.List())); first = mode(); saved = lambda: json.loads(S.Get("display.preferred_mode"))
+    bg("wtype -s 3600000", "wtype.log"); bg(BIN + "/qtb/apps/settings/tvos-settings --options '{\"page\":\"display\"}'", "app.log")
+    def shot(n): print(f"PNG {n} " + sh("grim -s 0.5 - | base64 -w0")) if os.path.exists(BIN + "/shots") else None
+    def keys(*names, gap=1):
+        for n in names: sh("wtype -k " + n); time.sleep(gap)
+    wait(lambda: "tvos-settings" in sh("swaymsg -t get_tree -s $(ls /run/tv/sway-ipc.*)"), 25); time.sleep(5); shot("start")
+    keys("Return", "Down"); shot("list"); keys("Return"); shot("chosen"); check("choosing a resolution changes it", bool(wait(lambda: mode() != first)))
+    tried = mode(); check("not saved before the answer", saved(), "auto")
+    check("goes back when nobody answers", bool(wait(lambda: mode() == first, 25))); check("still automatic", saved(), "auto")
+    time.sleep(2); keys("Return", "Down", "Return"); wait(lambda: mode() == tried); time.sleep(2)
+    keys("Return"); check("Keep it saves it", bool(wait(lambda: saved().startswith(tried)))); time.sleep(16); check("and it stays", mode(), tried)
+    keys("Return", *["Up"] * 6, "Return", gap=.6); check("automatic again", bool(wait(lambda: saved() == "auto" and mode() == first)))
+    log = [l for l in open("/tmp/app.log").read().splitlines() if "qml" in l]; check("no warnings", log, [])
+
+def keys():
+    mock("Apps1", ("GoHome", "")); mock("Shell1", ("ShowOverlay", "s"))
+    bg(BIN + "/tvos-inputd", "inputd.log"); wait(lambda: dbus.SystemBus().name_has_owner("org.tvos.Input1")); wait(lambda: [x for x in json.loads(A.List()) if x["default"]], 15)
+    calls = lambda: sorted((float(l.split()[0]), l.split(" ", 1)[1].strip().replace('"', "")) for n in ("Apps1", "Shell1") for l in open(f"/tmp/{n}.log") if "GoHome" in l or "ShowOverlay" in l)
+    def press(what, *keys, dev=""):
+        n = len(calls()); sh(f"{BIN}/tvos-fakeremote {dev} " + " ".join(keys)); time.sleep(1.5); return [c for _, c in calls()[n:]]
+    vol = lambda: int(sh("pactl get-sink-volume @DEFAULT_SINK@").split("%")[0].split()[-1])
+    home, over = ["GoHome"], lambda n: ["ShowOverlay " + n]
+    A.SetVolume(40); time.sleep(.5)
+    check("Home", press("home", "home"), home); check("Home held", press("quick", "home:900"), over("quick-settings"))
+    check("Back held", press("back", "back:1200"), home); check("Search", press("search", "search"), over("search"))
+    check("Power", press("power", "power"), over("power"))
+    press("v", "volup", "volup"); check("volume up", vol(), 50); press("v", "voldown"); check("volume down", vol(), 45)
+    press("v", "volup:1200"); time.sleep(2); print("      volume after holding", vol()); check("volume held", 55 <= vol() <= 85); press("m", "mute"); check("mute", bool(wait(lambda: "yes" in sh("pactl get-sink-mute @DEFAULT_SINK@"))))
+    kb = "--keyboard"
+    check("Windows key", press("s", "super", dev=kb), home)
+    S.Set("power.button_action", '"off"'); check("power set to off does not open the menu", press("p", "power"), [])
+
+{"screen": screen, "wifi": wifi, "dialog": dialog, "keys": keys}[PART]()
 print("--- settingsd\n" + open("/tmp/settingsd.log").read()[-2500:])
 if fails: print("--- nm\n" + sh("grep -iE 'warn|error|fail' /tmp/nm.log | tail -8"), "--- sway\n" + open("/tmp/sway.log").read()[-900:])
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED"); sys.exit(bool(fails))

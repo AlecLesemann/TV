@@ -76,6 +76,14 @@ fn path_of(v: Option<&OwnedValue>) -> Option<OwnedObjectPath> {
     v?.try_clone().ok()?.try_into().ok()
 }
 
+/// The media library's name for a drive (services/mediad/src/usb.rs): its UUID, or FNV-1a of the udisks path without one.
+fn media_id(uuid: &str, block: &str) -> String {
+    if !uuid.is_empty() {
+        return format!("usb-{uuid}");
+    }
+    format!("usb-{:016x}", block.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3)))
+}
+
 struct Volume {
     block: String,
     drive: String,
@@ -175,9 +183,9 @@ impl Storage {
         let drive = all.iter().find(|v| v.block == id).map(|v| v.drive.clone()).ok_or_else(|| Error::NotFound("no such drive".into()))?;
         let options = || std::collections::HashMap::<&str, V>::new();
         // The media library mounts drives, and would mount this one again unless it is told.
-        for v in all.iter().filter(|v| v.drive == drive && !v.uuid.is_empty()) {
+        for v in all.iter().filter(|v| v.drive == drive) {
             const M: &str = "org.tvos.Media1";
-            let _ = self.ctx.session.call_method(Some(M), "/org/tvos/Media1", Some(M), "Eject", &(format!("usb-{}", v.uuid),)).await;
+            let _ = self.ctx.session.call_method(Some(M), "/org/tvos/Media1", Some(M), "Eject", &(media_id(&v.uuid, &v.block),)).await;
         }
         let all = volumes(&objects(sys, UDISKS, "/org/freedesktop/UDisks2").await.map_err(failed)?);
         // Every partition of the same stick.
@@ -202,6 +210,11 @@ impl Storage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn names_drives_as_the_media_library_does() {
+        assert_eq!(media_id("1234-abcd", "/x"), "usb-1234-abcd");
+        assert_eq!(media_id("", "a"), "usb-af63dc4c8601ec8c"); // published FNV-1a value for "a"
+    }
     #[test]
     fn clearing_caches_keeps_everything_else() {
         let d = std::env::temp_dir().join(format!("tvos-storage-{}", std::process::id()));

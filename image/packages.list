@@ -1,0 +1,29 @@
+# Run-time packages of the OS image, by area. Recommended packages are not installed: name everything needed.
+
+## Base (image)
+linux-kernel systemd systemd-boot-efi systemd-resolved systemd-timesyncd systemd-repart systemd-container udev dbus dbus-user-session
+libpam-systemd polkitd dracut kmod ca-certificates tzdata locales-all login passwd util-linux e2fsprogs dosfstools erofs-utils
+apparmor systemd-zram-generator less procps iproute2 intel-microcode amd64-microcode
+linux-firmware-intel-graphics linux-firmware-intel-misc linux-firmware-intel-wireless linux-firmware-realtek
+linux-firmware-broadcom-wireless linux-firmware-mediatek linux-firmware-qualcomm-wireless linux-firmware-amd-graphics
+linux-firmware-amd-misc linux-firmware-misc firmware-sof-signed alsa-ucm-conf wireless-regdb
+
+## Graphics and session (image)
+sway swaybg libgl1-mesa-dri libegl-mesa0 libgles2 xwayland
+intel-media-va-driver i965-va-driver mesa-va-drivers
+fonts-inter fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji fontconfig grim wtype
+pipewire pipewire-alsa pipewire-pulse pipewire-bin wireplumber rtkit alsa-utils
+
+## UI
+qt6-qpa-plugins qt6-wayland libqt6svg6 qt6-svg-plugins liblayershellqtinterface6
+qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-layouts qml6-module-qtquick-effects
+qml6-module-qtquick-shapes qml6-module-qtquick-controls qml6-module-qtqml qml6-module-qtqml-models qml6-module-qtqml-workerscript
+qml6-module-org-kde-layershell qml-qt6
+
+## Input and settings
+network-manager wpasupplicant bluez udisks2 ir-keytable pulseaudio-utils swayidle
+
+## Apps
+bubblewrap flatpak curl gpgv dpkg
+
+## Media

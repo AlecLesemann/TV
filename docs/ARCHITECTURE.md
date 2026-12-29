@@ -18,7 +18,21 @@ changes additive. Status: interfaces are settled; what is implemented and tested
 | Native apps | Flatpak | Sandboxed and updated independently of the read-only root. |
 | Media | mpv (libmpv) with VA-API; PipeWire audio | Broadest format, subtitle and audio-track support. |
 
-Hardware assumption: Intel integrated graphics, UEFI, 4 GB RAM or more, 32 GB disk or more. No feature may require more.
+### Reference hardware: Dell OptiPlex 3020 tower (Chris's PC)
+
+Main target: 1080p60. Memory, disk and any graphics card are not known, so plan for 4 GB RAM and a hard disk.
+
+| Part | Consequence |
+|---|---|
+| 4th generation Core (Haswell), possibly a Pentium or Celeron | Build for baseline x86-64. Do not require AVX2. |
+| Intel HD, HD 4400 or HD 4600 | OpenGL through Mesa's crocus driver. Vulkan on this chip is incomplete, so nothing may use it: Qt and mpv must select OpenGL. Keep blur and full-screen effects rare; prefer pre-rendered images. |
+| Video decoding through the i965 VA-API driver (not iHD) | Hardware: H.264, MPEG-2, VC-1. Not in hardware: HEVC, VP9, AV1. Prefer H.264 streams wherever a service or server offers a choice, YouTube included. *To be confirmed on the PC.* |
+| Optional Radeon R5 240 or R7 250 | Mesa's radeonsi; the same rules work. |
+| Firmware offers UEFI and Legacy; Secure Boot is off by default | We need Boot List Option = UEFI. |
+| No Wi-Fi, Bluetooth, infrared or HDMI-CEC | All need USB adapters. The UI must be complete on wired Ethernet with none of them. |
+| SATA only | Test on SATA (AHCI). |
+
+Other x86-64 PCs with UEFI and Intel or AMD graphics should work, but are secondary.
 
 ## 2. Processes
 

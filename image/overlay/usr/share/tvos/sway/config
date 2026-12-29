@@ -1,0 +1,15 @@
+# Compositor configuration: no desktop features. Key bindings are in 50-keys.conf.
+default_border none
+default_floating_border none
+hide_edge_borders both
+focus_follows_mouse no
+focus_on_window_activation none
+popup_during_fullscreen smart
+floating_modifier none
+seat * hide_cursor 3000
+output * background #05070d solid_color
+workspace home
+assign [app_id="tvos-shell"] workspace home
+for_window [app_id="tvos-shell"] fullscreen enable
+include /usr/share/tvos/sway/*.conf
+exec /usr/libexec/tvos/session-ready

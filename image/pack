@@ -1,0 +1,35 @@
+#!/bin/bash
+# Runs in the builder: /rootfs and /out/boot become the root image, unified kernel images and disk image.
+set -euo pipefail
+name=tvos_$VERSION
+# erofs cannot turn a directory into a link, so give it a view of the root with empty state directories.
+mkdir -p /run/view /run/empty/var /run/up /run/wk
+mount -t overlay overlay -o lowerdir=/rootfs,upperdir=/run/up,workdir=/run/wk /run/view
+for d in home root; do
+  mv /run/view/$d /run/view/run/old-$d
+done
+ln -s var/home /run/view/home
+ln -s var/roothome /run/view/root
+rm -f /out/$name.root.erofs
+mkfs.erofs -zlz4hc,9 -C65536 --workers=$(nproc) --quiet -T0 -L tvos \
+  --exclude-regex='^(var|boot|run|tmp|proc|sys|dev)/.*' /out/$name.root.erofs /run/view
+uki() { # output, extra command line
+  ukify build --linux=/out/boot/vmlinuz --initrd=/out/boot/initrd --os-release=@/rootfs/usr/lib/os-release \
+    --stub=/usr/lib/systemd/boot/efi/linuxx64.efi.stub --output="$1" \
+    --cmdline="root=PARTLABEL=$name rootfstype=erofs ro systemd.machine_id=firmware quiet loglevel=3 rd.systemd.show_status=false systemd.show_status=false vt.global_cursor_default=0 $2" >/dev/null
+}
+uki /out/$name.efi ""
+# For tests only: root shell on the serial port. Never shipped in the ISO.
+uki /out/$name.debug.efi "systemd.debug_shell=ttyS0 console=tty0"
+
+esp=/run/esp; mkdir -p $esp/EFI/{BOOT,systemd,Linux} $esp/loader
+cp /usr/lib/systemd/boot/efi/systemd-bootx64.efi $esp/EFI/BOOT/BOOTX64.EFI
+cp /usr/lib/systemd/boot/efi/systemd-bootx64.efi $esp/EFI/systemd/
+printf 'timeout 0\neditor no\nauto-firmware no\n' > $esp/loader/loader.conf
+cp /out/$name.debug.efi $esp/EFI/Linux/$name.efi
+defs=/run/repart; cp -r /src/image/repart.d $defs
+echo "CopyFiles=/:/" >> $defs/10-esp.conf
+printf 'Label=%s\nCopyBlocks=/out/%s.root.erofs\n' "$name" "$name" >> $defs/20-slot-a.conf
+rm -f /out/tvos.img
+systemd-repart --offline=yes --empty=create --size=20G --definitions=$defs --copy-source=$esp --dry-run=no /out/tvos.img >/dev/null
+ls -lsh /out/tvos.img /out/$name.*

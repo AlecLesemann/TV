@@ -48,7 +48,7 @@ Google Chrome 159.0.8154.112 from Google's repository. No account was signed in 
   or so, so a sign-in made just before closing is lost: 0 cookies on disk after 8 seconds of YouTube. With SIGTERM sent
   to Chrome's browser process alone it quits in 49 ms and keeps them all.
 - **webnav fixes do not reach existing profiles.** Its version is always 1.0.0, so Chrome keeps the copy it has. A higher
-  version was not picked up within 45 seconds or on a second start. Deleting the extension's folder and its entry in
+  version was not picked up within six minutes or on a second start. Deleting the extension's folder and its entry in
   `Preferences` while Chrome is closed brought in the new version within 5 seconds.
 
 ## Behaviour to design around

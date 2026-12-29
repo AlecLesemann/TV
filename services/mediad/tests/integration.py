@@ -72,6 +72,9 @@ class Partition(dbus.service.Object):
     @dbus.service.method(UD + ".Filesystem", in_signature="a{sv}")
     def Unmount(self, o): self.u.mounted = False
 
+    @dbus.service.signal("org.freedesktop.DBus.Properties", signature="sa{sv}as")
+    def PropertiesChanged(self, i, c, n): pass
+
 
 class Profiles(dbus.service.Object):
     active = "p1"
@@ -288,6 +291,21 @@ class Tests(unittest.TestCase):
         self.assertFalse(udisks.mounted)
         time.sleep(1)
         self.assertIsNone(m.source("usb"))  # not mounted again while still plugged in
+
+    def test_05b_burst_from_udisks(self):
+        """More signals than any queue holds must not stall the service."""
+        b = "/org/freedesktop/UDisks2/block_devices/sdb1"
+        udisks.present = False; udisks.InterfacesRemoved(b, [UD + ".Block"]); time.sleep(1)     # clears the ejected mark
+        udisks.present = True; udisks.InterfacesAdded(b, {})
+        wait(lambda: m.source("usb"), "the USB drive")
+        for _ in range(500): part.PropertiesChanged(UD + ".Block", {"Size": 1}, [])
+        udisks.present = udisks.mounted = False; udisks.InterfacesRemoved(b, [UD + ".Block"])
+        wait(lambda: not m.source("usb"), "the drive to go after a burst", 6)
+
+    def test_05c_burst_from_profiles(self):
+        for _ in range(500): profiles.ActiveChanged("p1")
+        time.sleep(0.5)
+        t = time.time(); self.assertTrue(m.Sources()); self.assertLess(time.time() - t, 2)
 
     def test_06_jellyfin(self):
         a = f"http://127.0.0.1:{jf}/"

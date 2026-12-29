@@ -422,17 +422,33 @@ impl Ctx {
         let Some(bus) = self.bus.get() else { return };
         let follow = async {
             let rule = zbus::MatchRule::builder().msg_type(zbus::message::Type::Signal).interface("org.tvos.Profiles1")?.path("/org/tvos/Profiles1")?.build();
-            let mut s = zbus::MessageStream::for_match_rule(rule, bus, Some(16)).await?;
-            let mut owner = zbus::fdo::DBusProxy::new(bus).await?.receive_name_owner_changed_with_args(&[(0, "org.tvos.Profiles1")]).await?;
+            let s = zbus::MessageStream::for_match_rule(rule, bus, None).await?;
+            let owner = zbus::fdo::DBusProxy::new(bus).await?.receive_name_owner_changed_with_args(&[(0, "org.tvos.Profiles1")]).await?;
+            let started = owner.filter(|o| std::future::ready(o.args().is_ok_and(|a| a.new_owner().is_some())));
+            let (tx, mut changed) = tokio::sync::mpsc::channel(1);
+            nudge(s, tx.clone());
+            nudge(started, tx);
             self.load_profile().await;
-            loop {
-                tokio::select! { m = s.next() => if m.is_none() { break; }, o = owner.next() => match o { None => break, Some(o) => if o.args()?.new_owner().is_none() { continue } } }
-                self.load_profile().await;
-            }
+            while changed.recv().await.is_some() { self.load_profile().await; }
             zbus::Result::Ok(())
         };
         if let Err(e) = follow.await { eprintln!("profiles: {e}"); }
     }
+}
+
+/// Reads a stream of D-Bus signals in a task of its own, and leaves one note for any number of them. zbus stops reading a
+/// whole connection while one of its streams is full, so code that waits for replies on it must not read signals itself.
+fn nudge<T: Send + 'static>(stream: impl futures_util::Stream<Item = T> + Send + 'static, to: tokio::sync::mpsc::Sender<()>) {
+    tokio::spawn(async move {
+        let mut stream = std::pin::pin!(stream);
+        loop {
+            tokio::select! {
+                m = stream.next() => if m.is_none() { return },
+                _ = to.closed() => return,
+            }
+            let _ = to.try_send(()); // full: the note already there covers this one
+        }
+    });
 }
 
 /// Asks the file server itself: the kernel answers directory reads from its cache long after the server has gone.

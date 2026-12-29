@@ -9,6 +9,7 @@ install -m755 "$4" /usr/libexec/tvos/tvos-settingsd
 # Chrome for Testing reads its policies from its own folder.
 mkdir -p /etc/opt/chrome_for_testing/policies; rm -rf /etc/opt/chrome_for_testing/policies/managed
 cp -r "$1/etc/opt/chrome/policies/managed" /etc/opt/chrome_for_testing/policies/
+sed -i 's#"https://\[\*\.\]twitch.tv"#&, "http://spa.localhost:8099"#' /etc/opt/chrome_for_testing/policies/managed/tvos.json
 mkdir -p /var/lib/tvos /var/tmp/site /run/fullproc
 chown -R 1000:1000 /var/lib/tvos /var/tmp/site
 cp "$here"/site/* /var/tmp/site/

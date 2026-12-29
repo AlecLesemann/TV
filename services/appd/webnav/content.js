@@ -12,7 +12,7 @@
     "a[href],button,input:not([type=hidden]),select,textarea,summary,iframe,video[controls],[contenteditable='']," +
     "[contenteditable=true],[role=button],[role=link],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox]," +
     "[role=tab],[role=option],[role=checkbox],[role=radio],[role=switch],[role=slider],[tabindex]:not([tabindex='-1'])" +
-    (rules.extra ? "," + rules.extra : "");
+    (rules.extra ? "," + rules.extra : "") + (rules.fullscreen ? ",video" : "");
   const KEYS = {
     ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", Enter: "ok", Escape: "back",
     BrowserBack: "back", GoBack: "back", ContextMenu: "menu", MediaPlayPause: "playpause", MediaPlay: "playpause",
@@ -26,9 +26,15 @@
   let controlsUntil = 0; // in player mode: until when arrows move between the player's buttons
   let typed = false; // a real keyboard was used in the current field
   let lastBackDialog = null;
+  let page = pageKey(); // sites change pages without loading a new document
+  let settleUntil = Date.now() + 10000; // until then, or a key, focus may still move to the content once it appears
+  let fullscreenUntil = 0; // until when a video that opens may go full screen
+  const remembered = new Map(); // page -> what had the focus there
   const cursor = { x: innerWidth / 2, y: innerHeight / 2, held: new Set(), speed: 0, frame: 0 };
 
   const send = (msg) => chrome.runtime.sendMessage(msg).catch(() => undefined);
+
+  function pageKey() { return location.origin + location.pathname + location.search; }
 
   // ---- Finding things ----
 
@@ -138,6 +144,7 @@
   // ---- Focus mode ----
 
   function hover(el) {
+    if (rules.noHover && el.matches(rules.noHover)) return;
     const r = el.getBoundingClientRect();
     const init = { bubbles: true, composed: true, clientX: (r.left + r.right) / 2, clientY: (r.top + r.bottom) / 2, view: window };
     el.dispatchEvent(new PointerEvent("pointerover", init));
@@ -176,6 +183,28 @@
     const focused = document.activeElement && all.find((c) => c.el === document.activeElement);
     const at = lastRect ? all[G.nearest((lastRect.left + lastRect.right) / 2, (lastRect.top + lastRect.bottom) / 2, all.map((c) => c.rect))] : null;
     setFocus((inDialog || at || focused || preferred || all[0]).el);
+    return true;
+  }
+
+  const mark = (el) => el.href || el.id || el.getAttribute("aria-label") || el.textContent.trim().slice(0, 80);
+
+  // While a page is still building up, move from its logo or menu to the content, or to where the user was before.
+  function settle() {
+    if (Date.now() > settleUntil || openDialog()) return;
+    const all = candidates();
+    const before = remembered.get(page);
+    const target = (before && all.find((c) => mark(c.el) === before)) || (!current?.matches(rules.start) && all.find((c) => c.el.matches(rules.start) && c.rect.top < innerHeight));
+    if (target && target.el !== current) setFocus(target.el);
+    if (target && before) settleUntil = 0;
+  }
+
+  // The site's own button keeps its controls and shortcuts working. Browser policy allows it without a
+  // key press on the sites that have this rule (AutomaticFullscreenAllowedForUrls).
+  function goFullscreen() {
+    if (document.fullscreenElement) return true;
+    const button = rules.fullscreen && [...deepQuery(document, rules.fullscreen)][0];
+    if (!button) return false;
+    click(button);
     return true;
   }
 
@@ -239,7 +268,10 @@
   function activate(el, x, y) {
     if (isTextField(el)) return K.open(el);
     if (el.localName === "select") return K.openSelect(el);
-    if (el.localName === "video") return togglePlay(el);
+    if (el.localName === "video") return void (goFullscreen() || togglePlay(el));
+    remembered.set(page, mark(el));
+    if (remembered.size > 50) remembered.delete(remembered.keys().next().value);
+    if (rules.fullscreen) fullscreenUntil = Date.now() + 15000;
     click(el, x, y);
   }
 
@@ -425,6 +457,8 @@
       }
       return;
     }
+    settleUntil = 0;
+    fullscreenUntil = 0;
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     const take = () => {
       e.preventDefault();
@@ -543,6 +577,16 @@
 
   function tick() {
     if (document.hidden) return;
+    if (page !== pageKey()) {
+      page = pageKey();
+      settleUntil = Date.now() + 10000;
+      lastRect = null;
+    }
+    if (active && mode === "focus" && !K.isOpen() && !player()) settle();
+    if (Date.now() < fullscreenUntil) {
+      const v = anyVideo();
+      if (v && !v.paused && v.getBoundingClientRect().width > innerWidth * 0.4 && goFullscreen()) fullscreenUntil = 0;
+    }
     if (active && mode === "focus" && !K.isOpen()) {
       if (!usable() && !player()) {
         current = null;

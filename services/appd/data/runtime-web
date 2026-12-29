@@ -23,7 +23,7 @@ rm -f "$dir/chrome/SingletonLock" "$dir/chrome/SingletonSocket" "$dir/chrome/Sin
 # scale, so it is right at 4K too.
 set -- --user-data-dir="$dir/chrome" --app="$url" --class="tvos-app-$id" --kiosk --force-device-scale-factor=1.25 \
   --ozone-platform=wayland --password-store=basic --no-first-run --no-default-browser-check \
-  --hide-crash-restore-bubble --hide-scrollbars --autoplay-policy=no-user-gesture-required --disk-cache-size=268435456 \
+  --hide-crash-restore-bubble --hide-scrollbars --force-dark-mode --autoplay-policy=no-user-gesture-required --disk-cache-size=268435456 \
   --enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL
 [ -z "$ua" ] || set -- "$@" --user-agent="$ua"
 # TVOS_BROWSER_FLAGS: extra switches for tests and hardware quirks.

@@ -133,6 +133,10 @@
         "color": {
           "type": "string",
           "description": "Background that suits the logo, #rrggbb"
+        },
+        "fill": {
+          "type": "boolean",
+          "description": "The image has its own background: reported as banner_path too, to cover the tile"
         }
       }
     },

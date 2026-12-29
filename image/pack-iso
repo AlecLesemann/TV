@@ -4,7 +4,7 @@
 #   /tvos/esp/         files for the installed boot partition
 set -euo pipefail
 name=tvos_$VERSION iso=/out/SmartTV-OS-$VERSION.iso extra="" uki=/out/$name.efi
-[ "${1:-}" = --debug ] && { iso=/out/test.iso extra="systemd.debug_shell=ttyS0 rd.systemd.debug_shell=ttyS0 rd.shell console=tty0"; uki=/out/$name.debug.efi; }
+[ "${1:-}" = --debug ] && { iso=/out/test.iso extra="systemd.debug_shell=ttyS0 console=tty0"; uki=/out/$name.debug.efi; }
 t=/run/iso; mkdir -p $t/tvos/esp/EFI/{BOOT,systemd,Linux} $t/tvos/esp/loader
 ln /out/$name.root.erofs $t/tvos/root.erofs 2>/dev/null || ln -s /out/$name.root.erofs $t/tvos/root.erofs
 cp /usr/lib/systemd/boot/efi/systemd-bootx64.efi $t/tvos/esp/EFI/BOOT/BOOTX64.EFI

@@ -1,4 +1,5 @@
 {
+  "AutomaticFullscreenAllowedForUrls": ["https://[*.]youtube.com", "https://[*.]twitch.tv"],
   "BackgroundModeEnabled": false,
   "BrowserSignin": 0,
   "DefaultBrowserSettingEnabled": false,

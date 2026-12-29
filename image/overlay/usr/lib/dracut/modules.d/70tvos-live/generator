@@ -1,6 +1,7 @@
 #!/bin/sh
 # Mounts the medium at /run/tvosmedium and the system on it at /sysroot, when tvos.installer is on the command line.
-grep -qw tvos.installer /proc/cmdline || exit 0
+read -r cmdline < /proc/cmdline   # no grep in the initramfs
+case " $cmdline " in *" tvos.installer "*) ;; *) exit 0 ;; esac
 cat > "$1/run-tvosmedium.mount" <<END
 [Unit]
 DefaultDependencies=no

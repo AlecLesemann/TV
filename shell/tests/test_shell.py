@@ -15,9 +15,7 @@ def rows(tv):
         seen.append(tv.focus()[2])
     assert len(seen) == 7, seen
     tv.keys("down", .3); assert tv.focus()[2] == seen[-1]
-    back = [tv.focus()[2]]
-    for _ in range(6): tv.keys("up", .35); back.append(tv.focus()[2])
-    assert back == seen[::-1], (seen, back)
+    for name in seen[-2::-1]: tv.keys("up", .35); tv.expect(name)
     tv.keys("up", .3); tv.expect("Home"); tv.keys("down down down", .3); tv.expect("YouTube")
     tv.keys("right right", .2); tv.expect("Plex"); tv.keys("up", .3); tv.keys("down", .3); tv.expect("Plex")
     tv.keys("back", .3); tv.expect("Resume")

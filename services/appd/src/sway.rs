@@ -34,6 +34,14 @@ pub fn wayland_socket() -> Result<PathBuf> {
         .context("no Wayland display")
 }
 
+/// Xwayland's display. sway listens on it from the start and runs Xwayland when the first app connects.
+pub fn x11_display() -> Option<String> {
+    std::env::var("DISPLAY").ok().filter(|d| !d.is_empty()).or_else(|| {
+        std::fs::read_dir("/tmp/.X11-unix").ok()?.flatten()
+            .filter_map(|e| e.file_name().to_str()?.strip_prefix('X')?.parse::<u32>().ok()).min().map(|n| format!(":{n}"))
+    })
+}
+
 pub struct Ipc(UnixStream);
 
 impl Ipc {

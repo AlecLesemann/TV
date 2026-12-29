@@ -65,6 +65,7 @@ impl Inner {
             // The banner is lettering that stands in until the logo is here.
             v.insert("icon_path".into(), p.to_string_lossy().into());
             v.remove("banner_path");
+            if m.logo.as_ref().is_some_and(|l| l.fill) { v.insert("banner_path".into(), p.to_string_lossy().into()); }
             if let Some(c) = m.logo.as_ref().map(|l| l.color.as_str()).filter(|c| !c.is_empty()) { v.insert("color".into(), c.into()); }
         }
         if m.kind == Kind::Web && install::chrome_version().is_none() { v.insert("needs".into(), "chrome".into()); }
@@ -297,6 +298,8 @@ impl Apps {
             format!("WAYLAND_DISPLAY={}", wayland.file_name().unwrap_or_default().to_string_lossy()),
             "XDG_SESSION_TYPE=wayland".into(), "XDG_CURRENT_DESKTOP=sway".into(),
         ];
+        // Some apps, Plex among them, still need X11, which sway provides through Xwayland.
+        if let Some(d) = sway::x11_display() { env.push(format!("DISPLAY={d}")); }
         let argv = match m.kind {
             Kind::Native => {
                 env.push("QT_QPA_PLATFORM=wayland".into());

@@ -45,7 +45,8 @@
           "url": "https://www.disneyplus.com/",
           "find": "apple-touch-icon"
         }
-      ]
+      ],
+      "fill": true
     }
   },
   "appletv": {
@@ -59,12 +60,13 @@
           "url": "https://tv.apple.com/",
           "find": "apple-touch-icon"
         }
-      ]
+      ],
+      "fill": true
     }
   },
   "crave": {
     "logo": {
-      "color": "#0b1530",
+      "color": "#00083f",
       "sources": [
         {
           "url": "https://www.crave.ca/en",
@@ -96,20 +98,6 @@
         },
         {
           "url": "https://www.twitch.tv/",
-          "find": "apple-touch-icon"
-        }
-      ]
-    }
-  },
-  "spotify": {
-    "logo": {
-      "color": "#191414",
-      "sources": [
-        {
-          "url": "https://open.spotifycdn.com/cdn/images/icons/Spotify_MWP_512.50dd387d.png"
-        },
-        {
-          "url": "https://open.spotify.com/",
           "find": "apple-touch-icon"
         }
       ]

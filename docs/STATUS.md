@@ -31,6 +31,20 @@ settings service, using Chrome for Testing 159. No GPU, sound, AppArmor or real 
 | Automatic updates | Code only |
 | Any streaming service signed in | Not tested |
 
+## Home screen and shared interface (shell, ui)
+
+Run with `shell/tests/test_shell.py` (real keys in headless sway, stand-in services) and `shell/tests/perf.py`.
+
+| Item | State |
+|---|---|
+| Home rows, app launch, install, reorder, search, quick settings, profiles and PIN, power menu, screensaver, shell restart | Tested with stand-in services |
+| First-start setup: Wi-Fi, wired, offline, apps, browser terms | Tested with stand-in services. The test sound's playback has not been heard |
+| Shell with the real settings and media services | Tried by hand once; the app service was a stand-in |
+| Service logos on tiles | Seen with the real files |
+| Response | Software rendering only: usually 15 to 70 ms from the key reaching the shell to the next frame, but a key pressed during an animation can wait 100 to 300 ms first. Not measured on a GPU or the OptiPlex |
+| Shell inside the complete image | Not tested |
+| Voice search | Not built |
+
 ## Media (services/mediad, apps/player, apps/media)
 
 Run with `services/mediad/tests/integration.py`, `apps/player/tests/test_player.py` and `apps/media/tests/test_media.py`

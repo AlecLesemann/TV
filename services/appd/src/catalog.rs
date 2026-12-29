@@ -14,6 +14,8 @@ pub struct Logo {
     pub sources: Vec<LogoSource>,
     /// Background that suits the logo; replaces the manifest's color.
     #[serde(default)] pub color: String,
+    /// The image has a background of its own, so it covers the tile like a banner.
+    #[serde(default)] pub fill: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Hash)]
@@ -76,7 +78,7 @@ impl Manifest {
         match m.kind {
             Kind::Native => ensure!(m.exec.first().is_some_and(|e| e.starts_with('/')), "exec must start with an absolute path"),
             Kind::Web => ensure!(https_host(&m.url).is_some(), "url must be https"),
-            Kind::Flatpak => ensure!(!m.flatpak_ref.is_empty() && !m.flatpak_ref.starts_with('-'), "ref is missing"),
+            Kind::Flatpak => ensure!(m.flatpak_ref.starts_with(|c: char| c.is_ascii_alphabetic()) && m.flatpak_ref.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c)), "ref is missing or malformed"),
             Kind::Runtime => {}
         }
         if let Some(l) = &m.logo { ensure!(!l.sources.is_empty() && l.sources.iter().all(|s| https_host(&s.url).is_some()), "logo url must be https"); }

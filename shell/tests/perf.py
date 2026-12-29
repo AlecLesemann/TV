@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Response and frame times while holding and tapping keys, idle redraws, and memory. Prints JSON.
-Software rendering makes these numbers pessimistic; on a PC with a GPU, run the shell with TVOS_TRACE=1 instead."""
+Software rendering makes these numbers pessimistic; on a PC with a GPU, run the shell with TVOS_TRACE=1 instead.
+key-to-frame starts when Qt handles the key. With software rendering a key pressed during an animation can wait 100 to 300 ms before that."""
 import json, os, re, statistics, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import Tv

@@ -57,22 +57,25 @@ chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, url }) => {
   silent.delete(tabId);
 });
 
-// Pages can load before the browser has started us, always so for the first page of a new profile. Catch up on every
-// start of this worker.
-(async () => {
-  const files = chrome.runtime.getManifest().content_scripts[0].js;
-  for (const tab of await chrome.tabs.query({})) {
-    if (!/^https?:/.test(tab.url || "")) continue;
-    try {
-      const frames = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: () => !!globalThis.__tvnav });
-      const frameIds = frames.filter((f) => !f.result).map((f) => f.frameId);
-      if (frameIds.length) await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds }, files });
-    } catch (e) {
-      // Scripts cannot enter Chrome's error page, so a refusal means the first page did not load.
-      if (/error page/i.test(e.message)) showOffline(tab.id, tab.url, "");
-    }
+// Pages can load before the browser has started us, always so for the first page of a new profile. Look after every
+// load, and a few times after each start, because a page can also slip in between.
+async function catchUp(tabId, url) {
+  if (!/^https?:/.test(url || "")) return;
+  try {
+    const frames = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: () => !!globalThis.__tvnav });
+    const frameIds = frames.filter((f) => !f.result).map((f) => f.frameId);
+    const files = chrome.runtime.getManifest().content_scripts[0].js;
+    if (frameIds.length) await chrome.scripting.executeScript({ target: { tabId, frameIds }, files });
+  } catch (e) {
+    // Scripts cannot enter Chrome's error page, so a refusal means that the page did not load.
+    if (/error page/i.test(e.message)) showOffline(tabId, url, "");
   }
-})();
+}
+async function catchUpAll() {
+  for (const tab of await chrome.tabs.query({})) catchUp(tab.id, tab.url);
+}
+for (const wait of [0, 500, 1500, 4000]) setTimeout(catchUpAll, wait);
+chrome.webNavigation.onCompleted.addListener(({ tabId, frameId, url }) => { if (frameId === 0) catchUp(tabId, url); });
 chrome.runtime.onStartup.addListener(() => {}); // makes the browser start us at once
 
 // Chrome's own error page ignores the remote, so show ours.

@@ -563,6 +563,7 @@ def test_single_page_site():
     launch("spa")
     seen("dark true", 15)
     time.sleep(3)
+    assert any("spacing 3px" in l for l in log), "the layout for this site is missing"
     # From card1, not from the logo, although the cards appeared later. (Without a keyboard no focus event tells us.)
     key("Right", "Return")
     seen("focus card2")

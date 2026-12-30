@@ -669,6 +669,15 @@
   }
   if (TOP && rules.lightCodecs) reportCodecs().catch(() => {});
 
+  if (rules.css) {
+    const style = document.createElement("style");
+    style.textContent = rules.css;
+    const add = () => document.documentElement && document.documentElement.append(style);
+    add();
+    // Also after the page's own styles, and when the page has replaced its document.
+    addEventListener("DOMContentLoaded", add);
+  }
+
   const start = () => {
     O.ensure();
     draw();

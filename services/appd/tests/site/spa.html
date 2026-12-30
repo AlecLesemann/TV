@@ -1,6 +1,7 @@
 <!doctype html><meta charset=utf-8><title>spa</title><style>body{background:#111;margin:0;color:#fff}button,a{display:inline-block;width:200px;height:80px}#p{position:relative}video{width:60vw;height:60vh}</style>
 <button id=logo>Logo</button><button class=side id=side>Side</button><a id=twin href="?watch">Twin</a><main id=m></main><script src=log.js></script><script>
 side.onmouseover=()=>log('hovered side');log('dark '+matchMedia('(prefers-color-scheme: dark)').matches);
+setTimeout(()=>log('spacing '+getComputedStyle(logo).letterSpacing),2500);
 function show(){m.replaceChildren();setTimeout(()=>{
  if(location.search=='?watch'){m.innerHTML='<div id=p><video muted loop src=clip.webm></video><button id=full>Full</button></div>';
   full.onclick=()=>p.requestFullscreen().then(()=>log('fullscreen'),e=>log('refused '+e));m.querySelector('video').play()}

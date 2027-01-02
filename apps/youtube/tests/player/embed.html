@@ -26,6 +26,6 @@ if (id === "stuck" || (id === "stuckonce" && visits === 1)) { up({ ready: 1 }); 
   v.onloadedmetadata = () => { v.currentTime = +q.get("start") || 0; info(); up({ ready: 1 }); };
   v.onplay = () => { set(1); if (!window.told) { told = 1; up({ quality: "large" }); } }; v.onpause = () => v.ended || set(2); v.onended = () => set(0);
   v.ontimeupdate = v.onseeked = info;
-  addEventListener("message", ({ data: d }) => { if (d.name === "play") v.play(); if (d.name === "pause") v.pause(); if (d.name === "seek") v.currentTime = d.args[0]; if (d.name === "rate") v.playbackRate = d.args[0]; });
+  addEventListener("message", ({ data: d }) => { if (d.name === "play") { if (id === "silent" && q.get("mute") !== "1") set(1); else v.play(); } if (d.name === "pause") v.pause(); if (d.name === "seek") v.currentTime = d.args[0]; if (d.name === "rate") v.playbackRate = d.args[0]; });
 }
 </script>

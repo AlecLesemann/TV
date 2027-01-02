@@ -15,6 +15,7 @@ let captions = false, speed = 1, hideAt = 0, seekTo = null, seekTimer = 0, repor
 // A video that stays still although it should play is loaded again once, then reported. own.js sees the picture move, also in
 // adverts, which the API says nothing about.
 let stall = 20000, movedAt = 0, moves = 0, retried = false, tickAt = 0, toldAt = 0, stats = null;
+let quiet = false; // the sound output does not work: play without it until the viewer leaves
 
 // ---- YouTube's player ----
 
@@ -35,7 +36,7 @@ async function play(v, start = v.start || 0, { again = false, keep = false } = {
   if (!again) remember(start); // a video that crashes the page at once is not tried for ever
   document.body.classList.remove("message");
   $("title").textContent = v.title || "";
-  $("by").textContent = v.by || "";
+  $("by").textContent = [v.by, quiet && "Sound off"].filter(Boolean).join(" · ");
   if (!keep) { panel(false); more(null); retried = false; }
   movedAt = Date.now(); moves = 0; stats = null;
   draw();
@@ -47,7 +48,7 @@ async function play(v, start = v.start || 0, { again = false, keep = false } = {
   $("stage").replaceChildren(place);
   player = new YT.Player(place, {
     videoId: v.id, width: "100%", height: "100%",
-    playerVars: { autoplay: 1, controls: 1, disablekb: 1, fs: 0, rel: 0, playsinline: 1, iv_load_policy: 3, start: Math.floor(start), origin: location.origin, ...(captions ? { cc_load_policy: 1 } : {}) },
+    playerVars: { autoplay: 1, controls: 1, disablekb: 1, fs: 0, rel: 0, playsinline: 1, iv_load_policy: 3, start: Math.floor(start), origin: location.origin, ...(quiet ? { mute: 1 } : {}), ...(captions ? { cc_load_policy: 1 } : {}) },
     events: {
       onReady: (e) => { if (video !== mine) return; ready = true; clearTimeout(failTimer); e.target.setPlaybackRate(speed); e.target.playVideo(); draw(); },
       onStateChange: (e) => video === mine && state(e.data),
@@ -217,14 +218,17 @@ function message(title, text, buttons) {
   row.replaceChildren(...buttons.map(([label, run]) => { const b = document.createElement("button"); b.textContent = label; b.onclick = run; b.onmousemove = () => b.focus(); return b; }));
   row.firstChild.focus();
 }
-const leave = () => { const v = video; stop(); video = null; panel(false); post({ type: "left", id: v && v.id }); };
+const leave = () => { const v = video; quiet = false; stop(); video = null; panel(false); post({ type: "left", id: v && v.id }); };
 function failed(code) {
-  const v = video, at0 = at(), more = v.hasNext ? [["Play the next one", () => post({ type: "next" })]] : [];
+  const v = video, at0 = at(), had = stats, more = v.hasNext ? [["Play the next one", () => post({ type: "next" })]] : [];
   stop();
   clearTimeout(failTimer);
   if (code === "offline") return message("YouTube can't be reached", "Check the TV's internet connection, then try again.", [["Try again", () => play(v)], ["Go back", leave]]);
   if (code === "stalled") {
     const from = at0 || v.start || 0;
+    // The data is there and still nothing moves: video waits for its sound, so the sound output is stuck.
+    if (had && had.ready >= 3 && had.buffer >= 3 && !quiet) return message("The video is loaded but doesn't start", "The TV's sound output is probably not working. Restarting the TV may help. You can watch without sound until then.", [
+      ["Play without sound", () => { quiet = true; play(v, from); }], ["Try again", () => play(v, from)], ["Go back", leave]]);
     return message("The video stopped loading", "The TV gets too little data from YouTube for this quality, or none at all. A lower quality often helps.", [
       ["Try again", () => play(v, from)], ["Choose the quality", () => play(v, from).then(() => { const t = setInterval(() => { if (video !== v || ready) { clearInterval(t); if (video === v) setTimeout(menu, 500); } }, 100); setTimeout(() => clearInterval(t), 20000); })], ...more, ["Go back", leave]]);
   }

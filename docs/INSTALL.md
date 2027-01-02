@@ -12,7 +12,7 @@
 
 ## 1. Write the USB stick
 
-On Windows, Mac or Linux, open [balenaEtcher](https://etcher.balena.io), choose `SmartTV-OS-0.1.1.iso` (from
+On Windows, Mac or Linux, open [balenaEtcher](https://etcher.balena.io), choose the `SmartTV-OS-….iso` file (from
 [Releases](https://github.com/AlecLesemann/TV/releases/latest)), choose the USB
 stick, and start. In Rufus, choose "DD image" when it asks. Copying the file onto the stick does not work.
 
@@ -37,7 +37,6 @@ The USB stick offers up to three things:
   start, the TV returns to the old one by itself.
 - **Erase and install**, described here:
 
-
 1. Plug in the USB stick, turn the PC on and press **F12** repeatedly. Choose the USB stick under UEFI Boot.
 2. When "Install SmartTV OS" appears, press Enter or OK.
 3. Choose the disk, then **Erase and install**. It takes a few minutes.
@@ -60,9 +59,17 @@ Streaming services limit picture quality in browsers on Linux: expect SD to 1080
 
 # Run SmartTV OS in VirtualBox on Windows
 
-Put the parts of the ISO and `Install-TV.cmd` (made by `tools/tv download`) in one folder and run the script. It sets up the
-TV, or updates it and keeps its data. It also joins the parts into the ISO for a USB stick. The TV gets its own address on
-the home network through a bridged adapter, and a second adapter goes through the PC in case a Wi-Fi adapter refuses that.
+1. Install [VirtualBox](https://www.virtualbox.org/wiki/Downloads).
+2. Put `Install-TV.cmd` and the ISO (whole, or all of its parts) in one folder, run the script and choose 1. It makes the TV,
+   or updates it and keeps its data. Choose 2 to get the ISO for a USB stick.
+
+The TV gets its own address on the home network, and a second adapter goes through the PC in case Wi-Fi refuses that.
+
+| Problem | Try |
+|---|---|
+| Videos stop at the first frame, or there is no sound | With the TV off: Settings, Audio, Audio Controller: **ICH AC97** |
+| Blank screen after the start | With the TV off: Settings, Display: turn **3D Acceleration** off |
+| Everything is slow, and VirtualBox shows a turtle | Windows' own hypervisor is in the way. `bcdedit /set hypervisorlaunchtype off` in an administrator terminal and a restart turn it off. WSL, Docker and some Windows protections then stop working, until you set it to `auto` and restart |
 
 # Run SmartTV OS in a virtual machine on Ubuntu
 

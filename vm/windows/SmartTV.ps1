@@ -113,7 +113,7 @@ public static class TvGuard {
     var m = new ContextMenuStrip();
     var p = new ToolStripMenuItem("Let me use the TV screen in Windows"); p.CheckOnClick = true; p.Click += delegate { paused = p.Checked; }; m.Items.Add(p);
     m.Items.Add("Choose screen and remote").Click += delegate { Process.Start("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\" choose"); };
-    m.Items.Add("Turn the TV off").Click += delegate { Process.Start("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\" stop"); };
+    m.Items.Add("Turn the TV off (confirm on the TV)").Click += delegate { Process.Start("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\" stop"); };
     icon.ContextMenuStrip = m;
     keep = OnMouse; hook = SetWindowsHookEx(14, keep, GetModuleHandle(null), 0);
     var t = new Timer(); t.Interval = 400; t.Tick += delegate { if (vm.HasExited) { t.Stop(); Application.Exit(); } else try { Look(); } catch { } }; t.Start();

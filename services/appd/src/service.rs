@@ -41,6 +41,8 @@ struct Inner {
 }
 
 impl Inner {
+    /// The native app in front may be opening the next one as a part of itself, as YouTube does with its player.
+    fn opener(&self, id: &str) -> bool { self.foreground == id && self.apps.get(id).is_some_and(|m| m.kind == Kind::Native) }
     fn app(&self, id: &str) -> Result<Manifest> { self.apps.get(id).cloned().ok_or_else(|| Error::NotFound(format!("no app called {id}"))) }
     fn installed(&self, m: &Manifest) -> bool {
         match m.kind {
@@ -240,7 +242,7 @@ impl Apps {
         loop {
             let others = self.lock().running.iter().filter(|(id, r)| *id != keep && !r.closing).count();
             if others <= most && memory("MemAvailable:") >= LOW_MEMORY { return; }
-            let oldest = { let i = self.lock(); i.running.iter().filter(|(id, r)| *id != keep && !r.closing).min_by_key(|(_, r)| r.used).map(|(id, _)| id.clone()) };
+            let oldest = { let i = self.lock(); i.running.iter().filter(|(id, r)| *id != keep && !r.closing && !i.opener(id)).min_by_key(|(_, r)| r.used).map(|(id, _)| id.clone()) };
             let Some(id) = oldest else { return };
             eprintln!("closing {id} to free memory");
             if self.stop_and_wait(&id).await.is_err() { return; }

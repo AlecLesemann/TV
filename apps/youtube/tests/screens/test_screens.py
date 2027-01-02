@@ -61,7 +61,10 @@ t.keys("left left left"); expect("Home"); t.shot("yt-7-rail"); t.keys("down ok")
 t.keys("ok"); t.wait(lambda: "TubeCard" in focus() and "ago" in focus(), "a video of the channel"); t.shot("yt-9-channel"); top = focus(); t.keys("down down down right"); assert focus() != top; t.shot("yt-10-channel-down"); t.keys("back"); t.wait(lambda: "Channel" in focus(), "channel card")
 t.keys("back down ok"); time.sleep(1.5); t.shot("yt-11-library")
 t.keys("back down ok"); expect("Premium"); t.shot("yt-12-account")
-t.keys("back up up up up ok"); time.sleep(.5); t.keys("c a t"); time.sleep(.2); t.keys("down down down down down down down"); expect("Search"); t.keys("ok"); t.wait(lambda: "TubeCard" in focus(), "results"); t.shot("yt-13-search", 1.5)
+t.keys("back up up up up ok"); time.sleep(.5); expect("Keyboard")
+# With the arrows only, as on a remote: every key of the on-screen keyboard is reached, and it ends at Search.
+t.keys("right right ok left left ok down down down right ok"); t.keys("down down down down"); expect("Search"); t.keys("ok"); t.wait(lambda: "TubeCard" in focus(), "results")
+words = [c[1]["q"] for c in fake_youtube.Fake.calls if c[0] == "/search"]; assert words[-1] == "cat", words; t.shot("yt-13-search", 1.5)
 t.keys("right right"); t.keys("left left left"); t.wait(lambda: "Keyboard" in focus(), "keyboard")
 t.keys("back back"); time.sleep(.3); expect("Home"); t.keys("back"); t.wait(lambda: t.app.poll() is not None, "the app to close"); assert "youtube-player" in closed
 bad = [l for l in t.log("youtube").splitlines() if "trace" not in l and any(w in l for w in ("Error", "not defined", "Unable to assign", "Unknown icon", "Binding loop", "non-existent", "Cannot"))]

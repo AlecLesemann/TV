@@ -59,31 +59,37 @@ FocusScope {
         else if (a === "left") caret(-1)
         else if (a === "right") caret(1)
     }
-    Keys.onPressed: event => {
-        const onActions = row === grid.length
-        event.accepted = true
-        switch (event.key) {
-        case Qt.Key_Left:
-            if (col > 0) col--; else event.accepted = false
-            break
-        case Qt.Key_Right:
-            if (col < (onActions ? actions.length : columns) - 1) col++; else event.accepted = false
-            break
-        case Qt.Key_Up:
-            if (onActions) { col = Math.min(columns - 1, Math.floor(actionStart(col) + (actions[col].w - 1) / 2 + 0.01)); row-- }
-            else if (row > 0) row--
-            else event.accepted = false
-            break
-        case Qt.Key_Down:
-            if (onActions) event.accepted = false
-            else if (row === grid.length - 1) { col = actionAt(col); row++ }
-            else row++
-            break
-        case Qt.Key_Return:
-            if (!event.isAutoRepeat || (onActions && actions[col].id === "back")) press()
-            break
-        default:
-            event.accepted = false
+    // The keyboard moves first. What it has no use for, such as Right at its edge, goes on to the Keys handlers of whoever uses
+    // it. Handlers on the keyboard itself would otherwise come before its own and keep the arrows from it.
+    Keys.forwardTo: [moves]
+    Item {
+        id: moves
+        Keys.onPressed: event => {
+            const onActions = row === grid.length
+            event.accepted = true
+            switch (event.key) {
+            case Qt.Key_Left:
+                if (col > 0) col--; else event.accepted = false
+                break
+            case Qt.Key_Right:
+                if (col < (onActions ? actions.length : columns) - 1) col++; else event.accepted = false
+                break
+            case Qt.Key_Up:
+                if (onActions) { col = Math.min(columns - 1, Math.floor(actionStart(col) + (actions[col].w - 1) / 2 + 0.01)); row-- }
+                else if (row > 0) row--
+                else event.accepted = false
+                break
+            case Qt.Key_Down:
+                if (onActions) event.accepted = false
+                else if (row === grid.length - 1) { col = actionAt(col); row++ }
+                else row++
+                break
+            case Qt.Key_Return:
+                if (!event.isAutoRepeat || (onActions && actions[col].id === "back")) press()
+                break
+            default:
+                event.accepted = false
+            }
         }
     }
 

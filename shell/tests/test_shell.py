@@ -25,7 +25,8 @@ def topbar(tv):
     tv.keys("up", .3); tv.expect("Home"); tv.keys("left"); tv.expect("Profile, Viewer")
     for n in ["Home", "Apps", "My media", "Search", "Quick settings"]: tv.keys("right"); tv.expect(n)
     tv.keys("ok", .5); assert tv.overlay() == "quick-settings"; tv.keys("back", .5); assert tv.overlay() == ""; tv.expect("Quick settings")
-    tv.keys("left ok", .5); assert tv.overlay() == "search"; tv.keys("back", .4)
+    tv.keys("left ok", .5); assert tv.overlay() == "search"
+    tv.keys("right right ok left left ok down down down right ok", .15); tv.expect_call("Apps1", "Search", "cat"); tv.keys("back", .4)
     tv.keys("left left ok", .5); tv.expect("YouTube"); tv.keys("back", .5); tv.expect("Apps")
 
 def launch(tv):
@@ -70,10 +71,10 @@ def move(tv):
 def search(tv):
     tv.shell1("ShowOverlay", "search"); time.sleep(.5)
     tv.keys("down down down ok", .15); time.sleep(.5); tv.keys("up up ok", .15); time.sleep(.5)    # "sg" has no media or app match
-    tv.shot("search-none"); tv.keys("right", .2); tv.expect("YouTube"); tv.keys("ok"); tv.expect_call("Apps1", "Launch", "youtube", '{"url":"https://www.youtube.com/results?search_query=sg"}')
-    assert tv.overlay() == ""; time.sleep(1); tv.shell1("ShowOverlay", "search"); time.sleep(.5); tv.type("sint"); time.sleep(.5); tv.keys("right"); tv.expect("Sintel")
+    tv.shot("search-none"); tv.keys("right right right right right right", .15); tv.expect("YouTube"); tv.keys("ok"); tv.expect_call("Apps1", "Launch", "youtube", '{"url":"https://www.youtube.com/results?search_query=sg"}')
+    assert tv.overlay() == ""; time.sleep(1); tv.shell1("ShowOverlay", "search"); time.sleep(.5); tv.type("sint"); time.sleep(.5); tv.keys("right right right right right right"); tv.expect("Sintel")
     tv.keys("ok"); tv.expect_call("Apps1", "Launch", "player", '{"media":"m2"}'); time.sleep(1)
-    tv.shell1("ShowOverlay", "search"); time.sleep(.5); tv.type("big bu"); time.sleep(.5); tv.keys("right"); tv.expect("Big Buck Bunny")      # spaces too
+    tv.shell1("ShowOverlay", "search"); time.sleep(.5); tv.type("big bu"); time.sleep(.5); tv.keys("right right right right right right"); tv.expect("Big Buck Bunny")      # spaces too
 
 def quick(tv):
     tv.shell1("ShowOverlay", "quick-settings"); time.sleep(.5); tv.expect("Volume")

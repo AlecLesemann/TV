@@ -9,8 +9,8 @@ linux-firmware-broadcom-wireless linux-firmware-mediatek linux-firmware-qualcomm
 linux-firmware-amd-misc linux-firmware-misc firmware-sof-signed alsa-ucm-conf wireless-regdb
 
 ## Graphics and session (image)
-# Virtual machines in VMware: screen size, clean shutdown, and a report of what draws the picture
-open-vm-tools mesa-utils
+# eglinfo: finds out in a virtual machine whether the PC's graphics card draws the picture
+mesa-utils
 sway swaybg libgl1-mesa-dri libegl-mesa0 libgles2 xwayland
 intel-media-va-driver i965-va-driver mesa-va-drivers
 fonts-inter fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji fontconfig grim wtype

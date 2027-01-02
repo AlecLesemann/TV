@@ -81,3 +81,21 @@ and a newer script also brings it to that script's version without losing settin
 - Black or broken picture: right-click SmartTV OS in your apps and choose **Start without the graphics chip**.
 - `bash install-smarttv.sh --reset` makes a new TV, and `--remove` deletes it.
 - Video is decoded by the processor, so the virtual TV is slower than the same PC running SmartTV OS directly.
+
+## Open the TV by itself on one screen
+
+`vm/windows/SmartTV.cmd` (keep `SmartTV.ps1` next to it) sets this up for the TV in VirtualBox. Choose 1: it copies the TV to a
+backup, gives it more processors and memory and the PC's graphics card, asks for the screen and the remote, and starts
+the TV with Windows. Start it again to choose another screen or remote, or to turn the start with Windows off.
+
+# Publish an update for TVs
+
+TVs look for updates in the newest published release on GitHub, and take only files signed with the key whose public half
+is `image/update-key.gpg`.
+
+1. Raise `image/version` and push. GitHub builds and signs that version (`.github/workflows/release.yml`), and adds it to
+   the Releases page as a draft.
+2. Open the draft and press "Publish release". TVs find it from then on, in Settings or by themselves.
+
+The key is made from one secret text of 32 random bytes in base64: the repository secret `TVOS_UPDATE_SECRET`. Keep a copy
+somewhere safe. Without it, TVs need one installation from a disc image with a new key.

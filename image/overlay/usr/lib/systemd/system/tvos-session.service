@@ -18,6 +18,7 @@ UtmpIdentifier=tty1
 UtmpMode=user
 Environment=XDG_SESSION_TYPE=wayland XDG_SESSION_CLASS=user XDG_SEAT=seat0 XDG_CURRENT_DESKTOP=tvos
 WorkingDirectory=~
+ExecStartPre=-+/usr/libexec/tvos/vm-graphics
 ExecStart=/usr/libexec/tvos/session
 Restart=always
 RestartSec=1

@@ -1,0 +1,14 @@
+#!/bin/sh
+# In a VirtualBox or VMware machine: does the PC's graphics card draw, and how large is the screen? Runs as root before
+# the compositor, writes /run/tvos-vm, and tells the PC through the first serial port, if the machine has one.
+[ ! -e /run/tvos-vm ] || exit 0
+case $(systemd-detect-virt --vm) in oracle|vmware) ;; *) exit 0 ;; esac
+i=0; while [ ! -e /dev/dri/card0 ] && [ ! -e /dev/dri/card1 ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+r=$(timeout 8 eglinfo -B -p gbm 2>/dev/null | sed -n 's/^OpenGL.* renderer: *//p' | head -1)
+case $r in *SVGA3D*) gpu=yes ;; *) gpu=no ;; esac
+# The Windows script puts "tvos-1920x1080" in the machine's SKU field.
+size=$(sed -nE 's/^tvos-([0-9]{3,4}x[0-9]{3,4})$/\1/p' /sys/class/dmi/id/product_sku 2>/dev/null)
+printf 'gpu=%s\nsize=%s\n' "$gpu" "$size" > /run/tvos-vm
+. /usr/lib/os-release
+timeout 3 sh -c 'echo "tvos-started $1, graphics card: $2, drawn by: $3, screen: $4" > /dev/ttyS0' sh "$VERSION_ID" "$gpu" "${r:-software}" "${size:-automatic}" 2>/dev/null
+exit 0

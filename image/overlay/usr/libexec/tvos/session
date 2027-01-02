@@ -6,14 +6,14 @@ export QSG_RHI_BACKEND=opengl WLR_RENDERER=gles2
 if ! ls /dev/dri/renderD* >/dev/null 2>&1; then
   export WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1
 fi
-software() { export WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1; }
-case $(systemd-detect-virt --vm) in
-  # VirtualBox shows a render node even when its 3D does not work, so there the picture is always drawn by the processor.
-  oracle) software; export WLR_NO_HARDWARE_CURSORS=1 ;;
-  # VMware passes drawing on to the PC's graphics chip. If the compositor did not get going with that, draw in software.
-  vmware)
-    export WLR_NO_HARDWARE_CURSORS=1 TVOS_BROWSER_FLAGS=--ignore-gpu-blocklist
-    if [ -e /tmp/tvos-trying-gpu ]; then software; else : > /tmp/tvos-trying-gpu; fi ;;   # session-ready removes it
-esac
+# VirtualBox and VMware show a render node even when their 3D does not work, so vm-graphics has looked first.
+if [ -e /run/tvos-vm ]; then
+  export WLR_NO_HARDWARE_CURSORS=1
+  . /run/tvos-vm
+  # If the compositor did not get going with the graphics card, the next try draws in software. session-ready removes the file.
+  if [ "$gpu" = yes ] && [ ! -e /tmp/tvos-trying-gpu ]; then
+    : > /tmp/tvos-trying-gpu; export TVOS_BROWSER_FLAGS=--ignore-gpu-blocklist
+  else export WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1; fi
+fi
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 exec sway --config /usr/share/tvos/sway/config

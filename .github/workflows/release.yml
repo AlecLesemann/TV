@@ -1,0 +1,51 @@
+# Builds the version in image/version, signs it, and puts it on the Releases page as a draft. TVs see a version only
+# after someone presses "Publish release" there. The secret TVOS_UPDATE_SECRET holds the key: see docs/INSTALL.md.
+name: Build a TV update
+on:
+  push:
+    branches: [main, claude/project-thread-11jdkc]
+    paths: [image/version, .github/workflows/release.yml]
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the key and the version
+        env:
+          TVOS_UPDATE_SECRET: ${{ secrets.TVOS_UPDATE_SECRET }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq mmdebstrap ubuntu-keyring gpg python3-cryptography >/dev/null
+          v=$(cat image/version); echo "VERSION=$v" >> "$GITHUB_ENV"
+          if [ -z "$TVOS_UPDATE_SECRET" ]; then echo "::warning::The secret TVOS_UPDATE_SECRET is not set, so this run only builds."; exit 0; fi
+          /usr/bin/python3 tools/update-key.py public "$RUNNER_TEMP/public"
+          if ! cmp -s "$RUNNER_TEMP/public" image/update-key.gpg; then
+            echo "::error::The TV's built-in key is a different one. Put this in image/update-key.gpg (base64): $(base64 -w0 "$RUNNER_TEMP/public")"; exit 1
+          fi
+          if [ "$(gh release view "v$v" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then echo "::error::Version $v is published already. Raise image/version."; exit 1; fi
+          echo "SIGN=yes" >> "$GITHUB_ENV"
+      - name: Build
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          for step in builder build test image iso; do echo "::group::$step"; sudo tools/tv $step; echo "::endgroup::"; done
+      - name: Sign
+        if: env.SIGN == 'yes'
+        env:
+          TVOS_UPDATE_SECRET: ${{ secrets.TVOS_UPDATE_SECRET }}
+        run: |
+          sudo chown -R "$USER" out
+          /usr/bin/python3 tools/update-key.py secret "$RUNNER_TEMP/key"
+          TVOS_SIGNING_KEY=$RUNNER_TEMP/key tools/tv release; rm -f "$RUNNER_TEMP/key"
+          gpgv --keyring "$PWD/image/update-key.gpg" out/release/SHA256SUMS.gpg out/release/SHA256SUMS
+      - name: Draft the release
+        if: env.SIGN == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "v$VERSION" >/dev/null 2>&1 || gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "SmartTV OS $VERSION" \
+            --notes "TVs update to this from Settings once it is published. SmartTV-OS-$VERSION.iso is for installing on a PC or in VirtualBox."
+          gh release upload "v$VERSION" out/release/* "out/SmartTV-OS-$VERSION.iso" --clobber

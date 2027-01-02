@@ -65,7 +65,9 @@ t.apps.ForegroundChanged("youtube"); sent("pause"); t.apps.ForegroundChanged("sp
 
 # Library: liked songs beyond the first page, and a playlist that may not be listed.
 t.keys("down"); expect("Your Library"); t.keys("ok"); expect("Liked Songs"); t.shot("sp-8-library", 1)
-t.keys("ok"); expect("Play"); t.keys("down"); expect("Song 0"); t.hold("down", 3500); until(lambda: any(c[1] == "/v1/me/tracks" and c[2]["offset"] == "50" for c in Fake.calls), "the second page")
+t.keys("ok"); expect("Play"); t.keys("down"); expect("Song 0"); paged = lambda: any(c[1] == "/v1/me/tracks" and c[2]["offset"] == "50" for c in Fake.calls)
+for _ in range(6): paged() or t.hold("down", 3500)
+until(paged, "the second page")
 t.keys("back right right"); expect("Playlist 2"); t.keys("ok"); expect("Play"); t.shot("sp-9-unlisted", 1); t.keys("ok"); sent("play", uri="spotify:playlist:2"); t.keys("back back")
 t.keys("up right ok"); time.sleep(1); t.keys("down"); expect("Album 1")
 

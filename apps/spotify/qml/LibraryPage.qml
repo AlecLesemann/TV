@@ -73,7 +73,12 @@ FocusScope {
         header: Item { height: 20 }
         footer: Item { height: 60 }
         onCurrentIndexChanged: if (currentIndex > count - 18) Qt.callLater(root.load, false)
-        Keys.onUpPressed: event => { if (currentIndex < 6) buttons.itemAt(tabs.chosen).forceActiveFocus(); else event.accepted = false }
+        // Left from the first column leads to the rail, not to the row above.
+        keyNavigationEnabled: false
+        Keys.onLeftPressed: event => { if (currentIndex % 6) moveCurrentIndexLeft(); else event.accepted = false }
+        Keys.onRightPressed: moveCurrentIndexRight()
+        Keys.onUpPressed: if (currentIndex < 6) buttons.itemAt(tabs.chosen).forceActiveFocus(); else moveCurrentIndexUp()
+        Keys.onDownPressed: moveCurrentIndexDown()
         onActiveFocusChanged: if (activeFocus && currentItem) currentItem.forceActiveFocus()
         onCurrentItemChanged: if (activeFocus && currentItem) currentItem.forceActiveFocus()
         delegate: FocusScope {

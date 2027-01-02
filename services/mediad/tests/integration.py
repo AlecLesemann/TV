@@ -155,11 +155,18 @@ class Plex(Server):
         if Server.direct: m["Media"].append({"height": 1080, "width": 1920, "videoCodec": "h264", "Part": [{"key": "/library/parts/2/hd.mkv", "Stream": [{"streamType": 1, "bitDepth": 8, "frameRate": 24}, {"streamType": 3, "key": "/library/streams/9", "displayTitle": "Français", "languageCode": "fra"}]}]})
         if p == "/library/sections": return mc(Directory=[{"key": "1", "type": "movie", "title": "Movies"}])
         if p == "/library/sections/1/all": return mc(totalSize=1, Metadata=[m])
-        if p == "/library/metadata/50": return mc(Metadata=[m])
+        if p == "/library/metadata/50": return mc(Metadata=[dict(m, librarySectionID=1, rating=8.1, Genre=[{"tag": "Drama"}], Director=[{"tag": "D. One"}], Role=[{"id": 12, "tag": "Ann Actor", "role": "Captain", "thumb": "https://people/1.jpg"}],
+                                                                    **({"Marker": [{"type": "intro", "startTimeOffset": 10000, "endTimeOffset": 40000}, {"type": "commercial", "startTimeOffset": 1, "endTimeOffset": 2}]} if q.get("includeMarkers") else {}))])
+        show = {"ratingKey": "60", "type": "show", "title": "Long Road", "leafCount": 3, "viewedLeafCount": 1, "viewCount": 5}
+        if p in ("/hubs", "/hubs/sections/1"): return mc(Hub=[{"hubIdentifier": "home.continue", "title": "Continue Watching", "Metadata": [m]}, {"hubIdentifier": "home.ondeck", "title": "On Deck", "Metadata": [m]},
+            {"hubIdentifier": "recent", "title": "Recently Added", "key": "/library/sections/1/all?sort=addedAt:desc", "more": True, "Metadata": [m, show]}, {"hubIdentifier": "none", "title": "Empty"}])
+        if p == "/hubs/metadata/50/related": return mc(Hub=[{"hubIdentifier": "similar", "title": "Similar", "Metadata": [show]}])
+        if p == "/library/sections/1/collections": return mc(totalSize=1, Metadata=[{"ratingKey": "70", "type": "collection", "title": "Sea", "childCount": "2"}])
+        if p == "/library/collections/70/items": return mc(totalSize=1, Metadata=[m])
         if p == "/library/onDeck": return mc(Metadata=[m])
         if p == "/hubs/search": return mc(Hub=[{"type": "movie", "Metadata": [m]}, {"type": "actor", "Directory": []}])
         if p.startswith("/photo/"): return open(T + "/art.jpg", "rb").read()
-        if p in ("/identity", "/:/timeline", "/:/scrobble"): return mc()
+        if p in ("/identity", "/:/timeline", "/:/scrobble", "/:/unscrobble"): return mc()
         return (404, {})
 
 
@@ -186,7 +193,7 @@ class Media:
         self.p.wait(10)
 
     def __getattr__(self, n):
-        def call(*a, sig={"ReportProgress": "sxxs", "Browse": "suu", "Search": "su", "ContinueWatching": "u", "Recent": "u"}):
+        def call(*a, sig={"ReportProgress": "sxxs", "Browse": "suu", "Search": "su", "SearchSource": "ssu", "SetWatched": "sb", "ContinueWatching": "u", "Recent": "u"}):
             r = getattr(self.i, n)(*a, signature=sig.get(n, "s" * len(a)), timeout=40)
             return json.loads(r) if isinstance(r, str) and r[:1] in "[{" else r
         return call
@@ -374,6 +381,27 @@ class Tests(unittest.TestCase):
         CALLS.clear()
         m.ReportProgress(film["id"], 5_990_000, 6_000_000, "finished"); time.sleep(0.5)
         self.assertTrue({"/:/timeline", "/:/scrobble"} <= {c[1] for c in CALLS})
+        # What the Plex app adds.
+        root = f"src:{s['id']}"
+        rows = m.Rows(root)
+        self.assertEqual([r["id"] for r in rows], ["home.continue", "recent"])
+        self.assertEqual([i["watched"] for i in rows[1]["items"]], [False, False])  # a show with episodes left
+        self.assertEqual(m.items(rows[1]["more"])[0]["id"], film["id"])
+        self.assertEqual(len(m.Rows(lib["id"])), 2)
+        d = m.Details(film["id"])
+        self.assertEqual((d["genres"], d["directors"], d["critics"], d["cast"][0]["title"], d["related"][0]["title"]), (["Drama"], ["D. One"], 8.1, "Ann Actor", "Similar"))
+        CALLS.clear()
+        m.items(d["cast"][0]["id"]); m.items(lib["id"] + "~added~unwatched")
+        asked = [c for c in CALLS if c[1] == "/library/sections/1/all"]
+        self.assertIn("actor=12", str(asked[0]) .replace("': '", "=").replace("'", "")); self.assertIn("addedAt:desc", str(asked[1])); self.assertIn("unwatched", str(asked[1]))
+        c = m.items(lib["id"].replace(":s.movie.", ":c."))[0]
+        self.assertEqual((c["title"], c["children"], m.items(c["id"])[0]["title"]), ("Sea", 2, "Tall Ship"))
+        self.assertEqual(m.Playback(film["id"], "")["markers"], [{"kind": "intro", "start_ms": 10000, "end_ms": 40000}])
+        self.assertEqual(m.SearchSource(s["id"], "tall", 10)[0]["title"], "Tall Ship")
+        CALLS.clear()
+        m.SetWatched(film["id"], True); m.SetWatched(film["id"], False)
+        self.assertEqual([c[1] for c in CALLS if "scrobble" in c[1]], ["/:/scrobble", "/:/unscrobble"])
+        with self.assertRaises(dbus.DBusException): m.items(f"r:{s['id']}:q.//elsewhere/x")
 
     def test_08_dlna(self):
         if not shutil.which("minidlnad"): self.skipTest("minidlna is not installed")

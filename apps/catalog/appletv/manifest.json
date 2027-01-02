@@ -1,17 +1,22 @@
 {
-  "kind": "web",
+  "kind": "native",
+  "exec": [
+    "/usr/libexec/tvos/tvos-stream",
+    "appletv"
+  ],
+  "companion": "appletv-web",
   "category": "video",
-  "keymap": "web",
+  "keymap": "native",
   "preinstalled": true,
   "id": "appletv",
   "name": "Apple TV",
-  "url": "https://tv.apple.com/",
   "description": "Apple TV+ originals, films and live sport.",
-  "drm": "widevine",
   "subscription": true,
   "limitations": [
-    "Requires an Apple TV+ subscription.",
+    "Watching requires an Apple TV subscription.",
     "Apple does not say whether playback works on Linux.",
+    "Films bought or rented from Apple do not play in its web player.",
+    "Series are listed from TVmaze. Films need a free TMDB key.",
     "Not yet tested with a subscription on this TV."
   ],
   "search_url": "https://tv.apple.com/search?term={query}",

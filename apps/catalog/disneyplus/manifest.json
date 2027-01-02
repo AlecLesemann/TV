@@ -1,17 +1,21 @@
 {
-  "kind": "web",
+  "kind": "native",
+  "exec": [
+    "/usr/libexec/tvos/tvos-stream",
+    "disneyplus"
+  ],
+  "companion": "disneyplus-web",
   "category": "video",
-  "keymap": "web",
+  "keymap": "native",
   "preinstalled": true,
   "id": "disneyplus",
   "name": "Disney+",
-  "url": "https://www.disneyplus.com/",
   "description": "Disney, Pixar, Marvel, Star Wars and National Geographic.",
-  "drm": "widevine",
   "subscription": true,
   "limitations": [
-    "Requires a Disney+ subscription.",
+    "Watching requires a Disney+ subscription.",
     "Low resolution on this device, about 480p according to viewers.",
+    "Series are listed from TVmaze. Films need a free TMDB key.",
     "Not yet tested with a subscription on this TV."
   ],
   "icon": "icon.svg",

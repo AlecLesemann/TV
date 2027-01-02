@@ -1,0 +1,17 @@
+{
+  "kind": "web",
+  "category": "video",
+  "keymap": "web",
+  "preinstalled": true,
+  "removable": false,
+  "hidden": true,
+  "id": "disneyplus-web",
+  "name": "Disney+",
+  "url": "https://www.disneyplus.com/",
+  "description": "The website of Disney+, where its titles play. Opened by the app Disney+ only.",
+  "drm": "widevine",
+  "subscription": true,
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "color": "#123a8c"
+}

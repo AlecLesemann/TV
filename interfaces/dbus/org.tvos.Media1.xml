@@ -54,12 +54,37 @@
       <arg name="id" type="s" direction="in"/>
       <arg name="item" type="s" direction="out"/>
     </method>
-    <!-- For the player: {"item", "url", "headers", "subtitles":[{"url","title","language"}], "queue":[ids], "index", "warning", "converting"}.
+    <!-- For the player: {"item", "url", "headers", "subtitles":[{"url","title","language"}], "queue":[ids], "index", "warning", "converting",
+         "markers":[{"kind":"intro|credits","start_ms","end_ms"}]}.
          parent is the list it was opened from, or empty. The url and headers can contain credentials: do not log or store them. -->
     <method name="Playback">
       <arg name="id" type="s" direction="in"/>
       <arg name="parent" type="s" direction="in"/>
       <arg name="playback" type="s" direction="out"/>
+    </method>
+    <!-- Start page of a Plex server ("src:ID") or of one of its libraries (the library's id). JSON:
+         [{"id","title","more","items":[schema/media-item.json]}]; "more", when there, can be browsed for the whole list. -->
+    <method name="Rows">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="rows" type="s" direction="out"/>
+    </method>
+    <!-- Film or show on a Plex server. JSON: {"item","tagline","studio","genres","directors","critics","audience","seasons",
+         "cast":[items of kind person],"next":item,"related":[rows]}. -->
+    <method name="Details">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="details" type="s" direction="out"/>
+    </method>
+    <!-- For the active profile. On a server of the profile's own account, there. Shows and seasons too, on Plex. -->
+    <method name="SetWatched">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="watched" type="b" direction="in"/>
+    </method>
+    <!-- In one media server only. JSON array of schema/media-item.json. -->
+    <method name="SearchSource">
+      <arg name="source" type="s" direction="in"/>
+      <arg name="query" type="s" direction="in"/>
+      <arg name="limit" type="u" direction="in"/>
+      <arg name="items" type="s" direction="out"/>
     </method>
     <!-- Removes an item from the active profile's history. -->
     <method name="Forget">

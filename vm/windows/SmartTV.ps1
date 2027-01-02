@@ -44,16 +44,11 @@ public static class TvWin {
   public static string Monitor(string display) { var d = new DD(); d.cb = Marshal.SizeOf(d); return EnumDisplayDevices(display, 0, ref d, 1) ? d.Id : ""; }
 }
 
-// While the TV is on: the mouse can't enter its screen, other windows that land there go back to the main screen, and the
+// While the TV is on: the mouse is sent back from its screen, other windows that land there go back to the main screen, and the
 // TV's own window stays out of the taskbar and Alt+Tab. All of it ends with this process.
 public static class TvGuard {
-  delegate IntPtr Hook(int code, IntPtr w, IntPtr l);
   delegate bool Each(IntPtr h, IntPtr l);
   [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
-  [DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int id, Hook f, IntPtr mod, uint thread);
-  [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h);
-  [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
-  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);
   [DllImport("user32.dll")] static extern bool EnumWindows(Each f, IntPtr l);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
@@ -69,27 +64,26 @@ public static class TvGuard {
 
   [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
   [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
-  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint from, uint to, bool on);
-  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
 
   // Typing stays with Windows: when the TV's window gets the keyboard, it goes back to the window that had it before.
   static IntPtr last;
   static void KeepFocus() {
     IntPtr now = TvWin.GetForegroundWindow(); if (now == IntPtr.Zero) return;
-    uint pid, thread = GetWindowThreadProcessId(now, out pid);
+    uint pid; GetWindowThreadProcessId(now, out pid);
     if (pid != vm.Id) { last = now; return; }
     if (paused || now != tv) return;                  // VirtualBox's own questions may be answered
-    uint me = GetCurrentThreadId(); AttachThreadInput(me, thread, true);
     TvWin.SetForegroundWindow(last != IntPtr.Zero && IsWindow(last) && IsWindowVisible(last) ? last : GetShellWindow());
-    AttachThreadInput(me, thread, false);
   }
-  static string model, title; static Rectangle screen; static bool present, paused; static IntPtr hook, tv; static Hook keep; static Process vm; static NotifyIcon icon;
+  static string model, title; static Rectangle screen; static bool present, paused; static IntPtr tv; static Process vm; static NotifyIcon icon;
 
   static Screen Find() { foreach (Screen s in Screen.AllScreens) if (TvWin.Model(s.DeviceName) == model) return s; return null; }
-  static IntPtr OnMouse(int code, IntPtr w, IntPtr l) {
-    // A move onto the TV is dropped, so the pointer stops at the edge.
-    if (code >= 0 && (int)w == 0x200 && present && !paused && screen.Contains(Marshal.ReadInt32(l), Marshal.ReadInt32(l, 4))) return (IntPtr)1;
-    return CallNextHookEx(hook, code, w, l);
+  // Nothing is ever blocked, so the mouse can't get stuck: a pointer that went onto the TV is put back at the nearest spot of
+  // the main screen.
+  static void KeepPointer() {
+    if (!present || paused || Screen.PrimaryScreen.Bounds == screen) return;
+    Point p = Cursor.Position; if (!screen.Contains(p)) return;
+    Rectangle m = Screen.PrimaryScreen.Bounds;
+    Cursor.Position = new Point(Math.Max(m.Left + 2, Math.Min(p.X, m.Right - 3)), Math.Max(m.Top + 2, Math.Min(p.Y, m.Bottom - 3)));
   }
   static string ClassOf(IntPtr h) { var b = new StringBuilder(128); GetClassName(h, b, 128); return b.ToString(); }
   static void Look() {
@@ -131,10 +125,10 @@ public static class TvGuard {
     m.Items.Add("Choose screen and remote").Click += delegate { Process.Start("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\" choose"); };
     m.Items.Add("Turn the TV off (confirm on the TV)").Click += delegate { Process.Start("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\" stop"); };
     icon.ContextMenuStrip = m;
-    keep = OnMouse; hook = SetWindowsHookEx(14, keep, GetModuleHandle(null), 0);
     var t = new Timer(); t.Interval = 400; t.Tick += delegate { if (vm.HasExited) { t.Stop(); Application.Exit(); } else try { Look(); KeepFocus(); } catch { } }; t.Start();
+    var q = new Timer(); q.Interval = 30; q.Tick += delegate { try { KeepPointer(); } catch { } }; q.Start();
     Application.Run();
-    UnhookWindowsHookEx(hook); icon.Visible = false; icon.Dispose();
+    icon.Visible = false; icon.Dispose();
   }
 }
 '@
@@ -247,6 +241,7 @@ function Start-TV {
     VBox setextradata $tv GUI/VirtualScreenToHostScreen0 $target.Index
     VBox setextradata $tv GUI/LastNormalWindowPosition "$($target.Bounds.X + 60),$($target.Bounds.Y + 60),1280,720"
     VBox setextradata $tv GUI/ShowMiniToolBar false
+    VBox setextradata global GUI/Input/AutoCapture false      # a click on the TV must not catch the PC's mouse and keyboard
     # Without these two, VirtualBox asks a question on the TV before it fills the screen.
     VBox getextradata global GUI/SuppressMessages
     $quiet = @(if ("$out" -match 'Value:\s*(\S+)') { $Matches[1].Split(',') }) + 'confirmGoingFullscreen', 'remindAboutAutoCapture', 'remindAboutMouseIntegration' | Select-Object -Unique

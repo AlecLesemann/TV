@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Walks through the YouTube app with remote keys on a headless screen, against stand-ins for YouTube and appd.
 Run in the builder after a build; needs the packages of apps/player/tests/tv.py. Pictures go to $OUT."""
-import json, os, sys, tempfile, time, urllib.request
+import json, os, re, sys, tempfile, time, urllib.error, urllib.request
 ROOT = os.path.abspath(os.path.dirname(os.path.abspath(__file__)) + "/../../../..")
 sys.path[:0] = [ROOT + "/apps/player/tests"]
 import dbus.service, tv, fake_youtube
@@ -29,8 +29,13 @@ def launched(): return t.wait(lambda: t.apps.launched, "a launch") and t.apps.la
 
 t.start("youtube", {}); expect("Type it here"); t.shot("yt-1-setup")
 t.keys("ok"); time.sleep(.5); t.shot("yt-2-typing"); t.keys("back"); expect("Type it here")
-t.app.kill(); t.app.wait()
-json.dump({"id": "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com", "secret": "not-a-real-secret-0123456789"}, open(t.dir + "/state/youtube-client.json", "w"))
+# The form on the home network: the sender must get its answer, although taking the values closes the form.
+form = "http://127.0.0.1:47801" + re.findall(r"trace setup (/\w+)", t.log("youtube"))[-1]
+def submit(secret): return urllib.request.urlopen(urllib.request.Request(form, json.dumps({"id": "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com", "secret": secret}).encode()), timeout=5).status
+try: submit("PASTE-THE-CLIENT-SECRET-HERE"); raise AssertionError("took the placeholder")
+except urllib.error.HTTPError as e: assert e.code == 400, e
+assert submit("not-a-real-secret-0123456789") == 200
+expect("New code"); t.app.kill(); t.app.wait()
 t.start("youtube", {}); expect("New code"); t.shot("yt-3-signin", 1.5)
 fake_youtube.Fake.approved = True
 t.wait(lambda: "TubeCard" in focus(), "home", 10); t.shot("yt-4-home", 1.5)

@@ -5,7 +5,10 @@
 #include <QJsonObject>
 #include <QNetworkInterface>
 #include <QRandomGenerator>
+#include <QTimer>
 #include <QtQml/qqmlregistration.h>
+#include <memory>
+#include <utility>
 
 // While `active`, a form on the home network for giving the TV its Google API client, which nobody should have to type
 // with a remote. The address has a random part that only someone looking at the TV knows.
@@ -28,6 +31,7 @@ public:
             m_wrong = 0;
             for (int i = 0; i < 5; i++) m_code += "abcdefghjkmnpqrstuvwxyz23456789"[QRandomGenerator::system()->bounded(31)];
             if (!m_server.listen(QHostAddress::AnyIPv4, 47801)) qWarning("setup link: %s", qPrintable(m_server.errorString()));
+            if (qEnvironmentVariableIsSet("TVOS_TRACE")) qInfo("trace setup /%s", m_code.constData()); // for the tests
         } else m_server.close();
         emit activeChanged();
     }
@@ -60,7 +64,11 @@ private:
         const QString id = o.value(QLatin1String("id")).toString().trimmed(), secret = o.value(QLatin1String("secret")).toString().trimmed();
         const bool good = r.method == "POST" && Store::goodClient(id, secret);
         HttpServer::reply(s, good ? 200 : 400, "text/plain", {});
-        if (good) emit received(id, secret);
+        if (!good) return;
+        // Taking the values closes this page of the app and the server with it, so let the answer leave first.
+        const auto tell = [this, told = std::make_shared<bool>(false), id, secret] { if (!std::exchange(*told, true)) emit received(id, secret); };
+        connect(s, &QTcpSocket::disconnected, this, tell, Qt::QueuedConnection);
+        QTimer::singleShot(2000, this, tell);
     }
     HttpServer m_server;
     QByteArray m_code;

@@ -59,18 +59,6 @@ web = {"kind": "web", "category": "video", "keymap": "web", "preinstalled": True
 APPS = [
     dict(web, id="youtube-web", name="YouTube website", preinstalled=False, url="https://www.youtube.com/", description="The YouTube website in a browser, for videos that only play there.",
          limitations=["Works without signing in. Sign in for subscriptions and history.", "Purchased films may play in lower quality in a browser."], colors=("#c4161c", "#5c0508", "#ffffff")),
-    dict(web, id="netflix", name="Netflix", url="https://www.netflix.com/", description="Series, films, documentaries and live events.",
-         drm="widevine", subscription=True, limitations=["Requires a Netflix subscription.", "Up to 1080p. Netflix does not officially support Linux.", UNTESTED],
-         search_url="https://www.netflix.com/search?q={query}", colors=("#2a0a0d", "#0a0203", "#e50914")),
-    dict(web, id="primevideo", name="Prime Video", url="https://www.primevideo.com/", description="Amazon Originals, films, series and channels.",
-         drm="widevine", subscription=True, limitations=["Requires an Amazon Prime or Prime Video subscription.", "Standard definition on this device: Amazon limits quality on Linux.", UNTESTED],
-         search_url="https://www.primevideo.com/search?phrase={query}", colors=("#1a98ff", "#0b3f82", "#ffffff")),
-    dict(web, id="disneyplus", name="Disney+", url="https://www.disneyplus.com/", description="Disney, Pixar, Marvel, Star Wars and National Geographic.",
-         drm="widevine", subscription=True, limitations=["Requires a Disney+ subscription.", "Low resolution on this device, about 480p according to viewers.", UNTESTED],
-         colors=("#123a8c", "#050f33", "#ffffff")),
-    dict(web, id="appletv", name="Apple TV", url="https://tv.apple.com/", description="Apple TV+ originals, films and live sport.",
-         drm="widevine", subscription=True, limitations=["Requires an Apple TV+ subscription.", "Apple does not say whether playback works on Linux.", UNTESTED],
-         search_url="https://tv.apple.com/search?term={query}", colors=("#3a3d45", "#08090b", "#ffffff")),
     dict(web, id="crave", name="Crave", url="https://www.crave.ca/", description="HBO, Showtime and Canadian series and films.",
          drm="widevine", subscription=True, preinstalled=False, limitations=["Requires a Crave subscription.", "Videos probably do not play: Crave says its protected video usually does not work on Linux."],
          colors=("#0a7fb8", "#04304a", "#ffffff")),
@@ -92,7 +80,8 @@ APPS = [
          limitations=["Streaming apps do not open without it."], colors=("#2b3a55", "#0c111c", "#ffffff")),
 ]
 logos = json.loads((pathlib.Path(__file__).parent / "logos.json").read_text())
-# apps/youtube and apps/spotify (native) and apps/catalog/youtube-player are kept by hand.
+# Kept by hand: apps/youtube, apps/spotify, apps/catalog/youtube-player, and Netflix, Prime Video, Apple TV and Disney+ with their -web halves
+# (apps/stream).
 for app in APPS:
     d = ROOT / app["id"]
     d.mkdir(parents=True, exist_ok=True)

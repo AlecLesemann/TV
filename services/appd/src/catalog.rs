@@ -45,6 +45,8 @@ pub struct Manifest {
     #[serde(default)] pub preinstalled: bool,
     #[serde(default = "yes")] pub removable: bool,
     #[serde(default)] pub hidden: bool,
+    /// The hidden web app that a native app plays its titles in.
+    #[serde(default)] pub companion: String,
     #[serde(default)] pub search_url: String,
     #[serde(default)] pub logo: Option<Logo>,
     /// The manifest as written, passed through to clients.
@@ -149,7 +151,9 @@ mod tests {
         for m in apps.values() {
             assert!(m.icon_path().is_some() && m.banner_path().is_some(), "{} needs an icon and a banner", m.id);
             assert!(!m.description.is_empty());
-            assert!(m.search_url.is_empty() || (m.search_url.contains("{query}") && m.owns_url(&m.search_url)), "{}", m.id);
+            let site = apps.get(&m.companion).unwrap_or(m);
+            assert!(m.companion.is_empty() || (site.id == m.companion && site.hidden && site.kind == Kind::Web), "{}", m.id);
+            assert!(m.search_url.is_empty() || (m.search_url.contains("{query}") && site.owns_url(&m.search_url)), "{}", m.id);
         }
     }
 }

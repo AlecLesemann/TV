@@ -1,17 +1,21 @@
 {
-  "kind": "web",
+  "kind": "native",
+  "exec": [
+    "/usr/libexec/tvos/tvos-stream",
+    "netflix"
+  ],
+  "companion": "netflix-web",
   "category": "video",
-  "keymap": "web",
+  "keymap": "native",
   "preinstalled": true,
   "id": "netflix",
   "name": "Netflix",
-  "url": "https://www.netflix.com/",
   "description": "Series, films, documentaries and live events.",
-  "drm": "widevine",
   "subscription": true,
   "limitations": [
-    "Requires a Netflix subscription.",
+    "Watching requires a Netflix subscription.",
     "Up to 1080p. Netflix does not officially support Linux.",
+    "Series are listed from TVmaze. Films need a free TMDB key.",
     "Not yet tested with a subscription on this TV."
   ],
   "search_url": "https://www.netflix.com/search?q={query}",

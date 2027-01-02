@@ -125,9 +125,30 @@ pub fn remove_data(profiles: &Path, app: &str) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Gives the browser profiles of one app to another that has none yet, and leaves the first app's other files.
+pub fn move_browser(profiles: &Path, from: &str, to: &str) {
+    for p in std::fs::read_dir(profiles).into_iter().flatten().flatten() {
+        let (old, new) = (p.path().join("apps").join(from).join("chrome"), p.path().join("apps").join(to));
+        if !old.is_dir() || new.exists() { continue; }
+        if let Err(e) = std::fs::create_dir_all(&new).and_then(|()| std::fs::rename(&old, new.join("chrome"))) { eprintln!("moving {}: {e}", old.display()); }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn browser_profiles_move_once() {
+        let d = std::env::temp_dir().join(format!("tvos-move-{}", std::process::id()));
+        let apps = d.join("default/apps");
+        std::fs::create_dir_all(apps.join("a/chrome/Default")).unwrap();
+        move_browser(&d, "a", "a-web");
+        assert!(apps.join("a-web/chrome/Default").is_dir() && !apps.join("a/chrome").exists());
+        std::fs::create_dir_all(apps.join("a/chrome/Other")).unwrap();
+        move_browser(&d, "a", "a-web");
+        assert!(!apps.join("a-web/chrome/Other").exists());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
     #[test]
     fn progress_lines() {
         assert_eq!(progress("42 Downloading Google Chrome"), Some((42, "Downloading Google Chrome".into())));

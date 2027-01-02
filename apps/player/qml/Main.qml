@@ -7,6 +7,7 @@ import TV.Player
 TvWindow {
     id: root
     color: "black"
+    Binding { target: Theme; property: "overPictures"; value: true }
     title: "Player"
     property var playback: null            // Media1.Playback
     readonly property var item: playback ? playback.item : null

@@ -7,7 +7,7 @@ file(GLOB _dbus_xml CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/interfaces/dbus/*.xml)
 
 # Source properties must be set before the modules that use them.
 file(GLOB _ui_qml RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS tv/*.qml)
-file(GLOB _ui_fonts RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} tv/fonts/*.ttf)
+file(GLOB _ui_fonts RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} tv/fonts/*.ttf tv/fonts/*.otf)
 foreach(f ${_ui_qml} ${_ui_fonts} tv/icons.js tv/focus.js system/Clock.qml system/Settings.qml)
     string(REGEX REPLACE "^(tv|system)/" "" _alias ${f})
     set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${_alias})

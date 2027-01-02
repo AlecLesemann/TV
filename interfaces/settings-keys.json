@@ -89,7 +89,21 @@
     "enum": [
       "clock",
       "photos",
-      "art"
+      "art",
+      "lights",
+      "stars",
+      "mountains",
+      "ocean",
+      "snow",
+      "fire",
+      "letters",
+      "logo",
+      "flip",
+      "hands",
+      "words",
+      "bubbles",
+      "potd",
+      "mix"
     ]
   },
   "weather.place": {
@@ -194,5 +208,195 @@
     "type": "boolean",
     "default": false,
     "scope": "system"
+  },
+  "look.design": {
+    "type": "string",
+    "default": "aurora",
+    "scope": "profile",
+    "enum": [
+      "aurora",
+      "midnight",
+      "daylight",
+      "cinema",
+      "neon",
+      "retro",
+      "forest"
+    ]
+  },
+  "look.night_design": {
+    "type": "string",
+    "default": "same",
+    "scope": "profile",
+    "enum": [
+      "same",
+      "aurora",
+      "midnight",
+      "daylight",
+      "cinema",
+      "neon",
+      "retro",
+      "forest"
+    ]
+  },
+  "look.night_from": {
+    "type": "integer",
+    "default": 20,
+    "scope": "profile",
+    "min": 0,
+    "max": 23
+  },
+  "look.night_until": {
+    "type": "integer",
+    "default": 7,
+    "scope": "profile",
+    "min": 0,
+    "max": 23
+  },
+  "look.layout": {
+    "type": "string",
+    "default": "featured",
+    "scope": "profile",
+    "enum": [
+      "featured",
+      "apps",
+      "wall",
+      "clock"
+    ]
+  },
+  "look.accent": {
+    "type": "string",
+    "default": "auto",
+    "scope": "profile"
+  },
+  "look.tiles": {
+    "type": "string",
+    "default": "normal",
+    "scope": "profile",
+    "enum": [
+      "small",
+      "normal",
+      "large"
+    ]
+  },
+  "look.corners": {
+    "type": "string",
+    "default": "auto",
+    "scope": "profile",
+    "enum": [
+      "auto",
+      "round",
+      "soft",
+      "square"
+    ]
+  },
+  "look.highlight": {
+    "type": "string",
+    "default": "auto",
+    "scope": "profile",
+    "enum": [
+      "auto",
+      "filled",
+      "outline",
+      "glow"
+    ]
+  },
+  "look.letters": {
+    "type": "string",
+    "default": "auto",
+    "scope": "profile",
+    "enum": [
+      "auto",
+      "manrope",
+      "inter",
+      "serif",
+      "typewriter"
+    ]
+  },
+  "background.kind": {
+    "type": "string",
+    "default": "design",
+    "scope": "profile",
+    "enum": [
+      "design",
+      "scene",
+      "color",
+      "blend",
+      "photo",
+      "potd"
+    ]
+  },
+  "background.scene": {
+    "type": "string",
+    "default": "mountains",
+    "scope": "profile",
+    "enum": [
+      "mountains",
+      "dunes",
+      "ocean",
+      "stars",
+      "lights",
+      "city",
+      "hills",
+      "waves"
+    ]
+  },
+  "background.time": {
+    "type": "string",
+    "default": "auto",
+    "scope": "profile",
+    "enum": [
+      "auto",
+      "sunrise",
+      "day",
+      "sunset",
+      "night"
+    ]
+  },
+  "background.daily": {
+    "type": "boolean",
+    "default": false,
+    "scope": "profile"
+  },
+  "background.color": {
+    "type": "string",
+    "default": "#101a33",
+    "scope": "profile"
+  },
+  "background.blend": {
+    "type": "string",
+    "default": "dusk",
+    "scope": "profile"
+  },
+  "background.photo": {
+    "type": "string",
+    "default": "",
+    "scope": "profile"
+  },
+  "background.brightness": {
+    "type": "integer",
+    "default": 60,
+    "scope": "profile",
+    "min": 20,
+    "max": 100
+  },
+  "screensaver.clock": {
+    "type": "boolean",
+    "default": true,
+    "scope": "profile"
+  },
+  "screensaver.dim_at_night": {
+    "type": "boolean",
+    "default": false,
+    "scope": "profile"
+  },
+  "home.hidden_rows": {
+    "type": "array",
+    "default": [],
+    "scope": "profile"
+  },
+  "home.hidden_apps": {
+    "type": "array",
+    "default": [],
+    "scope": "profile"
   }
 }

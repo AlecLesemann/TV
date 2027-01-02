@@ -6,7 +6,7 @@ Rectangle {
     property color fill: Theme.accent
     implicitHeight: 8
     radius: height / 2
-    color: "#59ffffff"
+    color: Theme.track
     Rectangle {
         height: parent.height
         radius: parent.radius

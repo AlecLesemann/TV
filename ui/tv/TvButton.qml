@@ -9,7 +9,7 @@ Focusable {
     property bool danger: false
     property bool checked: false
     property bool busy: false
-    readonly property color ink: focused ? (danger ? "#b3202a" : Theme.focusText) : danger ? Theme.danger : Theme.text
+    readonly property color ink: focused ? (danger ? Theme.focusDanger : Theme.focusText) : danger ? Theme.danger : Theme.text
     implicitHeight: Math.max(72, Theme.body * 2.4)
     implicitWidth: text ? row.implicitWidth + 64 : implicitHeight
     opacity: enabled ? 1 : 0.4
@@ -19,18 +19,12 @@ Focusable {
 
     Rectangle {
         anchors.fill: parent
-        radius: height / 2
+        radius: Theme.pill(height)
         color: root.primary || root.checked ? Theme.surfaceStrong : Theme.surface
         border.width: Theme.highContrast ? 2 : 0
         border.color: Theme.line
     }
-    Rectangle {
-        anchors.fill: parent
-        radius: height / 2
-        color: Theme.focusFill
-        opacity: root.focused ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.fast } }
-    }
+    FocusFill { shown: root.focused; radius: Theme.pill(height) }
     Row {
         id: row
         anchors.centerIn: parent

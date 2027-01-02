@@ -3,16 +3,20 @@ import QtQuick
 // Full-screen background that follows the content: tinted light, or artwork fading into the page.
 Item {
     id: root
-    property color tint: "#24407a"
+    property color tint: Theme.glow
     property string image                 // file: or https: URL; empty for light only
     property real dimming: 0              // 0 to 1, for pages with much text
 
+    property bool artOnly: false          // something else already fills the background
     // Kept in a texture and redrawn only while the tint changes, so scrolling over it costs one copy.
     ShaderEffect {
         anchors.fill: parent
+        visible: !root.artOnly
         layer.enabled: true
         property color base: Theme.bg
-        property color tint: Theme.highContrast ? Theme.bg : root.tint
+        // On a light page a deep colour would look like a stain, so it is mixed with white first.
+        property color tint: Theme.highContrast ? Theme.bg : Theme.light ? Theme.blend(Theme.mood(root.tint), Qt.color("#ffffff"), 0.5) : Theme.mood(root.tint)
+        property real shade: Theme.light ? 0.06 : 0.45
         property color tint2: Qt.hsla((tint.hslHue + 0.92) % 1, tint.hslSaturation, tint.hslLightness * 0.8, 1)
         property real strength: 0.62 * (1 - root.dimming * 0.6)
         property real aspect: width / Math.max(1, height)

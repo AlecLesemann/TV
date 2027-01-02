@@ -45,7 +45,7 @@ FocusScope {
 
     Backdrop {
         anchors.fill: parent
-        tint: root.here ? Theme.colorFor(root.here.title) : "#24407a"
+        tint: root.here ? Theme.colorFor(root.here.title) : Theme.glow
         image: root.here && root.here.kind !== "photo" ? root.here.backdrop || "" : ""
         dimming: 0.35
     }

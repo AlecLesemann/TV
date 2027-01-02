@@ -44,7 +44,7 @@ bool ShellService::firstStart() const
 
 void ShellService::ShowOverlay(const QString &name)
 {
-    static const QStringList known{u"quick-settings"_s, u"search"_s, u"power"_s, u"profiles"_s};
+    static const QStringList known{u"quick-settings"_s, u"search"_s, u"power"_s, u"profiles"_s, u"screensaver"_s};
     if (!known.contains(name)) {
         sendErrorReply(u"org.tvos.Error.InvalidArgument"_s, u"Unknown overlay: "_s + name);
         return;

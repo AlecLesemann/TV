@@ -71,6 +71,10 @@ Item {
         if (app.installed) add("Open", "play", () => Tv.open(app.id))
         if (app.state === "running") add("Close app", "x", () => Tv.closeApp(app.id))
         if (app.installed && canMove) add("Move", "arrows-left-right", () => root.moveRequested(app.id))
+        if (app.installed && canMove) add("Hide from Home", "eye-slash", () => {
+            Settings.set("home.hidden_apps", Tv.hiddenApps.concat([app.id]))
+            Tv.toast(app.name + " is still on the Apps page", "eye-slash")
+        })
         if (app.update_available) add("Update", "arrow-clockwise", () => Tv.update(app.id))
         add("Details", "info", () => root.details(app))
         if (app.installed && app.removable !== false) add("Remove", "trash", () => remove(app), {danger: true})

@@ -7,7 +7,6 @@ SettingsPage {
     id: page
     title: "Power and screensaver"
     readonly property var actions: [["menu", "Ask what to do"], ["sleep", "Sleep"], ["off", "Turn off"]]
-    readonly property var styles: [["clock", "Clock"], ["photos", "My photos"], ["art", "Moving art"]]
     readonly property int timer: App.power.props.SleepTimer || 0
     readonly property var place: Settings.values["weather.place"] || []
     // Tests point this at a stand-in.
@@ -56,6 +55,7 @@ SettingsPage {
             else if (o) App.power.call("SetSleepTimer", [o.m], (r, e) => { if (e) App.report(r, e); else App.toast(o.m ? "Sleeping in " + o.text : "Sleep timer off", "timer") })
         })
     }
+    Saver { id: known; visible: false; style: "clock" }          // for its list of styles
     Heading { text: "Screensaver" }
     Line { icon: "image"; kind: "toggle"; title: "Screensaver"; description: "Protects the screen from burn-in"; checked: Settings.values["screensaver.enabled"] === true; onToggled: next => Settings.set("screensaver.enabled", next) }
     Line {
@@ -69,8 +69,9 @@ SettingsPage {
         enabled: Settings.values["screensaver.enabled"] === true
         icon: "images"
         title: "Show"
-        value: (page.styles.find(a => a[0] === Settings.values["screensaver.style"]) || page.styles[0])[1]
-        onActivated: App.choose("Show", page.styles.map(a => ({text: a[1], v: a[0]})), page.styles.findIndex(a => a[0] === Settings.values["screensaver.style"]), (i, o) => { if (o) Settings.set("screensaver.style", o.v) })
+        value: (known.styles.find(a => a[0] === Settings.values["screensaver.style"]) || known.styles[0])[1]
+        onActivated: App.stack.push(saver)
+        Component { id: saver; SaverPage {} }
     }
     Line {
         enabled: Settings.values["screensaver.enabled"] === true

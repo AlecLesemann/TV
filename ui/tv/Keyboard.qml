@@ -101,7 +101,9 @@ FocusScope {
         property string icon
         readonly property bool here: root.activeFocus && root.row === r && root.col === c
         height: root.keySize
-        radius: 14
+        radius: Math.min(14, Theme.radius)
+        border.width: here ? Theme.focusBorder : 0
+        border.color: Theme.ringColor
         color: here ? Theme.focusFill : Theme.surface
         scale: here ? 1.08 : 1
         z: here ? 1 : 0

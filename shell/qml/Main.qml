@@ -8,11 +8,19 @@ TvWindow {
     readonly property bool setupNeeded: Settings.loaded && Settings.values["system.setup_complete"] === false
     property bool started: false
 
+    Loader {
+        id: own
+        anchors.fill: parent
+        anchors.margins: window.inset < 1 ? -200 : 0
+        active: (Settings.values["background.kind"] || "design") !== "design" && !Theme.highContrast
+        sourceComponent: Background { dimming: backdrop.dimming }
+    }
     Backdrop {
         id: backdrop
+        artOnly: own.active
         anchors.fill: parent
         anchors.margins: -200
-        tint: stack.current && stack.current.page && stack.current.page.tint || "#24407a"
+        tint: stack.current && stack.current.page && stack.current.page.tint || Theme.glow
         image: stack.current && stack.current.page && stack.current.page.backdropImage || ""
         dimming: stack.current && stack.current.page && stack.current.page.dimming || 0
     }

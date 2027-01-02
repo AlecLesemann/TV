@@ -14,6 +14,7 @@ QtObject {
     property string foreground: ""              // "" is the shell
     property string launching: ""               // id shown on the launch screen
     readonly property var visibleApps: apps.filter(a => !a.hidden && a.kind !== "runtime" && a.allowed !== false && allowed(a.id))
+    readonly property var hiddenApps: Settings.values["home.hidden_apps"] || []   // off the home screen, still on the Apps page and in search
     readonly property var installed: ordered(visibleApps.filter(a => a.installed))
     readonly property var available: visibleApps.filter(a => !a.installed)
     readonly property var running: visibleApps.filter(a => a.state === "running" || a.state === "starting")
@@ -22,6 +23,8 @@ QtObject {
     signal openRequested(var app, var options)   // needs a question first; the main window asks it
     signal launchFailed(string id, string name, string reason)
     signal toast(string message, string icon)
+
+    readonly property var homeApps: installed.filter(a => hiddenApps.indexOf(a.id) < 0)
 
     function app(id) { return apps.find(a => a.id === id) || null }
     function allowed(id) {

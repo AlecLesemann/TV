@@ -31,7 +31,7 @@ FocusScope {
                 out.push({eyebrow: "Get the app", title: a.name, app: a, tint: a.color || Theme.colorFor(a.name), backdrop: "",
                           text: a.description || "", action: "Install", icon: "download-simple"})
         if (!out.length)
-            out.push({eyebrow: Clock.date, title: Tv.profile ? "Hello, " + Tv.profile.name : "Welcome", tint: "#24407a", backdrop: "",
+            out.push({eyebrow: Clock.date, title: Tv.profile ? "Hello, " + Tv.profile.name : "Welcome", tint: Theme.glow, backdrop: "",
                       text: "Your apps and media appear here.", action: "Browse apps", icon: "squares-four"})
         return out
     }
@@ -129,7 +129,7 @@ FocusScope {
                 width: index === root.index ? 40 : 12
                 height: 12
                 radius: 6
-                color: index === root.index ? Theme.text : "#59ffffff"
+                color: index === root.index ? Theme.text : Theme.track
                 Behavior on width { NumberAnimation { duration: Theme.normal } }
             }
         }

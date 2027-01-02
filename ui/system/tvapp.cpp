@@ -122,9 +122,9 @@ int tv::run(int argc, char **argv, const QString &uri, const QString &type, cons
     app.setDesktopFileName(options.appId);
     app.setQuitOnLastWindowClosed(options.quitOnLastWindowClosed);
 
-    for (const char *file : {"Manrope-Medium", "Manrope-SemiBold", "Manrope-Bold", "Manrope-ExtraBold",
-                             "Phosphor-Bold", "Phosphor-Fill"}) {
-        if (QFontDatabase::addApplicationFont(u":/qt/qml/TV/UI/fonts/%1.ttf"_s.arg(QLatin1String(file))) < 0)
+    for (const char *file : {"Manrope-Medium.ttf", "Manrope-SemiBold.ttf", "Manrope-Bold.ttf", "Manrope-ExtraBold.ttf",
+                             "Phosphor-Bold.ttf", "Phosphor-Fill.ttf", "CourierPrime-Regular.otf", "CourierPrime-Bold.otf"}) {
+        if (QFontDatabase::addApplicationFont(u":/qt/qml/TV/UI/fonts/%1"_s.arg(QLatin1String(file))) < 0)
             qWarning("Could not load font %s", file);
     }
     QFont font(u"Manrope"_s);

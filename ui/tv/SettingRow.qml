@@ -25,7 +25,7 @@ Focusable {
 
     implicitWidth: ListView.view ? ListView.view.width : 960
     implicitHeight: Math.max(88, words.implicitHeight + 36)
-    readonly property color ink: focused ? (danger ? "#b3202a" : Theme.focusText) : danger ? Theme.danger : Theme.text
+    readonly property color ink: focused ? (danger ? Theme.focusDanger : Theme.focusText) : danger ? Theme.danger : Theme.text
     readonly property color inkMuted: focused ? Theme.focusTextMuted : Theme.textDim
     opacity: enabled ? 1 : 0.4
     Accessible.name: title + (value ? ", " + value : kind === "toggle" ? (checked ? ", on" : ", off") : "")
@@ -39,13 +39,7 @@ Focusable {
             moved(next)
     }
 
-    Rectangle {
-        anchors.fill: parent
-        radius: Theme.radius
-        color: Theme.focusFill
-        opacity: root.focused ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.fast } }
-    }
+    FocusFill { shown: root.focused; radius: Theme.radius }
     Icon {
         id: glyph
         visible: root.icon !== ""
@@ -85,7 +79,7 @@ Focusable {
             height: 10
             anchors.verticalCenter: parent.verticalCenter
             value: (root.number - root.from) / Math.max(0.0001, root.to - root.from)
-            color: root.focused ? "#33101420" : Theme.surfaceStrong
+            color: root.focused ? Theme.focusTrack : Theme.surfaceStrong
         }
         TvText {
             visible: text !== ""

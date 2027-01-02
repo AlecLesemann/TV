@@ -133,6 +133,11 @@ def setup_offline(tv):
 def screensaver(tv):
     tv.emit("Power1", "IdleChanged", True); tv.shot("saver", 2.2); tv.keys("ok", .5); tv.shot("saver-gone"); tv.expect("Resume"); assert not tv.calls("Apps1", "Launch")
 
+def savers(tv):
+    for style in ["lights", "stars", "mountains", "ocean", "snow", "fire", "letters", "logo", "flip", "hands", "words", "bubbles", "mix", "art"]:
+        setting(tv, "screensaver.style", style); tv.shell1("ShowOverlay", "screensaver"); tv.shot("saver-" + style, 1.5); assert tv.focus()[0] == "Screensaver", (style, tv.focus()); tv.keys("ok", .3)
+    setting(tv, "screensaver.clock", False); setting(tv, "screensaver.style", "ocean"); tv.shell1("ShowOverlay", "screensaver"); tv.shot("saver-noclock", 1); tv.keys("ok", .3); tv.expect("Resume")
+
 class Forecast(http.server.BaseHTTPRequestHandler):
     """Stands in for Open-Meteo."""
     asked = []
@@ -150,6 +155,25 @@ def weather(tv):
     for _ in range(2): tv.emit("Power1", "IdleChanged", False); tv.emit("Power1", "IdleChanged", True); tv.shot("saver-weather", 2.5); tv.keys("ok", .6)
     assert len(Forecast.asked) == 1 and "latitude=49.88&longitude=-119.49&" in Forecast.asked[0], Forecast.asked
 
+def setting(tv, key, value): tv.emit("Settings1", "Changed", key, json.dumps(value))
+def designs(tv):
+    """Every design draws the home screen, and every home layout can be walked with the arrows."""
+    for d in ["midnight", "daylight", "cinema", "neon", "retro", "forest"]:
+        setting(tv, "look.design", d); tv.shot("design-" + d, 1.2)
+    tv.keys("down down", .4); tv.shot("design-forest-row"); tv.keys("back", .6); setting(tv, "look.design", "aurora"); tv.expect("Resume")
+    setting(tv, "look.layout", "apps"); time.sleep(.6); first = tv.focus()[2]; assert first in ("Netflix", "YouTube"), first; tv.shot("layout-apps")
+    tv.keys("up"); tv.expect("Home"); tv.keys("down right", .2); assert tv.focus()[2] != first; tv.keys("back")
+    setting(tv, "look.layout", "wall"); setting(tv, "look.tiles", "large"); time.sleep(.6); tv.shot("layout-wall"); a = tv.focus()[2]
+    tv.keys("right", .3); b = tv.focus()[2]; tv.keys("down", .3); c = tv.focus()[2]; assert len({a, b, c}) == 3, (a, b, c); tv.keys("down down", .4); tv.shot("layout-wall-down")
+    tv.keys("back", .4); setting(tv, "look.tiles", "normal")
+    setting(tv, "look.layout", "clock"); time.sleep(.6); tv.shot("layout-clock"); tv.keys("down", .4); tv.keys("up up", .3); tv.expect("Home")
+    setting(tv, "home.hidden_rows", ["watching", "discover"]); setting(tv, "look.layout", "featured"); time.sleep(.5); tv.expect("Resume"); tv.keys("down", .4); assert tv.focus()[2] in ("Netflix", "YouTube"), tv.focus()
+def backgrounds(tv):
+    setting(tv, "background.kind", "scene")
+    for scene, when in [("mountains", "sunset"), ("mountains", "day"), ("mountains", "night"), ("dunes", "sunset"), ("dunes", "day"), ("ocean", "sunset"), ("ocean", "day"), ("stars", "night"), ("lights", "night"),
+                        ("city", "night"), ("city", "sunset"), ("hills", "day"), ("hills", "sunrise"), ("waves", "day"), ("waves", "sunset")]:
+        setting(tv, "background.scene", scene); setting(tv, "background.time", when); tv.shot(f"bg-{scene}-{when}", .7)
+    setting(tv, "background.kind", "blend"); tv.shot("bg-blend"); setting(tv, "background.kind", "color"); tv.shot("bg-color")
 def sleep_after_video(tv):
     tv.shell1("ShowOverlay", "quick-settings"); time.sleep(.5); tv.keys("down down down down ok", .3)
     tv.expect("Off"); tv.shot("sleep-choices"); tv.keys("down down down down down down ok", .4); tv.expect_call("Power1", "SleepAfterVideo", True); tv.shot("sleep-chosen")
@@ -176,7 +200,7 @@ def monkey(tv):
     before = tv.focus(); tv.keys("back back back back", .4); tv.keys("down", .4); tv.keys("up", .4); assert tv.focus() != ("", "", ""), before; tv.shot("monkey")
 
 MOCK = dict(install=["--profiles", "2"], profiles=["--profiles", "3"], restart=["--profiles", "2"], setup=["--fresh"], setup_wired=["--fresh", "--wired"], setup_offline=["--fresh", "--wired"], empty=["--empty"])
-TESTS = [rows, topbar, launch, media, browser, install, move, search, quick, profiles, setup, setup_wired, setup_offline, screensaver, weather, sleep_after_video, restart, empty, monkey]
+TESTS = [rows, topbar, launch, media, browser, install, move, designs, backgrounds, search, quick, profiles, setup, setup_wired, setup_offline, screensaver, savers, weather, sleep_after_video, restart, empty, monkey]
 
 def run(test):
     start = time.time(); tv = None

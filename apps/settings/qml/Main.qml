@@ -9,6 +9,7 @@ TvWindow {
         {id: "network", name: "Network", icon: "wifi-high"},
         {id: "bluetooth", name: "Bluetooth", icon: "bluetooth"},
         {id: "display", name: "Picture", icon: "monitor"},
+        {id: "look", name: "Design and background", icon: "palette"},
         {id: "sound", name: "Sound", icon: "speaker-high"},
         {id: "remote", name: "Remote and keys", icon: "game-controller"},
         {id: "phone", name: "Phone remote", icon: "device-mobile"},
@@ -24,7 +25,7 @@ TvWindow {
         {id: "about", name: "About", icon: "info"},
     ]
     readonly property var files: ({
-        network: "NetworkPage", bluetooth: "BluetoothPage", display: "DisplayPage", sound: "SoundPage", remote: "RemotePage", phone: "PhonePage", apps: "AppsPage",
+        network: "NetworkPage", bluetooth: "BluetoothPage", display: "DisplayPage", look: "LookPage", sound: "SoundPage", remote: "RemotePage", phone: "PhonePage", apps: "AppsPage",
         storage: "StoragePage", profiles: "ProfilesPage", parental: "ParentalPage", accessibility: "AccessibilityPage", subtitles: "SubtitlesPage",
         power: "PowerPage", time: "TimePage", update: "UpdatePage", about: "AboutPage"})
     property string shownPage: ""
@@ -122,6 +123,8 @@ TvWindow {
                     anchors.fill: parent
                     radius: Theme.radius
                     color: item.focused ? Theme.focusFill : Theme.surfaceStrong
+                    border.width: item.focused ? Theme.focusBorder : 0
+                    border.color: Theme.ringColor
                     opacity: item.focused || item.chosen ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: Theme.fast } }
                 }
@@ -186,7 +189,7 @@ TvWindow {
         TextEntry { id: entry; onAccepted: text => { if (dialogs.onText) dialogs.onText(text) } }
         PinEntry {
             id: pinEntry
-            scrim: "#f2080a11"
+            scrim: Theme.veil
             onEntered: value => dialogs.onPin(value, (ok, message) => ok ? pinEntry.succeed() : pinEntry.fail(message || "Wrong PIN"))
             onDismissed: if (dialogs.onPinCancelled) dialogs.onPinCancelled()
         }

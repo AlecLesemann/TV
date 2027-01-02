@@ -12,18 +12,18 @@ ContentRow {
     visible: present
     width: parent ? parent.width : 0
     height: present ? implicitHeight + Theme.gapLarge : 0
-    itemHeight: 268 * 9 / 16 + 30 + Theme.caption
+    itemHeight: Theme.tile * 9 / 16 + 30 + Theme.caption
     onActiveFocusChanged: {
         if (activeFocus && currentItem) here(currentItem.modelData)
         if (!activeFocus && movingId && !flow.busy) movingId = ""
     }
     function shift(step) {
-        const ids = Tv.installed.map(a => a.id)
+        const ids = Tv.homeApps.map(a => a.id)
         const from = ids.indexOf(movingId), to = from + step
         if (from < 0 || to < 0 || to >= ids.length) return
         ids.splice(from, 1)
         ids.splice(to, 0, movingId)
-        Tv.saveOrder(ids)
+        Tv.saveOrder(ids.concat(Tv.hiddenApps))
         currentIndex = to
     }
     Connections {

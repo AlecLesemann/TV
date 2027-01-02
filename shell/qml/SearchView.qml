@@ -94,7 +94,7 @@ FocusScope {
                 Accessible.name: line.modelData.title
                 onActiveFocusChanged: if (activeFocus) list.currentIndex = line.index
                 onActivated: { const run = line.modelData.run; root.done(); run() }
-                Rectangle { anchors.fill: parent; radius: Theme.radius; color: Theme.focusFill; opacity: hit.focused ? 1 : 0 }
+                FocusFill { shown: hit.focused }
                 Card {
                     x: 16
                     anchors.verticalCenter: parent.verticalCenter

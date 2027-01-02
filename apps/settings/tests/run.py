@@ -1,6 +1,6 @@
 """Drives the settings app with key presses in a headless sway, against the real settingsd.
 NetworkManager, BlueZ, logind, appd, updated, inputd and the shell are mocks (python3-dbusmock).
-Usage: run.py SETTINGS_APP SETTINGSD OUT_DIR [shots | flows]"""
+Usage: run.py SETTINGS_APP SETTINGSD OUT_DIR [shots | flows | look]"""
 import http.server, json, os, subprocess, sys, tempfile, threading, time
 import dbus
 
@@ -60,7 +60,7 @@ try:
     for t in ("bluez5", "logind", "networkmanager"): run("python3", "-m", "dbusmock", "--system", "--template", t, log=t)
     apps = mock(SES, "Apps1", [("List", "", "s", "ret = %r" % json.dumps(APPS)), ("Get", "s", "s", "import json; ret = json.dumps([a for a in json.loads(%r) if a['id'] == args[0]][0])" % json.dumps(APPS)),
                                *[(n, "s", "", "") for n in ("Install", "Uninstall", "Update", "Close")], ("Launch", "ss", "", "")])
-    mock(SES, "Shell1", [("Toast", "ss", "", "")])
+    mock(SES, "Shell1", [("Toast", "ss", "", ""), ("ShowOverlay", "s", "", "")])
     inp = mock(SYS, "Input1", [("ListDevices", "", "s", "ret = %r" % json.dumps(DEVICES)), ("Learn", "s", "", ""), ("SetMapping", "ss", "", ""), ("Configure", "s", "", ""), ("TvPower", "b", "", "")], {"CecAvailable": False, "Keymap": "native"})
     mock(SYS, "Update1", [("Status", "", "s", "ret = %r" % json.dumps(dict(current="0.1.0", available="0.2.0", state="idle", percent=0, error=""))), ("Check", "", "", ""), ("Apply", "", "", "")])
     nm = wait(lambda: dbus.Interface(SYS.get_object("org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager"), "org.freedesktop.DBus.Mock"))
@@ -73,15 +73,24 @@ try:
     run(DAEMON, log="settingsd"); wait(lambda: SES.name_has_owner("org.tvos.System1")); S, P = api("Settings1"), api("Profiles1")
     get = lambda k: json.loads(S.Get(k)); people = lambda: json.loads(P.List())
 
-    if PART != "flows":
+    if PART in ("", "look"):
+        start("look"); shot("look"); keys("right ok"); check("design chosen", bool(wait(lambda: get("look.design") == "midnight"))); shot("look-midnight")
+        keys("down right ok"); check("design of the next row", bool(wait(lambda: get("look.design") == "retro"))); S.Reset("look.design")
+        keys("down*3 right ok"); check("layout chosen", bool(wait(lambda: get("look.layout") != "featured"))); shot("look-layouts"); keys("down*5"); shot("look-end")
+        start("look"); keys("down*6 ok"); shot("backgrounds"); keys("down*3 right ok"); check("scene chosen", bool(wait(lambda: get("background.kind") == "scene" and get("background.scene") == "dunes"))); keys("down"); shot("scenes")
+        keys("down*4 ok"); shot("blends"); check("blend chosen", bool(wait(lambda: get("background.kind") == "blend"))); keys("down*2 ok"); shot("colours"); check("colour chosen", bool(wait(lambda: get("background.kind") == "color")))
+        start("power"); keys("down*5 ok"); time.sleep(1); shot("savers"); keys("ok"); check("try it now", bool(wait(lambda: "screensaver" in log("Shell1")))); keys("down*2 ok"); check("screensaver chosen", bool(wait(lambda: get("screensaver.style") == "lights"))); keys("down*3"); shot("savers-2"); keys("down*3"); shot("savers-3"); S.Reset("screensaver.style")
+        for k in json.loads(S.GetAll("")):
+            if k.startswith(("look.", "background.")): S.Reset(k)
+    if PART in ("", "shots"):
         start()
-        for i, n in enumerate("network bluetooth picture sound remote phone apps storage profiles parental accessibility subtitles power time update about".split()):
+        for i, n in enumerate("network bluetooth picture look sound remote phone apps storage profiles parental accessibility subtitles power time update about".split()):
             shot(f"{i:02}-{n}"); keys("down")
         for page in ("bluetooth", "sound", "remote", "about"): start(page); shot(f"in-{page}")
         S.Set("accessibility.high_contrast", "true"); S.Set("accessibility.text_scale", "1.5"); start("accessibility"); shot("contrast-large"); start("parental"); shot("contrast-parental")
         S.Reset("accessibility.high_contrast"); S.Reset("accessibility.text_scale")
 
-    if PART != "shots":
+    if PART in ("", "flows"):
         # Every row of every page can be reached and left again.
         start(); keys("down*20 up*20"); check("still running after walking the menu", app.poll(), None)
         start("sound"); before = get("audio.volume"); keys("right*2"); check("volume slider", bool(wait(lambda: get("audio.volume") == before + 10)))

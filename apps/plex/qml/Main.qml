@@ -73,7 +73,7 @@ TvWindow {
         id: toast
         function show(text) { words.text = text; opacity = 1; gone.restart() }
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.marginY }
-        width: Math.min(words.implicitWidth, 1500) + 64; height: 80; radius: 40
+        width: Math.min(words.implicitWidth, 1500) + 64; height: 80; radius: Theme.pill(80)
         color: Theme.bgRaised
         border { width: 1; color: Theme.line }
         opacity: 0

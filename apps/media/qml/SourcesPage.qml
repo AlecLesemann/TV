@@ -133,7 +133,7 @@ FocusScope {
         property string link
         property string text
         property string how
-        scrim: "#f2080a11"
+        scrim: Theme.veil
         Column {
             anchors.centerIn: parent
             width: 1000

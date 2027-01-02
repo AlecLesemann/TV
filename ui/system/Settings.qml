@@ -22,6 +22,7 @@ QtObject {
                 callback(error)
         })
     }
+    function reset(key) { set(key, SettingsDefaults.values[key]) }
     function reload() {
         service.json("GetAll", [""], (all, error) => {
             if (!error && all) {

@@ -13,7 +13,9 @@ FocusScope {
         Accessible.name: text
         Rectangle {
             id: disc
-            width: 152; height: 152; radius: 76
+            width: 152; height: 152; radius: Theme.pill(152)
+            border.width: choice.focused ? Theme.focusBorder : 0
+            border.color: Theme.ringColor
             anchors.horizontalCenter: parent.horizontalCenter
             color: choice.focused ? Theme.focusFill : Theme.surfaceStrong
             scale: choice.focused ? 1.1 : 1

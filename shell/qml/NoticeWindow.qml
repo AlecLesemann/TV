@@ -53,7 +53,7 @@ Item {
                     x: 860 - Theme.marginX - width
                     width: 460
                     height: 80
-                    radius: 40
+                    radius: Theme.pill(80)
                     color: Theme.bgRaised
                     border.width: 1
                     border.color: Theme.line
@@ -72,7 +72,7 @@ Item {
                     x: 860 - Theme.marginX - width
                     width: Math.min(740, words.implicitWidth + 130)
                     height: Math.max(80, words.implicitHeight + 36)
-                    radius: 28
+                    radius: Theme.radiusLarge
                     color: Theme.bgRaised
                     border.width: 1
                     border.color: Theme.line

@@ -91,7 +91,7 @@ FocusScope {
                             Keys.onUpPressed: if (index > 0) buttons.itemAt(index - 1).forceActiveFocus()
                             Keys.onDownPressed: if (index < buttons.count - 1) buttons.itemAt(index + 1).forceActiveFocus()
                             onActivated: { root.section = entry.id; page.forceActiveFocus() }
-                            Rectangle { anchors.fill: parent; radius: height / 2; color: button.focused ? Theme.focusFill : button.chosen ? Theme.surfaceStrong : "transparent" }
+                            Rectangle { anchors.fill: parent; radius: Theme.pill(height); border.width: button.focused ? Theme.focusBorder : 0; border.color: Theme.ringColor; color: button.focused ? Theme.focusFill : button.chosen ? Theme.surfaceStrong : "transparent" }
                             Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; name: button.entry.icon || "folder"; size: 36; filled: button.chosen; color: button.ink }
                             TvText { visible: root.open; x: 80; width: parent.width - 104; anchors.verticalCenter: parent.verticalCenter; text: button.entry.text || ""; color: button.ink }
                         }

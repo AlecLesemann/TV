@@ -97,7 +97,7 @@ FocusScope {
             onMenuRequested: root.app.menu(entry, root.seasons[root.season].id)
             onActiveFocusChanged: if (activeFocus) list.currentIndex = index
             Accessible.name: entry.title || ""
-            Rectangle { anchors.fill: parent; radius: Theme.radius; color: line.focused ? Theme.focusFill : Theme.surface }
+            Rectangle { anchors.fill: parent; radius: Theme.radius; color: line.focused ? Theme.focusFill : Theme.surface; border.width: line.focused ? Theme.focusBorder : 0; border.color: Theme.ringColor }
             RoundedImage { id: still; x: 12; y: 12; width: 277; height: 156; source: line.entry.poster || "" }
             ProgressLine { visible: Library.progress(line.entry) > 0; value: Library.progress(line.entry); anchors { left: still.left; right: still.right; bottom: still.bottom; margins: 10 } }
             Column {

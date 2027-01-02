@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 
-// The card focus treatment: a white outline standing off the edge, and a soft shadow. Put it first in the card.
+// The card focus treatment: an outline standing off the edge, and a soft shadow. Put it first in the card.
 Item {
     id: root
     property bool shown: false
@@ -13,9 +13,11 @@ Item {
     RectangularShadow {
         anchors.fill: parent
         radius: root.radius
-        blur: 48
-        offset.y: 18
-        color: "#99000000"
+        blur: glowing ? 64 : 48
+        spread: glowing ? 10 : 0
+        offset.y: glowing ? 0 : 18
+        readonly property bool glowing: Theme.highlight === "glow"
+        color: glowing ? Theme.alpha(Theme.accent, 0.75) : Theme.light ? "#4d1b2a4a" : "#99000000"
     }
     Rectangle {
         anchors.fill: parent
@@ -23,7 +25,7 @@ Item {
         radius: root.radius + Theme.ring * 2
         color: "transparent"
         border.width: Theme.ring
-        border.color: Theme.focusFill
+        border.color: Theme.ringColor
         antialiasing: true
     }
 }

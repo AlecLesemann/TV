@@ -19,7 +19,9 @@ FocusScope {
         Accessible.name: text
         Rectangle {
             anchors.fill: parent
-            radius: height / 2
+            radius: Theme.pill(height)
+            border.width: tab.focused ? Theme.focusBorder : 0
+            border.color: Theme.ringColor
             color: tab.focused ? Theme.focusFill : tab.selected ? Theme.surfaceStrong : "transparent"
             Behavior on color { ColorAnimation { duration: Theme.fast } }
         }
@@ -37,7 +39,7 @@ FocusScope {
         width: 64
         height: 64
         Accessible.name: label
-        Rectangle { anchors.fill: parent; radius: 32; color: round.focused ? Theme.focusFill : "transparent" }
+        Rectangle { anchors.fill: parent; radius: Theme.pill(64); color: round.focused ? Theme.focusFill : "transparent"; border.width: round.focused ? Theme.focusBorder : 0; border.color: Theme.ringColor }
         Icon { anchors.centerIn: parent; name: round.icon; size: 36; color: round.focused ? Theme.focusText : Theme.text }
     }
 

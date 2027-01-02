@@ -9,6 +9,7 @@ Item {
 
     function show(name) {
         if (saver.showing) { saver.dismiss(); return }
+        if (name === "screensaver") { hide(); saver.preview(); return }
         if (service.Overlay === name) { hide(); return }
         if (name === "profiles") { hide(); root.profilesRequested(); return }
         overlay.show(name)

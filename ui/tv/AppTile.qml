@@ -10,7 +10,7 @@ Focusable {
     readonly property bool installed: app.installed === true
     readonly property color tint: app.color ? app.color : Theme.colorFor(app.name || "")
     hasMenu: true
-    implicitWidth: 268
+    implicitWidth: Theme.tile
     implicitHeight: width * 9 / 16 + (showName ? 54 : 0)
     z: focused ? 1 : 0
     Accessible.name: app.name || ""
@@ -64,7 +64,7 @@ Focusable {
             color: "#ffffff"
         }
         // Keeps nearly black tiles apart from the page.
-        Rectangle { anchors.fill: parent; radius: Theme.radius; color: "transparent"; border.width: 1; border.color: "#24ffffff" }
+        Rectangle { anchors.fill: parent; radius: Theme.radius; color: "transparent"; border.width: 1; border.color: Theme.light ? "#24000000" : "#24ffffff" }
         // Running and update markers
         Rectangle {
             visible: root.app.state === "running" || root.app.state === "starting"

@@ -79,7 +79,7 @@ Modal {
                 required property int index
                 readonly property bool here: root.steps[index + 1] === root.step
                 width: here ? 40 : 12; height: 12; radius: 6
-                color: here ? Theme.text : "#59ffffff"
+                color: here ? Theme.text : Theme.track
             }
         }
     }

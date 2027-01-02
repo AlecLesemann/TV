@@ -34,7 +34,7 @@ Item {
         id: code
         property string link
         property string text
-        scrim: "#f2080a11"
+        scrim: Theme.veil
         Column {
             anchors.centerIn: parent
             width: 1100

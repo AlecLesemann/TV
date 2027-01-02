@@ -89,7 +89,7 @@ TvWindow {
     Rectangle {
         visible: root.installing >= 0 || root.opening !== ""
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.marginY }
-        width: note.width + 64; height: 80; radius: 40
+        width: note.width + 64; height: 80; radius: Theme.pill(80)
         color: Theme.bgRaised
         border { width: 1; color: Theme.line }
         TvText { id: note; anchors.centerIn: parent; width: Math.min(implicitWidth, 1200); text: root.installing >= 0 ? "Installing Google Chrome, " + root.installing + "%" : "Opening " + root.opening }

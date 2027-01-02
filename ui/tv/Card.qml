@@ -51,7 +51,7 @@ Focusable {
             height: badgeText.implicitHeight + 8
             radius: 10
             color: "#cc0a0d14"
-            TvText { id: badgeText; kind: "caption"; text: root.badge; anchors.centerIn: parent }
+            TvText { id: badgeText; kind: "caption"; text: root.badge; color: "#f3f5fa"; anchors.centerIn: parent }
         }
         ProgressLine {
             visible: root.progress > 0

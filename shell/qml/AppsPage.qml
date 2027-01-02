@@ -6,7 +6,7 @@ FocusScope {
     id: root
     property AppFlow flow
     signal navigate(string page, var properties)
-    property color tint: "#24407a"
+    property color tint: Theme.glow
     readonly property string backdropImage: ""
     readonly property real dimming: 0.3
     readonly property int columns: 6

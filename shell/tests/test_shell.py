@@ -72,7 +72,8 @@ def search(tv):
     tv.keys("down down down ok", .15); time.sleep(.5); tv.keys("up up ok", .15); time.sleep(.5)    # "sg" has no media or app match
     tv.shot("search-none"); tv.keys("right", .2); tv.expect("YouTube"); tv.keys("ok"); tv.expect_call("Apps1", "Launch", "youtube", '{"url":"https://www.youtube.com/results?search_query=sg"}')
     assert tv.overlay() == ""; time.sleep(1); tv.shell1("ShowOverlay", "search"); time.sleep(.5); tv.type("sint"); time.sleep(.5); tv.keys("right"); tv.expect("Sintel")
-    tv.keys("ok"); tv.expect_call("Apps1", "Launch", "player", '{"media":"m2"}')
+    tv.keys("ok"); tv.expect_call("Apps1", "Launch", "player", '{"media":"m2"}'); time.sleep(1)
+    tv.shell1("ShowOverlay", "search"); time.sleep(.5); tv.type("big bu"); time.sleep(.5); tv.keys("right"); tv.expect("Big Buck Bunny")      # spaces too
 
 def quick(tv):
     tv.shell1("ShowOverlay", "quick-settings"); time.sleep(.5); tv.expect("Volume")

@@ -35,7 +35,7 @@ FocusScope {
     Keys.onPressed: event => {
         // A real keyboard types from anywhere on this screen.
         if (event.key === Qt.Key_Backspace) query = query.slice(0, -1)
-        else if (event.text.length === 1 && event.text > " " && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) query += event.text
+        else if (event.text.length === 1 && event.text >= " " && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) query += event.text
         else { event.accepted = false; return }
         event.accepted = true
     }

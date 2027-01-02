@@ -5,7 +5,7 @@
 #   choose   choose screen and remote again
 #   auto-on, auto-off   start with Windows, or not
 # Everything lives in %LOCALAPPDATA%\SmartTV. Needs no administrator rights, and changes nothing in Windows but one
-# shortcut in the Startup folder and one in the Start menu.
+# shortcut in the Startup folder, one in the Start menu and one on the desktop.
 param([string]$Do = 'menu')
 $ErrorActionPreference = 'Stop'
 $base = Join-Path $env:LOCALAPPDATA 'SmartTV'
@@ -350,16 +350,24 @@ function Watch-TV($s) {
     if (-not $p) { Say 'The TV runs, but its window was not found.'; return }
     Write-Host 'The TV screen is kept free while the TV is on. Use the icon near the clock to change that. You can minimize this window.'
     [TvGuard]::Run($s.display, $tv, $p.ProcessId, (Join-Path $base 'SmartTV.ps1'))
+    # A start from VirtualBox itself does not look at the screen, and would show the TV zoomed in if 4K was the last one.
+    for ($i = 0; $i -lt 20 -and (Get-Info 'VMState') -notin 'poweroff', 'aborted', 'saved'; $i++) { Start-Sleep -Milliseconds 500 }
+    if ((Get-Info 'VMState') -in 'poweroff', 'aborted') { VBox setextradata $tv GUI/ScaleFactor 1 }
     Say 'The TV is off. Everything is back to normal.'
+}
+
+# A shortcut that starts the TV straight away, without the menu.
+function New-StartLink($lnk) {
+    $l = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+    $l.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+    $l.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $base 'SmartTV.ps1')`" start"
+    $l.WindowStyle = 7; $l.Save()
 }
 
 function Set-Autostart($on) {
     $lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'SmartTV OS.lnk'
     if (-not $on) { Remove-Item $lnk -ErrorAction SilentlyContinue; Say 'The TV no longer starts with Windows.'; return }
-    $l = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
-    $l.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
-    $l.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $base 'SmartTV.ps1')`" start"
-    $l.WindowStyle = 7; $l.Save()
+    New-StartLink $lnk
     Say 'The TV starts with Windows.'
 }
 
@@ -387,6 +395,7 @@ function Invoke-Setup {
     $s = Get-Settings; Select-Display $s; Select-Remote $s
     Set-Autostart $true
     $l = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'SmartTV OS.lnk')); $l.TargetPath = Join-Path $base 'SmartTV.cmd'; $l.Save()
+    New-StartLink (Join-Path ([Environment]::GetFolderPath('Desktop')) 'SmartTV OS.lnk')
     Start-TV
 }
 

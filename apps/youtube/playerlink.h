@@ -66,6 +66,8 @@ private:
         } else if (r.path == "/player.js") HttpServer::file(s, dir + QStringLiteral("player.js"), "text/javascript; charset=utf-8");
         else if (r.path == "/text.ttf") HttpServer::file(s, fonts + QStringLiteral("Manrope-SemiBold.ttf"), "font/ttf");
         else if (r.path == "/bold.ttf") HttpServer::file(s, fonts + QStringLiteral("Manrope-Bold.ttf"), "font/ttf");
+        else if (r.path == "/roboto.ttf") HttpServer::file(s, QStringLiteral(":/qt/qml/TV/YouTube/fonts/Roboto-Medium.ttf"), "font/ttf");
+        else if (r.path == "/roboto-bold.ttf") HttpServer::file(s, QStringLiteral(":/qt/qml/TV/YouTube/fonts/Roboto-Bold.ttf"), "font/ttf");
         else if (r.path == "/icons.ttf") HttpServer::file(s, fonts + QStringLiteral("Phosphor-Fill.ttf"), "font/ttf");
         else if (r.path == "/commands" && r.site == "same-origin") attach(s);
         else HttpServer::reply(s, 404, "text/plain", "Not found");

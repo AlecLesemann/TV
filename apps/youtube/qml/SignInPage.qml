@@ -9,7 +9,7 @@ FocusScope {
     Component.onDestruction: Tube.cancelSignIn()
     Keys.onBackPressed: leave()
 
-    Backdrop { anchors.fill: parent; tint: "#7a2430"; dimming: 0.3 }
+    Ground { anchors.fill: parent; tint: "#7a2430"; dimming: 0.3 }
     Column {
         anchors.centerIn: parent
         width: 1100
@@ -20,7 +20,7 @@ FocusScope {
         TvText { anchors.horizontalCenter: parent.horizontalCenter; visible: !!Tube.pending; kind: "heading"; color: Theme.accent; text: Tube.pending ? Tube.pending.url.replace(/^https?:\/\/(www\.)?/, "") : "" }
         TvText { anchors.horizontalCenter: parent.horizontalCenter; visible: !!Tube.pending; muted: true; text: "and enter this code" }
         TvText { anchors.horizontalCenter: parent.horizontalCenter; visible: !!Tube.pending; kind: "display"; text: Tube.pending ? Tube.pending.code : ""; Accessible.name: text }
-        TvText { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; visible: !!Tube.pending; kind: "caption"; dim: true; text: "This lets the TV see your subscriptions, playlists and liked videos. It can't change anything in your account. If your Google Cloud project is for personal use, sign in with the account that made it." }
+        TvText { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; visible: !!Tube.pending; kind: "caption"; dim: true; text: "This lets the TV see your subscriptions, playlists and liked videos. It can also like videos for you, and changes nothing else. If your Google Cloud project is for personal use, sign in with the account that made it." }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 20

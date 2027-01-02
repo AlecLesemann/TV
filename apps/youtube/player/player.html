@@ -5,6 +5,8 @@
 <style>
   @font-face { font-family: Text; src: url(/text.ttf); font-weight: 600 }
   @font-face { font-family: Text; src: url(/bold.ttf); font-weight: 700 }
+  @font-face { font-family: Roboto; src: url(/roboto.ttf); font-weight: 600 }
+  @font-face { font-family: Roboto; src: url(/roboto-bold.ttf); font-weight: 700 }
   @font-face { font-family: Icons; src: url(/icons.ttf) }
   /* 1u is one unit of the TV's 1920x1080 layout. Colours are those of ui/tv/Theme.qml. */
   :root { --u: calc(100vh / 1080) }
@@ -41,14 +43,46 @@
   .card b[hidden] { display: none }
   #about { display: none; height: 100%; margin: 0 calc(96 * var(--u)); overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; color: #b9c0d0; font-size: calc(24 * var(--u)) }
   body.about #about { display: block } body.about #rows { display: none }
+  /* Comments take the whole panel; the video above stays as it is. */
+  #comments { display: none; position: absolute; inset: 0; padding: calc(20 * var(--u)) calc(96 * var(--u)) 0; background: inherit; flex-direction: column }
+  body.comments #comments { display: flex }
+  #comments h2 { font-size: calc(30 * var(--u)); padding-bottom: calc(10 * var(--u)) }
+  #comments div.list { position: relative; flex: 1; min-height: 0; overflow: hidden; margin: 0 calc(-20 * var(--u)) }
+  #comments .list[hidden] { display: none }
+  #comments .list > p { padding: calc(12 * var(--u)) calc(20 * var(--u)); color: #b9c0d0 }
+  button.comment { width: 100%; height: auto; align-items: flex-start; gap: calc(22 * var(--u)); padding: calc(14 * var(--u)) calc(20 * var(--u)); border-radius: calc(16 * var(--u)); background: none; text-align: left; font-size: calc(26 * var(--u)) }
+  button.comment:focus { background: rgb(255 255 255 / .14); color: inherit; transform: none }
+  .comment img { flex: none; width: calc(56 * var(--u)); height: calc(56 * var(--u)); border-radius: 50%; background: #1a2030; object-fit: cover }
+  .comment div { flex: 1; min-width: 0 }
+  .comment b, .comment small { display: block; color: #b9c0d0; font-size: calc(22 * var(--u)); font-weight: 600 }
+  .comment p { white-space: pre-wrap; overflow-wrap: anywhere; margin: calc(2 * var(--u)) 0 calc(4 * var(--u)) }
+  #threads .comment p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden }
+  .comment small span { margin-right: calc(28 * var(--u)) }
+  .comment i { font-size: calc(24 * var(--u)); vertical-align: -.12em; margin-right: calc(6 * var(--u)) }
+  #replies .comment { padding-left: calc(98 * var(--u)) } #replies .comment.top { padding-left: calc(20 * var(--u)) }
   button { font: inherit; height: calc(72 * var(--u)); min-width: calc(72 * var(--u)); padding: 0 calc(28 * var(--u)); border: 0; border-radius: 99px; background: rgb(255 255 255 / .1); color: inherit; display: flex; align-items: center; gap: calc(14 * var(--u)); outline: 0; cursor: inherit }
   button i { font: normal calc(34 * var(--u))/1 Icons }
   button:focus { background: #fff; color: #0a0d14; transform: scale(1.04) }
+  button.on i { color: #ff9a5a }
   button[hidden] { display: none }
   #message { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: calc(28 * var(--u)); text-align: center; background: #0a0d14; padding: 0 20vw }
   body.message #message { display: flex } body.message #world, body.message #panel { visibility: hidden }
   #message h1 { font-size: calc(34 * var(--u)) } #message p { color: #b9c0d0 }
   #message div { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(18 * var(--u)) }
+  /* The look of YouTube's own app for TVs (qml/Look.qml). The places stay the same, and the video is as untouched as before. */
+  .tube body { font-family: Roboto, Text, sans-serif; color: #f1f1f1 }
+  .tube #panel, .tube #message { background: #0f0f0f }
+  .tube #by, .tube #time, .tube #about, .tube #message p { color: #aaa }
+  .tube #bar { height: calc(6 * var(--u)) } .tube #done { background: #f03 }
+  .tube button { background: #272727 }
+  .tube button:focus { background: #f1f1f1; color: #0f0f0f }
+  .tube button.card, .tube button.card:focus { background: none; color: #f1f1f1; transform: none }
+  .tube button.card:focus img { outline: calc(5 * var(--u)) solid #fff; outline-offset: calc(3 * var(--u)) }
+  .tube .card span { padding-left: 0; padding-right: 0; margin-top: calc(6 * var(--u)) }
+  .tube .card img, .tube .comment img { background: #272727 }
+  .tube button.comment { background: none } .tube button.comment:focus { background: #272727; color: #f1f1f1; transform: none }
+  .tube .comment b, .tube .comment small, .tube #comments .list > p { color: #aaa }
+  .tube button.on i { color: #3ea6ff } .tube button.on:focus i { color: #065fd4 }
 </style>
 <body>
 <div id="world">
@@ -58,6 +92,7 @@
   <div id="time"><span id="at">0:00</span><div id="bar"><div id="done"></div></div><span id="length">0:00</span></div>
   <div id="buttons"><div></div><div></div><div></div></div>
   <div id="below"><div id="rows"></div><div id="about"></div></div>
+  <div id="comments"><h2></h2><div id="threads" class="list"></div><div id="replies" class="list" hidden></div></div>
 </div>
 </div>
 <div id="message" role="alert"><h1></h1><p></p><div></div></div>

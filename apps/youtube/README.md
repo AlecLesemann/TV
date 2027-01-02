@@ -15,10 +15,18 @@ sign-ins in embedded browsers, and without one YouTube Premium does not apply. `
 videos whose owners do not allow embedding.
 
 Rules that shape the design: nothing may cover the video, not even when it is paused. So it stays full screen with YouTube's
-own bar, and Down scrolls the screen to our panel below it. YouTube's interface may not be copied; adverts may not be hidden
+own bar, and Down scrolls the screen to our panel below it. Adverts may not be hidden
 or skipped for the viewer; the page must send a Referer; no downloads, no background playback.
 
-Limits of the API: 100 searches and 10,000 other units a day for each Google project; no personal recommendations and no
-watch history, so "Continue watching" knows only this TV.
+Two looks (`qml/Look.qml`, chosen on the account page): one laid out like YouTube's own app for TVs, without its logo, and
+this TV's own design. YouTube's developer policies (I.1) ask apps not to replicate its interface, so the first is at the risk
+of whoever runs this: Google may refuse the API project.
 
-Never commit a client ID or secret. Tests: `tests/screens`, `tests/data`, `tests/player`.
+Likes and comments: TVs may ask Google for the permissions `youtube.readonly` and `youtube` only. The second allows likes.
+Writing comments needs `youtube.force-ssl`, which TVs cannot get, so there are no replies to write. Reading comments needs that
+permission too or an API key; the app tries without one, and asks for a key (`qml/KeyPage.qml`) if YouTube refuses.
+
+Limits of the API: 100 searches and 10,000 other units a day for each Google project; no personal recommendations and no
+watch history, so "Continue watching" knows only this TV. A like costs 50 units.
+
+Never commit a client ID, secret or API key. Tests: `tests/screens`, `tests/data`, `tests/player`.

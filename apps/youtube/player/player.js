@@ -37,8 +37,9 @@ async function play(v, start = v.start || 0, { again = false, keep = false } = {
   const mine = (video = v);
   if (!again) remember(start); // a video that crashes the page at once is not tried for ever
   document.body.classList.remove("message");
+  document.documentElement.className = v.look || "";
   $("title").textContent = v.title || "";
-  $("by").textContent = [v.by, quiet && "Sound off"].filter(Boolean).join(" · ");
+  by();
   if (!keep) { panel(false); more(null); retried = false; }
   movedAt = Date.now(); moves = 0; stats = null; lastAt = start; breaking = null; requests = [];
   draw();
@@ -103,12 +104,14 @@ function skip(seconds) {
 // ---- Our controls ----
 
 const IDLE = 10000; // the panel leaves by itself after this long without a key, while the video plays
-const ICON = { play: "\ue3d0", pause: "\ue39e", cc: "\ue1a4", speed: "\ue628", next: "\ue5a6", back: "\ue5a4", pointer: "\ue7c8", user: "\ue4c2", info: "\ue2ce", quality: "\uea8e" };
+const ICON = { like: "\ue48e", comments: "\ue16e", play: "\ue3d0", pause: "\ue39e", cc: "\ue1a4", speed: "\ue628", next: "\ue5a6", back: "\ue5a4", pointer: "\ue7c8", user: "\ue4c2", info: "\ue2ce", quality: "\uea8e" };
 // What YouTube calls its qualities. Its API only tells which one plays; choosing is left to the menu in its player.
 const QUALITY = { highres: "8K", hd2880: "5K", hd2160: "4K", hd1440: "1440p", hd1080: "1080p", hd720: "720p", large: "480p", medium: "360p", small: "240p", tiny: "144p" };
 // Left, middle and right.
 const BUTTONS = [
   { id: "channel", at: 0, icon: () => "user", label: () => (video && video.channel) || "", show: () => !!(video && video.channel), run: () => { const id = video.id; stop(); video = null; panel(false); post({ type: "channel", id }); } },
+  { id: "like", at: 0, icon: () => "like", label: () => "", name: "Like", on: () => !!(video && video.liked), run: like },
+  { id: "comments", at: 0, icon: () => "comments", label: () => "", name: "Comments", run: () => comments(true) },
   { id: "about", at: 0, icon: () => "info", label: () => "Description", run: () => about(!document.body.classList.contains("about")) },
   { id: "previous", at: 1, icon: () => "back", label: () => "", name: "Previous", run: () => previous() },
   { id: "play", at: 1, icon: () => (playing() ? "pause" : "play"), label: () => (playing() ? "Pause" : "Play"), run: toggle },
@@ -116,7 +119,7 @@ const BUTTONS = [
   { id: "cc", at: 2, icon: () => "cc", label: () => (captions ? "On" : "Off"), name: "Captions", run: () => { captions = !captions; post({ type: "captions", on: captions }); play(video, at(), { keep: true }); } },
   { id: "speed", at: 2, icon: () => "speed", label: () => speed + "×", name: "Speed", show: () => !!(video && !video.live), run: () => { const all = [1, 1.25, 1.5, 2, 0.5, 0.75]; speed = all[(all.indexOf(speed) + 1) % all.length]; if (ready) player.setPlaybackRate(speed); } },
   { id: "quality", at: 2, icon: () => "quality", label: () => "Quality " + (QUALITY[quality] || ""), name: "Quality", run: menu },
-  { id: "pointer", at: 2, icon: () => "pointer", label: () => "Pointer", run: pointer },
+  { id: "pointer", at: 2, icon: () => "pointer", label: () => "", name: "Pointer", run: pointer },
 ];
 for (const b of BUTTONS) {
   const el = (b.el = document.createElement("button"));
@@ -144,6 +147,7 @@ function go(el) {
 function step(down, far) {
   hideAt = Date.now() + IDLE;
   if (!document.body.classList.contains("panel")) return void (down && panel(true));
+  if (talking()) return stepComment(down, far);
   if (document.body.classList.contains("about")) return void $("about").scrollBy(0, (down ? 1 : -1) * innerHeight * far);
   if (!down && !level) return void panel(false);
   const n = Math.min($("rows").children.length, level + (down ? 1 : -1));
@@ -155,7 +159,8 @@ function about(on) {
   if (on) focus("about");
 }
 function more(m) {
-  if (!m) { asked = null; level = 0; about(false); }
+  if (!m) { asked = null; level = 0; about(false); document.body.classList.remove("comments"); threads.video = ""; }
+  else { video.liked = m.liked; video.comments = m.comments; }
   $("about").textContent = m ? m.description || "This video has no description." : "";
   $("rows").style.transform = "";
   $("rows").replaceChildren(...((m && m.rows) || []).map((r, row) => {
@@ -174,12 +179,98 @@ function more(m) {
     return el;
   }));
 }
+const by = (notice) => { $("by").textContent = notice || [video && video.by, quiet && "Sound off"].filter(Boolean).join(" · "); };
+
+// Comments, in the place of the whole panel: the best ones first, and the replies to the one that is chosen.
+const threads = $("threads"), replies = $("replies");
+const talking = () => document.body.classList.contains("comments");
+const talk = () => (replies.hidden ? threads : replies);
+function comments(on) {
+  document.body.classList.toggle("comments", on);
+  if (!on) return focus("comments");
+  showTalk(threads);
+  if (threads.video !== video.id) fill(threads, "");
+  threads.last && see(threads.last);
+}
+function showTalk(list) {
+  threads.hidden = list !== threads; replies.hidden = list !== replies;
+  $("comments").firstChild.textContent = list === replies ? "Replies" : ["Comments", video.comments].filter(Boolean).join(" · ");
+}
+function fill(list, parent, ...first) {
+  const note = document.createElement("p");
+  Object.assign(list, { video: video.id, parent, next: "", last: null, note });
+  list.replaceChildren(...first, note);
+  list.scrollTop = 0;
+  ask(list, "");
+}
+function ask(list, page) {
+  list.asked = page; list.next = "";
+  list.note.textContent = "Loading…";
+  post({ type: "comments", id: list.video, parent: list.parent, page });
+}
+function take(c) {
+  const list = c.parent ? replies : threads;
+  if (list.video !== c.id || list.parent !== c.parent || list.asked !== c.page) return;
+  list.asked = null; list.next = c.next || "";
+  for (const x of c.items) list.note.before(comment(x, !c.parent));
+  list.note.textContent = c.problem || (list.querySelector("button") ? "" : "No comments yet.");
+  if (talking() && talk() === list && !list.contains(document.activeElement)) { const b = list.querySelector("button"); if (b) see(b); else if (document.activeElement) document.activeElement.blur(); }
+}
+function comment(c, top) {
+  const make = (tag, text) => Object.assign(document.createElement(tag), { textContent: text || "" });
+  const b = make("button"), img = new Image(), text = make("div"), below = make("small"), long = make("p", c.text);
+  b.className = "comment"; img.alt = ""; img.loading = "lazy"; if (c.image) img.src = c.image;
+  if (c.likes) below.append(make("i", ICON.like), make("span", c.likes));
+  if (c.replies) below.append(c.replies + (c.replies === 1 ? " reply" : " replies"));
+  text.append(make("b", [c.author, c.ago].filter(Boolean).join(" · ")), long, below);
+  b.append(img, text);
+  if (top) b.onclick = () => { // the replies, and a long comment in full
+    if (!c.replies && long.scrollHeight <= long.clientHeight + 1) return;
+    const first = comment({ ...c, replies: 0 }, false);
+    first.classList.add("top");
+    showTalk(replies);
+    if (c.replies) fill(replies, c.id, first); else { Object.assign(replies, { video: video.id, parent: c.id, next: "", last: null, asked: null }); replies.replaceChildren(first); }
+    see(first);
+  };
+  b.onmousemove = () => { if (document.activeElement !== b) b.focus({ preventScroll: true }); };
+  return b;
+}
+function see(b) {
+  const list = b.parentNode, top = b.offsetTop, end = top + b.offsetHeight;
+  list.last = b;
+  b.focus({ preventScroll: true });
+  if (top < list.scrollTop) list.scrollTop = top; else if (end > list.scrollTop + list.clientHeight) list.scrollTop = Math.min(top, end - list.clientHeight);
+}
+function stepComment(down, far) {
+  const list = talk(), all = [...list.querySelectorAll("button")], i = all.indexOf(document.activeElement);
+  if (i < 0) return void (all[0] && see(all[0]));
+  const b = all[i].getBoundingClientRect(), v = list.getBoundingClientRect();
+  if (down ? b.bottom > v.bottom + 2 : b.top < v.top - 2) return void list.scrollBy(0, (down ? 1 : -1) * innerHeight * Math.max(far, 0.12)); // longer than the panel
+  if (all[i + (down ? 1 : -1)]) see(all[i + (down ? 1 : -1)]);
+  if (down && list.next && i > all.length - 6) ask(list, list.next);
+}
+
+function like() {
+  if (!video.likes) return signAgain();
+  video.liked = !video.liked;
+  post({ type: "like", id: video.id, on: video.liked });
+}
+// A sign-in from before the Like button only allows looking.
+function signAgain() {
+  const was = playing(), back = () => { document.body.classList.remove("message"); dismiss = null; if (was) player.playVideo(); focus("like"); };
+  if (was) player.pauseVideo();
+  message("Liking needs a new sign-in", "This TV was only allowed to look at your YouTube account. Sign in once more with a code, and it can also like videos for you.", [
+    ["Sign in again", () => { dismiss = null; stop(); video = null; panel(false); post({ type: "again" }); }], ["Not now", back]]);
+  dismiss = back;
+}
 const focus = (id) => go(BUTTONS.find((b) => b.id === id).el);
 function draw() {
   for (const b of BUTTONS) {
     b.el.hidden = b.show ? !b.show() : false;
     b.el.firstChild.textContent = ICON[b.icon()];
     b.el.lastChild.textContent = b.label();
+    b.el.lastChild.hidden = !b.label();
+    if (b.on) { b.el.classList.toggle("on", b.on()); b.el.setAttribute("aria-pressed", b.on()); }
   }
   const t = seekTo ?? at(), d = length();
   $("at").textContent = video && video.live ? "Live" : clock(t);
@@ -191,7 +282,7 @@ function panel(on) {
   document.body.classList.toggle("panel", on);
   hideAt = Date.now() + IDLE;
   if (on && !was) { focus("play"); if (video && asked !== video.id) { asked = video.id; post({ type: "more", id: asked }); } }
-  if (!on) document.body.classList.remove("about");
+  if (!on) document.body.classList.remove("about", "comments");
   if (!on && document.activeElement) document.activeElement.blur();
 }
 // YouTube's own buttons inside the video, such as "Skip" on an advert, need a pointer: the remote navigation lends one
@@ -213,7 +304,9 @@ function menu() {
   window.postMessage({ tv: "menu" }, location.origin);
 }
 
+let dismiss = null; // what Back does in a message, if not leaving the video
 function message(title, text, buttons) {
+  dismiss = null;
   document.body.classList.add("message");
   const [h, p, row] = $("message").children;
   h.textContent = title; p.textContent = text;
@@ -252,16 +345,17 @@ addEventListener("keydown", (e) => {
   e.preventDefault();
   document.body.classList.remove("mouse");
   const shown = document.body.classList.contains("panel"), said = document.body.classList.contains("message");
-  const row = said ? [...document.querySelectorAll("#message button")] : line(level), i = row.indexOf(document.activeElement);
+  const row = said ? [...document.querySelectorAll("#message button")] : talking() ? [...talk().querySelectorAll("button")] : line(level), i = row.indexOf(document.activeElement);
   const once = (f) => { if (!e.repeat) f(); };
   hideAt = Date.now() + IDLE;
   if (key === "left" || key === "right") {
     const way = key === "right" ? 1 : -1;
+    if (talking() && !said) return;
     if (said || (shown && seekTo === null)) { const to = row[Math.min(row.length - 1, Math.max(0, i + way))]; if (to) go(to); }
     else skip(10 * way);
   } else if (key === "ok") once(() => { if (i >= 0 && (shown || said)) row[i].click(); else if (!said) toggle(); });
   else if (key === "up" || key === "down") { if (!said) step(key === "down", 0.06); }
-  else if (key === "back") once(() => { if (said || !shown) leave(); else if (document.body.classList.contains("about")) about(false); else panel(false); });
+  else if (key === "back") once(() => { if (said && dismiss) dismiss(); else if (said || !shown) leave(); else if (talking()) { if (replies.hidden) comments(false); else { showTalk(threads); see(threads.last); } } else if (document.body.classList.contains("about")) about(false); else panel(false); });
   else if (said) return;
   else if (key === "playpause") once(toggle);
   else if (key === "stop") once(leave);
@@ -326,7 +420,7 @@ function watch() {
 setInterval(() => {
   watch();
   if (playing()) lastAt = at() || lastAt;
-  if (document.body.classList.contains("panel")) { draw(); if (playing() && !document.body.classList.contains("about") && Date.now() > hideAt) panel(false); }
+  if (document.body.classList.contains("panel")) { draw(); if (playing() && !document.body.classList.contains("about") && !talking() && Date.now() > hideAt) panel(false); }
   if (playing() && Date.now() - reported > 5000) report();
 }, 250);
 
@@ -350,6 +444,8 @@ commands.onmessage = (e) => {
   told = true;
   if (c.type === "play") { captions = !!c.video.captions; play(c.video); }
   else if (c.type === "more") { if (video && c.id === video.id) more(c); }
+  else if (c.type === "comments") { if (video && c.id === video.id) take(c); }
+  else if (c.type === "liked") { if (video && c.id === video.id) { video.liked = c.on; draw(); if (c.again) { video.likes = false; signAgain(); } else if (c.problem) { by(c.problem); setTimeout(by, 6000); } } }
   else if (c.type === "stop") { stop(); video = null; }
   else if (c.type === "signin") {
     const next = video && JSON.stringify(video); // signing in because this video stopped

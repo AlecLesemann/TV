@@ -1,10 +1,14 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>YouTube on your TV</title>
-<style>body{font:17px/1.5 system-ui;max-width:34rem;margin:2rem auto;padding:0 1rem;background:#0a0d14;color:#f3f5fa}input,button{font:inherit;box-sizing:border-box;width:100%;padding:.7rem;margin:.3rem 0 1rem;border-radius:.6rem;border:1px solid #444;background:#141925;color:inherit}button{background:#fff;color:#0a0d14;font-weight:700}a{color:#ff9a5a}</style>
+<style>body{font:17px/1.5 system-ui;max-width:34rem;margin:2rem auto;padding:0 1rem;background:#0a0d14;color:#f3f5fa}input,button{font:inherit;box-sizing:border-box;width:100%;padding:.7rem;margin:.3rem 0 1rem;border-radius:.6rem;border:1px solid #444;background:#141925;color:inherit}button{background:#fff;color:#0a0d14;font-weight:700}a{color:#ff9a5a}.key .all{display:none}</style>
+<body class="@MODE@">
 <h1>YouTube on your TV</h1>
-<p>Choose the file you downloaded from Google Cloud (its name starts with <b>client_secret</b>), or paste the two values.</p>
+<div class="all"><p>Choose the file you downloaded from Google Cloud (its name starts with <b>client_secret</b>), or paste the two values.</p>
 <input type="file" id="file" accept=".json,application/json">
 <label>Client ID<input id="id" autocomplete="off" spellcheck="false"></label>
 <label>Client secret<input id="secret" autocomplete="off" spellcheck="false"></label>
+</div>
+<label>API key, for reading comments <span class="all">(optional, can be added later)</span><input id="key" autocomplete="off" spellcheck="false"></label>
+<p>Make the key at <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">console.cloud.google.com</a>, in the same project: Create credentials, API key. Restrict it to “YouTube Data API v3”.</p>
 <button id="send">Send to the TV</button><p id="said" role="status"></p>
 <script>
 const $ = (i) => document.getElementById(i);
@@ -13,7 +17,7 @@ $("file").onchange = async () => {
   catch { $("said").textContent = "That file could not be read."; }
 };
 $("send").onclick = async () => {
-  const r = await fetch(location.pathname, { method: "POST", body: JSON.stringify({ id: $("id").value, secret: $("secret").value }) }).catch(() => null);
-  $("said").textContent = r && r.ok ? "Done. Look at your TV." : r ? "These values don't look right. The ID ends in .apps.googleusercontent.com, and the secret is the one from Google Cloud, not the text that holds its place." : "The TV did not answer.";
+  const r = await fetch(location.pathname, { method: "POST", body: JSON.stringify({ id: $("id").value, secret: $("secret").value, key: $("key").value }) }).catch(() => null);
+  $("said").textContent = r && r.ok ? "Done. Look at your TV." : r ? document.body.className === "key" ? "This does not look like an API key. It usually begins with AIza." : "These values don't look right. The ID ends in .apps.googleusercontent.com, and the secret is the one from Google Cloud, not the text that holds its place. Check the API key too, or leave it empty." : "The TV did not answer.";
 };
 </script>

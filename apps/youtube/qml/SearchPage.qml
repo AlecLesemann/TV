@@ -40,17 +40,17 @@ FocusScope {
         event.accepted = true
     }
 
-    Backdrop { anchors.fill: parent; tint: "#7a2430"; dimming: 0.55 }
+    Ground { anchors.fill: parent; tint: "#7a2430"; dimming: 0.55 }
     Column {
         id: left
         x: Theme.marginX; y: Theme.marginY
         width: keys.width
         spacing: 24
         Rectangle {
-            width: parent.width; height: 84; radius: Theme.radius
-            color: Theme.surface
+            width: parent.width; height: 84; radius: Look.tv ? 42 : Theme.radius
+            color: Look.tv ? Look.chip : Theme.surface
             Icon { x: 24; anchors.verticalCenter: parent.verticalCenter; name: "magnifying-glass"; size: 36; color: Theme.textMuted }
-            TvText { x: 76; width: parent.width - 96; anchors.verticalCenter: parent.verticalCenter; text: root.text || "Search YouTube"; dim: !root.text; elide: root.text ? Text.ElideLeft : Text.ElideRight }
+            TvText { x: 76; width: parent.width - 96; anchors.verticalCenter: parent.verticalCenter; font.family: Look.font; text: root.text || "Search YouTube"; dim: !root.text; elide: root.text ? Text.ElideLeft : Text.ElideRight }
         }
         Keyboard {
             id: keys
@@ -93,9 +93,10 @@ FocusScope {
     }
     GridView {
         id: grid
+        readonly property int columns: Look.tv ? 2 : 3
         anchors { left: left.right; leftMargin: 50; right: parent.right; rightMargin: Theme.marginX - 14; top: parent.top; bottom: parent.bottom }
-        cellWidth: Math.floor(width / 3)
-        cellHeight: (cellWidth - 40) * 9 / 16 + 20 + Theme.caption * 2.6 + 34
+        cellWidth: Math.floor(width / columns)
+        cellHeight: (cellWidth - 40) * 9 / 16 + Look.captions + 34
         clip: true
         model: KeyedModel { items: root.results }
         header: Item { height: Theme.marginY }
@@ -105,7 +106,8 @@ FocusScope {
         highlightRangeMode: GridView.ApplyRange
         highlightMoveDuration: Theme.normal
         boundsBehavior: Flickable.StopAtBounds
-        Keys.onLeftPressed: event => { if (currentIndex % 3 === 0) keys.forceActiveFocus(); else event.accepted = false }
+        Keys.onLeftPressed: event => { if (currentIndex % columns === 0) keys.forceActiveFocus(); else event.accepted = false }
+        Keys.onRightPressed: event => event.accepted = Look.tv && currentIndex % columns === columns - 1      // stay in the row
         // A new item is not given the focus by itself.
         onActiveFocusChanged: if (activeFocus && currentItem) currentItem.forceActiveFocus()
         onCurrentItemChanged: if (activeFocus && currentItem) currentItem.forceActiveFocus()
@@ -115,16 +117,16 @@ FocusScope {
             required property var modelData
             width: grid.cellWidth; height: grid.cellHeight
             z: GridView.isCurrentItem ? 1 : 0
-            TubeCard {
-                x: 20
-                width: parent.width - 40
+            Loader {
+                // Both looks are used in the same way.
+                readonly property real gap: 40
+                x: gap / 2
+                width: parent.width - gap
                 focus: true
-                item: cell.modelData
-                shape: "wide"
-                subtitle: item.kind === "channel" ? "Channel" : Tube.caption(item)
+                sourceComponent: Look.tv ? tile : card
                 onActiveFocusChanged: if (activeFocus) grid.currentIndex = cell.index
-                onActivated: root.app.open(item, root.videos)
-                onMenuRequested: root.app.menu(item, root.videos)
+                Component { id: tile; TubeTile { focus: true; item: cell.modelData; onActivated: root.app.open(item, root.videos); onMenuRequested: root.app.menu(item, root.videos) } }
+                Component { id: card; TubeCard { focus: true; item: cell.modelData; shape: "wide"; subtitle: item.kind === "channel" ? "Channel" : Tube.caption(item); onActivated: root.app.open(item, root.videos); onMenuRequested: root.app.menu(item, root.videos) } }
             }
         }
     }

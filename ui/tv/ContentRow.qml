@@ -13,6 +13,7 @@ FocusScope {
     property alias count: list.count
     property alias spacing: list.spacing
     property alias list: list
+    property alias titleItem: header
     property real itemHeight: 270
     implicitHeight: header.height + 22 + itemHeight
 

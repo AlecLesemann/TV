@@ -7,14 +7,14 @@ foreach(f ${_youtube_qml})
     get_filename_component(_name ${f} NAME)
     set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${_name})
 endforeach()
-set_source_files_properties(qml/Tube.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Tube.qml qml/Look.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_executable(tvos-youtube main.cpp)
 qt_add_qml_module(tvos-youtube
     URI TV.YouTube
     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml/TV/YouTube
     SOURCES store.h httpserver.h httpserver.cpp playerlink.h setuplink.h
     QML_FILES ${_youtube_qml}
-    RESOURCES player/player.html player/player.js player/setup.html
+    RESOURCES player/player.html player/player.js player/setup.html fonts/Roboto-Regular.ttf fonts/Roboto-Medium.ttf fonts/Roboto-Bold.ttf
 )
 target_link_libraries(tvos-youtube PRIVATE tvos-ui Qt6::Network)
 install(TARGETS tvos-youtube DESTINATION ${TVOS_LIBEXEC})

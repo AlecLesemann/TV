@@ -15,7 +15,7 @@ FocusScope {
     signal retry()
     readonly property bool empty: !loading && rows.length === 0
 
-    Backdrop { anchors.fill: parent; tint: root.here ? Theme.colorFor(root.here.channel || root.here.title) : "#7a2430"; dimming: 0.35 }
+    Ground { anchors.fill: parent; tint: root.here ? Theme.colorFor(root.here.channel || root.here.title) : "#7a2430"; dimming: 0.35 }
     TvList {
         id: list
         anchors { fill: parent; topMargin: Theme.marginY }
@@ -26,7 +26,7 @@ FocusScope {
         spacing: 40
         cacheBuffer: 1200
         preferredHighlightBegin: 0
-        preferredHighlightEnd: 560
+        preferredHighlightEnd: Look.tv ? 480 : 560
         highlightRangeMode: ListView.ApplyRange
         highlightMoveDuration: Theme.normal
         footer: Item { height: 80 }
@@ -37,9 +37,25 @@ FocusScope {
             readonly property bool square: modelData.items.length > 0 && modelData.items[0].kind === "channel"
             width: root.width
             title: modelData.title
+            titleItem.font.family: Look.font
+            titleItem.color: Look.tv ? Look.text : activeFocus ? Theme.text : Theme.textMuted
             items: modelData.items
-            itemHeight: (square ? 200 : 216) + 20 + Theme.caption * 2.6
-            delegate: TubeCard {
+            spacing: Look.tv ? 32 : 28
+            itemHeight: (square ? Look.channel : Look.tile * 9 / 16) + Look.captions
+            Binding { when: Look.tv; target: row.list; property: "preferredHighlightEnd"; value: Theme.marginX + Look.tile }   // the chosen one stays at the left
+            delegate: Look.tv ? tile : card
+            Component {
+                id: tile
+                TubeTile {
+                    required property int index
+                    required property var modelData
+                    item: modelData
+                    onActivated: root.app.open(modelData, row.modelData.items)
+                    onMenuRequested: root.app.menu(modelData, row.modelData.items)
+                    onFocusedChanged: if (focused) root.here = modelData
+                }
+            }
+            Component { id: card; TubeCard {
                 required property int index
                 required property var modelData
                 implicitWidth: row.square ? 200 : 384
@@ -48,7 +64,7 @@ FocusScope {
                 onActivated: root.app.open(modelData, row.modelData.items)
                 onMenuRequested: root.app.menu(modelData, row.modelData.items)
                 onFocusedChanged: if (focused) root.here = modelData
-            }
+            } }
         }
     }
     Spinner { anchors.centerIn: parent; visible: root.loading && root.rows.length === 0 }

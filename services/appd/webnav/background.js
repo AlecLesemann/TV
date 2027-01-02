@@ -49,7 +49,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     chrome.tabs.sendMessage(tab.id, { type: "inactive" }, { frameId: sender.frameId }).catch(() => {});
     chrome.tabs.sendMessage(tab.id, { type: "childLeft" }, { frameId: 0 }).catch(() => {});
   } else if (msg.type === "back") goBack(tab);
-  else if (msg.type === "nomenu" || msg.type === "moved") { if (ownPage) chrome.tabs.sendMessage(tab.id, msg, { frameId: 0 }).catch(() => {}); }
+  else if (msg.type === "nomenu" || msg.type === "moved" || msg.type === "menu-step") { if (ownPage) chrome.tabs.sendMessage(tab.id, msg, { frameId: 0 }).catch(() => {}); }
   else if (msg.type === "wake" || msg.type === "menu") { if (ownPage) chrome.tabs.sendMessage(tab.id, msg).catch(() => {}); } // to every frame
   else if (msg.type === "wheel") { if (ownPage) chrome.tabs.sendMessage(tab.id, msg, { frameId: 0 }).catch(() => {}); }
   else if (msg.type === "plain") { if (ownPage) chrome.storage.session.set({ plain: true }).then(() => chrome.scripting.unregisterContentScripts({ ids: ["codecs"] })).catch(() => {}); }

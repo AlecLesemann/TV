@@ -11,34 +11,52 @@
   * { box-sizing: border-box; margin: 0 }
   html, body { height: 100%; overflow: hidden; background: #000; color: #f3f5fa; font: 600 calc(28 * var(--u))/1.25 Text, sans-serif; cursor: none }
   body.mouse { cursor: default }
-  /* Nothing may cover the video (YouTube's rules), so it makes room for the controls instead. */
-  #stage { position: absolute; left: 50%; top: 0; width: 100vw; height: 100vh; transform: translateX(-50%) }
+  /* Nothing may cover the video or shrink it: the screen scrolls down to what is below it, as on a page. More than half of
+     the video stays in view. */
+  #world { position: absolute; inset: 0; transition: transform .28s cubic-bezier(.2, .7, .2, 1) }
+  body.panel #world { transform: translateY(calc(-520 * var(--u))) }
+  #stage { position: absolute; inset: 0; background: #000 }
   #stage iframe { width: 100%; height: 100%; border: 0; display: block }
-  body.panel { background: #0a0d14 }
-  body.panel #stage { top: calc(36 * var(--u)); height: calc(756 * var(--u)); width: calc(1344 * var(--u)) }
-  #panel { position: absolute; left: calc(96 * var(--u)); right: calc(96 * var(--u)); bottom: calc(40 * var(--u)); height: calc(232 * var(--u)); visibility: hidden }
-  body.panel #panel { visibility: visible }
+  #panel { position: absolute; left: 0; right: 0; top: 100%; height: calc(520 * var(--u)); padding: calc(24 * var(--u)) calc(96 * var(--u)) 0; background: #0a0d14; overflow: hidden; visibility: hidden; transition: visibility 0s .28s }
+  body.panel #panel { visibility: visible; transition: none }
   #title { font-size: calc(34 * var(--u)); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
   #by { color: #b9c0d0; font-size: calc(24 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-  #time { display: flex; align-items: center; gap: calc(24 * var(--u)); margin: calc(14 * var(--u)) 0 calc(18 * var(--u)); font-size: calc(24 * var(--u)); color: #b9c0d0; font-variant-numeric: tabular-nums }
+  #time { display: flex; align-items: center; gap: calc(24 * var(--u)); margin: calc(8 * var(--u)) 0 calc(14 * var(--u)); font-size: calc(24 * var(--u)); color: #b9c0d0; font-variant-numeric: tabular-nums }
   #bar { flex: 1; height: calc(10 * var(--u)); border-radius: 99px; background: #2effffff; background: rgb(255 255 255 / .18); overflow: hidden }
   #done { height: 100%; width: 0; background: #ff9a5a; border-radius: 99px }
-  #buttons { display: flex; gap: calc(18 * var(--u)) }
+  #buttons { display: flex; justify-content: space-between }
+  #buttons div { display: flex; gap: calc(14 * var(--u)) }
+  #below { position: relative; margin: calc(18 * var(--u)) calc(-96 * var(--u)) 0; height: calc(262 * var(--u)); overflow: hidden }
+  #rows { transition: transform .2s }
+  .row { height: calc(262 * var(--u)) }
+  .row h2 { font-size: calc(26 * var(--u)); margin: 0 calc(96 * var(--u)) calc(4 * var(--u)) }
+  .row div { position: relative; display: flex; gap: calc(22 * var(--u)); overflow: hidden; padding: calc(8 * var(--u)) calc(96 * var(--u)) }
+  button.card { position: relative; flex: none; display: block; width: calc(272 * var(--u)); height: auto; padding: 0; border-radius: calc(14 * var(--u)); background: none; text-align: left; font-size: calc(24 * var(--u)) }
+  button.card:focus { background: #fff }
+  .card img { display: block; width: 100%; height: calc(153 * var(--u)); object-fit: cover; border-radius: inherit; background: #1a2030 }
+  .card span { display: block; padding: calc(6 * var(--u)) calc(10 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .card b { position: absolute; right: calc(8 * var(--u)); top: calc(115 * var(--u)); padding: 0 calc(8 * var(--u)); border-radius: calc(6 * var(--u)); background: #000c; color: #fff; font-size: calc(22 * var(--u)) }
+  .card b[hidden] { display: none }
+  #about { display: none; height: 100%; margin: 0 calc(96 * var(--u)); overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; color: #b9c0d0; font-size: calc(24 * var(--u)) }
+  body.about #about { display: block } body.about #rows { display: none }
   button { font: inherit; height: calc(72 * var(--u)); min-width: calc(72 * var(--u)); padding: 0 calc(28 * var(--u)); border: 0; border-radius: 99px; background: rgb(255 255 255 / .1); color: inherit; display: flex; align-items: center; gap: calc(14 * var(--u)); outline: 0; cursor: inherit }
   button i { font: normal calc(34 * var(--u))/1 Icons }
   button:focus { background: #fff; color: #0a0d14; transform: scale(1.04) }
   button[hidden] { display: none }
   #message { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: calc(28 * var(--u)); text-align: center; background: #0a0d14; padding: 0 20vw }
-  body.message #message { display: flex } body.message #stage, body.message #panel { visibility: hidden }
+  body.message #message { display: flex } body.message #world, body.message #panel { visibility: hidden }
   #message h1 { font-size: calc(34 * var(--u)) } #message p { color: #b9c0d0 }
   #message div { display: flex; gap: calc(18 * var(--u)) }
 </style>
 <body>
+<div id="world">
 <div id="stage"></div>
 <div id="panel">
   <div id="title"></div><div id="by"></div>
   <div id="time"><span id="at">0:00</span><div id="bar"><div id="done"></div></div><span id="length">0:00</span></div>
-  <div id="buttons"></div>
+  <div id="buttons"><div></div><div></div><div></div></div>
+  <div id="below"><div id="rows"></div><div id="about"></div></div>
+</div>
 </div>
 <div id="message" role="alert"><h1></h1><p></p><div></div></div>
 <script>const PLAYER_API = "@PLAYER_API@";</script>

@@ -14,8 +14,9 @@ The player page runs in the browser runtime as the hidden app `youtube-player`, 
 sign-ins in embedded browsers, and without one YouTube Premium does not apply. `youtube-web` is the old web app, for
 videos whose owners do not allow embedding.
 
-Rules that shape the design: nothing may cover the video, so it shrinks to make room for the controls; adverts may not be
-hidden or skipped for the viewer; the page must send a Referer; no downloads, no background playback.
+Rules that shape the design: nothing may cover the video, not even when it is paused. So it stays full screen with YouTube's
+own bar, and Down scrolls the screen to our panel below it. YouTube's interface may not be copied; adverts may not be hidden
+or skipped for the viewer; the page must send a Referer; no downloads, no background playback.
 
 Limits of the API: 100 searches and 10,000 other units a day for each Google project; no personal recommendations and no
 watch history, so "Continue watching" knows only this TV.

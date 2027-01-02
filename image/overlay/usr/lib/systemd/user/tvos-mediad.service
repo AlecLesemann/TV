@@ -1,7 +1,9 @@
 [Unit]
 Description=TV media library
 PartOf=tvos-session.target
-ConditionKernelCommandLine=!tvos.installer
+# Not on the installation medium, unless "Try without installing" was chosen there.
+ConditionKernelCommandLine=|!tvos.installer
+ConditionPathExists=|%t/tvos-try
 StartLimitIntervalSec=0
 
 [Service]

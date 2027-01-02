@@ -40,6 +40,21 @@ fn contents(dev: &Value) -> String {
     else { "Empty".into() }
 }
 
+fn version_key(v: &str) -> Vec<u32> { v.split('.').map(|n| n.parse().unwrap_or(0)).collect() }
+
+/// The newest system on a disk with our whole layout, from the partition names.
+fn installed(dev: &Value) -> Option<String> {
+    let names: Vec<&str> = dev["children"].as_array()?.iter().filter_map(|p| p["partlabel"].as_str()).collect();
+    if !names.contains(&"tvos-esp") || !names.contains(&"tvos-data") { return None; }
+    names.iter().filter_map(|n| n.strip_prefix("tvos_")).max_by_key(|v| version_key(v)).map(Into::into)
+}
+
+/// The version a TV runs, from its boot files: tvos_0.2.0.efi, or tvos_0.2.1+2-1.efi while on trial. +0-3 never started.
+fn working<'a>(files: impl Iterator<Item = &'a str>) -> Option<&'a str> {
+    files.filter_map(|f| f.strip_prefix("tvos_")?.strip_suffix(".efi")).filter(|v| !v.contains("+0"))
+        .map(|v| v.split('+').next().unwrap_or(v)).max_by_key(|v| version_key(v))
+}
+
 /// Turn `lsblk` output into the interface's disk list. Offers only writable whole disks that are large enough.
 fn parse_disks(lsblk: &Value) -> Vec<Value> {
     lsblk["blockdevices"].as_array().into_iter().flatten()
@@ -51,6 +66,8 @@ fn parse_disks(lsblk: &Value) -> Vec<Value> {
             "size": d["size"],
             "removable": d["rm"] == true || d["hotplug"] == true || d["tran"] == "usb",
             "contents": contents(d),
+            "installed_version": installed(d).unwrap_or_default(),
+            "update_to": installed(d).filter(|v| version_key(v) < version_key(&image_version())).map(|_| image_version()).unwrap_or_default(),
             "is_boot_medium": mounted_under(d, MEDIUM),
         })).collect()
 }
@@ -82,16 +99,10 @@ fn image_version() -> String {
         .find_map(|l| l.strip_prefix("IMAGE_VERSION=")).unwrap_or("0").trim_matches('"').into()
 }
 
-async fn install(disk: &str, e: &SignalEmitter<'_>) -> Result<()> {
-    let defs = PathBuf::from(WORK).join("repart.d");
-    write_definitions(Path::new("/usr/share/tvos/repart.d"), &defs, &image_version()).map_err(failed)?;
-    Installer::progress(e, 1, "Preparing the disk").await?;
-    // The live system never mounts internal disks itself, but udisks may have.
-    let _ = run("sh", &["-c", "for p in $(lsblk -nro PATH \"$1\"); do umount -q \"$p\"; swapoff \"$p\" 2>/dev/null; done; true", "sh", disk]).await;
-
+/// Runs the program that writes the system to the disk, and reports how far it is. Returns its messages.
+async fn copy(mut c: Command, e: &SignalEmitter<'_>) -> Result<String> {
     let total = fs::metadata(format!("{MEDIUM}/tvos/root.erofs")).map_err(failed)?.len().max(1);
-    let mut child = Command::new("systemd-repart")
-        .args(["--dry-run=no", "--empty=force", "--discard=yes", "--definitions"]).arg(&defs).arg(disk)
+    let mut child = c
         .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).kill_on_drop(true).spawn().map_err(failed)?;
     let io = format!("/proc/{}/io", child.id().unwrap_or(0));
     let mut stderr = child.stderr.take().unwrap();
@@ -108,9 +119,22 @@ async fn install(disk: &str, e: &SignalEmitter<'_>) -> Result<()> {
     };
     let log = log.await.unwrap_or_default();
     if !status.success() {
-        eprintln!("systemd-repart failed:\n{log}");
+        eprintln!("copying failed:\n{log}");
         return Err(Error::Failed(format!("Could not write to the disk. {}", log.lines().last().unwrap_or(""))));
     }
+    Ok(log)
+}
+
+async fn install(disk: &str, e: &SignalEmitter<'_>) -> Result<()> {
+    let defs = PathBuf::from(WORK).join("repart.d");
+    write_definitions(Path::new("/usr/share/tvos/repart.d"), &defs, &image_version()).map_err(failed)?;
+    Installer::progress(e, 1, "Preparing the disk").await?;
+    // The live system never mounts internal disks itself, but udisks may have.
+    let _ = run("sh", &["-c", "for p in $(lsblk -nro PATH \"$1\"); do umount -q \"$p\"; swapoff \"$p\" 2>/dev/null; done; true", "sh", disk]).await;
+
+    let mut c = Command::new("systemd-repart");
+    c.args(["--dry-run=no", "--empty=force", "--discard=yes", "--definitions"]).arg(&defs).arg(disk);
+    copy(c, e).await?;
     Installer::progress(e, 92, "Finishing").await?;
     let _ = run("udevadm", &["settle", "--timeout=20"]).await;
 
@@ -125,6 +149,55 @@ async fn install(disk: &str, e: &SignalEmitter<'_>) -> Result<()> {
     Ok(())
 }
 
+/// What a system update does, from this medium: the new version goes into the unused slot, and the data partition is not
+/// opened. The TV returns to its present version by itself if the new one does not start.
+async fn update(disk: &str, e: &SignalEmitter<'_>) -> Result<()> {
+    Installer::progress(e, 1, "Checking the TV on this disk").await?;
+    let _ = run("sh", &["-c", "for p in $(lsblk -nro PATH \"$1\"); do umount -q \"$p\"; done; true", "sh", disk]).await;
+    let out = run("lsblk", &["-J", "-o", "PATH,PARTLABEL", disk]).await?;
+    let list: Value = serde_json::from_str(&out).map_err(failed)?;
+    let all = list["blockdevices"].as_array().cloned().unwrap_or_default();
+    let esp = all.iter().flat_map(|d| d["children"].as_array().into_iter().flatten().chain([d])).find(|p| p["partlabel"] == "tvos-esp")
+        .and_then(|p| p["path"].as_str()).ok_or_else(|| Error::Failed("The boot partition was not found.".into()))?.to_owned();
+    let work = PathBuf::from(WORK);
+    let (boot, from, defs) = (work.join("esp"), work.join("from"), work.join("sysupdate.d"));
+    for d in [&boot, &from, &defs] { fs::create_dir_all(d).map_err(failed)?; }
+    run("mount", &["-o", "umask=0077", &esp, &boot.to_string_lossy()]).await?;
+    let result = write_slot(disk, &boot, &from, &defs, e).await;
+    let _ = run("sync", &[]).await;
+    let closed = run("umount", &[&*boot.to_string_lossy()]).await;
+    result?;
+    closed?;
+    // For scripts that update a virtual TV: its serial port can be a file on the PC.
+    let _ = run("sh", &["-c", "[ ! -c /dev/ttyS0 ] || timeout 3 sh -c 'echo \"tvos-updated $1\" > /dev/ttyS0' sh \"$1\"", "sh", &image_version()]).await;
+    Ok(())
+}
+
+async fn write_slot(disk: &str, boot: &Path, from: &Path, defs: &Path, e: &SignalEmitter<'_>) -> Result<()> {
+    let new = image_version();
+    let linux = boot.join("EFI/Linux");
+    let files: Vec<String> = fs::read_dir(&linux).map_err(failed)?.flatten().map(|f| f.file_name().to_string_lossy().into_owned()).collect();
+    let current = working(files.iter().map(String::as_str)).ok_or_else(|| Error::Failed("No working system was found on this disk.".into()))?;
+    if version_key(current) >= version_key(&new) { return Err(Error::Failed(format!("This TV already has version {current}."))); }
+    // systemd-sysupdate finds versions by file name, so the files of the medium get names with one.
+    for (file, name) in [("root.erofs".to_string(), format!("tvos_{new}.root.erofs")), (format!("esp/EFI/Linux/tvos_{new}.efi"), format!("tvos_{new}.efi"))] {
+        let to = from.join(name);
+        if !to.exists() {
+            fs::write(&to, "").map_err(failed)?;
+            run("mount", &["--bind", &format!("{MEDIUM}/tvos/{file}"), &to.to_string_lossy()]).await?;
+        }
+    }
+    let source = format!("[Transfer]\nProtectVersion={current}\n[Source]\nType=regular-file\nPath={}\n", from.display());
+    fs::write(defs.join("10-root.transfer"), format!("{source}MatchPattern=tvos_@v.root.erofs\n[Target]\nType=partition\nPath={disk}\nMatchPattern=tvos_@v\nMatchPartitionType=root-x86-64\nReadOnly=yes\n")).map_err(failed)?;
+    fs::write(defs.join("20-kernel.transfer"), format!("{source}MatchPattern=tvos_@v.efi\n[Target]\nType=regular-file\nPath={}\nMatchPattern=tvos_@v+@l-@d.efi tvos_@v+@l.efi tvos_@v.efi\nMode=0444\nTriesLeft=3\nTriesDone=0\nInstancesMax=2\n", linux.display())).map_err(failed)?;
+    let mut c = Command::new("/usr/lib/systemd/systemd-sysupdate");
+    c.args(["update", "--no-pager", "--verify=no", "--definitions"]).arg(defs);
+    let log = copy(c, e).await?;
+    let done = fs::read_dir(&linux).map_err(failed)?.flatten().any(|f| f.file_name().to_string_lossy().starts_with(&format!("tvos_{new}+3")));
+    if !done { eprintln!("{log}"); return Err(Error::Failed("The new version was not written.".into())); }
+    Ok(())
+}
+
 /// Numbers of our own old firmware entries.
 fn boot_entries(list: &str) -> Vec<String> {
     list.lines().filter_map(|l| {
@@ -133,20 +206,18 @@ fn boot_entries(list: &str) -> Vec<String> {
     }).collect()
 }
 
-#[interface(name = "org.tvos.Installer1")]
 impl Installer {
-    async fn disks(&self) -> Result<String> { Ok(Value::from(disks().await?).to_string()) }
-
-    async fn install(&self, disk: String, confirm: String, #[zbus(signal_emitter)] e: SignalEmitter<'_>) -> Result<()> {
-        if disk != confirm { return Err(Error::InvalidArgument("confirm must equal disk".into())); }
+    async fn begin(&self, disk: String, keep: bool, e: SignalEmitter<'_>) -> Result<()> {
         let found = disks().await?.into_iter().find(|d| d["id"] == disk.as_str()).ok_or_else(|| Error::NotFound(format!("no such disk {disk}")))?;
         if found["is_boot_medium"] == true { return Err(Error::Denied("this is the disk the installer runs from".into())); }
+        if keep && found["installed_version"] == "" { return Err(Error::InvalidArgument("there is no TV on this disk".into())); }
         let guard = self.busy.clone().try_lock_owned().map_err(|_| Error::Denied("already installing".into()))?;
         let e = e.to_owned();
         tokio::spawn(async move {
             let _guard = guard;
-            let (percent, message) = match install(&disk, &e).await {
-                Ok(()) => (100, "Installed".to_string()),
+            let done = if keep { update(&disk, &e).await } else { install(&disk, &e).await };
+            let (percent, message) = match done {
+                Ok(()) => (100, if keep { "Updated" } else { "Installed" }.to_string()),
                 Err(Error::Failed(m)) => (-1, m),
                 Err(x) => (-1, x.to_string()),
             };
@@ -154,6 +225,18 @@ impl Installer {
         });
         Ok(())
     }
+}
+
+#[interface(name = "org.tvos.Installer1")]
+impl Installer {
+    async fn disks(&self) -> Result<String> { Ok(Value::from(disks().await?).to_string()) }
+
+    async fn install(&self, disk: String, confirm: String, #[zbus(signal_emitter)] e: SignalEmitter<'_>) -> Result<()> {
+        if disk != confirm { return Err(Error::InvalidArgument("confirm must equal disk".into())); }
+        self.begin(disk, false, e).await
+    }
+
+    async fn update(&self, disk: String, #[zbus(signal_emitter)] e: SignalEmitter<'_>) -> Result<()> { self.begin(disk, true, e).await }
 
     #[zbus(signal)]
     async fn progress(e: &SignalEmitter<'_>, percent: i32, message: &str) -> zbus::Result<()>;
@@ -183,6 +266,15 @@ mod tests {
         assert_eq!(d.len(), 2);
         assert_eq!((d[0]["model"].as_str(), d[0]["contents"].as_str(), &d[0]["is_boot_medium"]), (Some("WDC"), Some("Windows or Windows files"), &json!(false)));
         assert_eq!((&d[1]["is_boot_medium"], &d[1]["removable"]), (&json!(true), &json!(true)));
+    }
+    #[test]
+    fn finds_the_installed_version() {
+        let disk = |l: &[&str]| json!({"children": l.iter().map(|n| json!({"partlabel": n})).collect::<Vec<_>>()});
+        assert_eq!(installed(&disk(&["tvos-esp", "tvos_0.9.0", "tvos_0.10.0", "tvos-data"])).as_deref(), Some("0.10.0"));
+        assert_eq!(installed(&disk(&["tvos-esp", "tvos_0.2.0", "_empty"])), None);
+        assert_eq!(installed(&json!({"path": "/dev/sda"})), None);
+        assert_eq!(working(["tvos_0.2.0.efi", "tvos_0.2.1+0-3.efi", "other.efi"].into_iter()), Some("0.2.0"));
+        assert_eq!(working(["tvos_0.2.0.efi", "tvos_0.2.1+2-1.efi"].into_iter()), Some("0.2.1"));
     }
     #[test]
     fn finds_only_our_boot_entries() {

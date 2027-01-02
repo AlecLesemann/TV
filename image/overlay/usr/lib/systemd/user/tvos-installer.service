@@ -2,10 +2,15 @@
 Description=TV installer
 PartOf=tvos-session.target
 ConditionKernelCommandLine=tvos.installer
+ConditionPathExists=!%t/tvos-try
 StartLimitIntervalSec=0
 
 [Service]
 ExecStart=/usr/libexec/tvos/tvos-installer
+# 42: "Try without installing" was chosen, so the TV interface takes the installer's place until the next restart.
+ExecStopPost=/bin/sh -c '[ "$EXIT_STATUS" != 42 ] || { touch "$XDG_RUNTIME_DIR/tvos-try"; systemctl --user --no-block restart tvos-session.target; }'
 Restart=always
+RestartPreventExitStatus=42
+SuccessExitStatus=42
 RestartSec=500ms
 Slice=session.slice

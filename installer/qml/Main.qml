@@ -8,9 +8,12 @@ TvWindow {
     property var disk: null
     property int percent: 0
     property string message
-    property string step: "welcome"     // welcome, disks, progress, done, failed
+    property bool updating: false
+    property var tv: null               // a disk with an older TV on it
+    property string step: "welcome"     // welcome, found, disks, progress, done, failed
 
     function size(bytes) { return bytes >= 1e12 ? (bytes / 1e12).toFixed(1) + " TB" : Math.round(bytes / 1e9) + " GB" }
+    readonly property string tryText: qsTr("It runs from the USB stick and changes nothing on this computer. Settings and sign-ins are forgotten when you turn it off. To install later, restart from the USB stick.")
     function loadDisks() {
         installer.json("Disks", [], (list, error) => {
             disks = error ? [] : list.filter(d => !d.is_boot_medium)
@@ -18,9 +21,23 @@ TvWindow {
         })
     }
     function start() {
-        percent = 0; message = qsTr("Preparing the disk"); step = "progress"
+        updating = false; percent = 0; message = qsTr("Preparing the disk"); step = "progress"
         installer.call("Install", [disk.id, disk.id], (r, error) => { if (error) { message = error.message; step = "failed" } })
     }
+
+    // Also while the welcome page is open: a disk may be connected later.
+    function lookForTv() {
+        installer.json("Disks", [], (list, error) => {
+            if (error || step !== "welcome") return
+            tv = list.find(d => !d.is_boot_medium && d.update_to) || null
+            if (tv) step = "found"
+        })
+    }
+    function update() {
+        updating = true; percent = 0; message = qsTr("Checking the TV on this disk"); step = "progress"
+        installer.call("Update", [tv.id], (r, error) => { if (error) { message = error.message; step = "failed" } })
+    }
+    Timer { running: win.step === "welcome"; interval: 2000; repeat: true; triggeredOnStart: true; onTriggered: win.lookForTv() }
 
     DBusService {
         id: installer
@@ -38,7 +55,7 @@ TvWindow {
     Backdrop {
         anchors.fill: parent
         anchors.margins: -200
-        tint: ({welcome: "#7a4524", disks: "#24407a", progress: "#1f5a5e", done: "#7a4524", failed: "#6e2f45"})[win.step]
+        tint: ({welcome: "#7a4524", found: "#7a4524", disks: "#24407a", progress: "#1f5a5e", done: "#7a4524", failed: "#6e2f45"})[win.step]
     }
 
     component Step: FocusScope {
@@ -71,7 +88,25 @@ TvWindow {
         name: "welcome"
         title: qsTr("Install SmartTV OS")
         text: qsTr("This turns the computer into a TV. Next, you choose the disk to install on. Everything on that disk will be erased.")
-        TvButton { text: qsTr("Continue"); primary: true; focus: true; onActivated: win.loadDisks() }
+        Row {
+            spacing: Theme.gap
+            focus: true
+            TvButton { id: continueButton; text: qsTr("Continue"); primary: true; focus: true; KeyNavigation.right: tryButton; onActivated: win.loadDisks() }
+            TvButton { id: tryButton; text: qsTr("Try without installing"); KeyNavigation.left: continueButton; onActivated: tryIt.ask(qsTr("Try the TV first?"), win.tryText, [qsTr("Cancel"), qsTr("Try it")], 1) }
+        }
+    }
+
+    Step {
+        name: "found"
+        title: qsTr("Update your TV")
+        text: win.tv ? qsTr("This disk has SmartTV OS %1. Updating to %2 keeps your apps, sign-ins and settings.").arg(win.tv.installed_version).arg(win.tv.update_to) : ""
+        Row {
+            spacing: Theme.gap
+            focus: true
+            TvButton { id: updateButton; text: qsTr("Update"); primary: true; focus: true; KeyNavigation.right: eraseButton; onActivated: win.update() }
+            TvButton { id: eraseButton; text: qsTr("Erase and install instead"); KeyNavigation.left: updateButton; KeyNavigation.right: tryNow; onActivated: win.loadDisks() }
+            TvButton { id: tryNow; text: qsTr("Try without updating"); KeyNavigation.left: eraseButton; onActivated: tryIt.ask(qsTr("Try the TV first?"), win.tryText, [qsTr("Cancel"), qsTr("Try it")], 1) }
+        }
     }
 
     Step {
@@ -107,7 +142,7 @@ TvWindow {
 
     Step {
         name: "progress"
-        title: qsTr("Installing")
+        title: win.updating ? qsTr("Updating") : qsTr("Installing")
         text: qsTr("Keep the computer on. This usually takes a few minutes.")
         Column {
             width: parent.width; spacing: Theme.gap
@@ -118,18 +153,22 @@ TvWindow {
 
     Step {
         name: "done"
-        title: qsTr("Your TV is ready")
-        text: qsTr("Remove the USB stick, then restart.")
-        TvButton { text: qsTr("Restart"); primary: true; focus: true; onActivated: power.call("Restart", [], () => {}) }
+        title: win.updating ? qsTr("Your TV is updated") : qsTr("Your TV is ready")
+        text: win.updating ? qsTr("Turn off, remove the USB stick, then turn the TV on again.") : qsTr("Remove the USB stick, then restart.")
+        TvButton { text: win.updating ? qsTr("Turn off") : qsTr("Restart"); primary: true; focus: true; onActivated: power.call(win.updating ? "PowerOff" : "Restart", [], () => {}) }
     }
 
     Step {
         name: "failed"
-        title: qsTr("Installation did not finish")
+        title: win.updating ? qsTr("The update did not finish") : qsTr("Installation did not finish")
         text: win.message
-        TvButton { text: qsTr("Try again"); primary: true; focus: true; onActivated: win.loadDisks() }
+        TvButton { text: qsTr("Try again"); primary: true; focus: true; onActivated: { if (win.updating) win.step = "welcome"; else win.loadDisks() } }
     }
 
+    Dialog {
+        id: tryIt
+        onChosen: (index) => { if (index === 1) Qt.exit(42) }   // see tvos-installer.service
+    }
     Dialog {
         id: confirm
         onChosen: (index) => { if (index === 1) win.start() }

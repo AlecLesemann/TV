@@ -3,7 +3,7 @@
 <!-- Install to an internal disk (tvos-installerd, only when booted from the ISO). Bus: system. -->
 <node name="/org/tvos/Installer1">
   <interface name="org.tvos.Installer1">
-    <!-- JSON: [{"id","model","size","removable","contents","is_boot_medium"}]. -->
+    <!-- JSON: [{"id","model","size","removable","contents","installed_version","update_to","is_boot_medium"}]. The versions are empty without a TV on it, or when it is not older than this medium. -->
     <method name="Disks">
       <arg name="disks" type="s" direction="out"/>
     </method>
@@ -11,6 +11,10 @@
     <method name="Install">
       <arg name="disk" type="s" direction="in"/>
       <arg name="confirm" type="s" direction="in"/>
+    </method>
+    <!-- Puts this version on a TV that is already on the disk, and keeps its data. Asynchronous. -->
+    <method name="Update">
+      <arg name="disk" type="s" direction="in"/>
     </method>
     <!-- -1 means failed, 100 means done. -->
     <signal name="Progress">

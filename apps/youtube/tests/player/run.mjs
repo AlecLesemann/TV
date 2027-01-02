@@ -116,21 +116,27 @@ await test("Menu lends a pointer to YouTube's own buttons; Back returns the keys
   ok(!events.some((e) => e.type === "left"), "left the video");
 });
 const press = (name) => page.evaluate((n) => document.querySelector(`[aria-label=${n}]`).click(), name);
+const menuAt = (t) => until("menu at " + t, () => frame().evaluate((t) => document.activeElement.textContent === t && !!document.activeElement.style.outline, t));
 await test("the panel tells the quality, and its button opens YouTube's own list, for the remote's keys", async () => {
   await plays("first"); await event("quality"); await key("ArrowDown"); ok((await page.textContent("[aria-label=Quality]")).includes("Quality 480p"), "label");
   await page.evaluate(() => { video.channel = "A channel with quite a long name"; speed = 1.25; draw(); }); await sleep(400); await shot("buttons");
   ok(await page.evaluate(() => { const b = [...document.querySelectorAll("#buttons button:not([hidden])")].map((e) => [e.offsetLeft, e.offsetLeft + e.offsetWidth]), p = document.querySelector("#buttons"); return b.every((r, i) => !i || r[0] >= b[i - 1][1]) && p.scrollWidth <= p.clientWidth; }), "buttons overlap or do not fit");
   for (let i = 0; i < 4; i++) await key("ArrowRight"); await focused("Quality"); await press("Quality");
-  const on = (t) => until("menu at " + t, () => frame().evaluate((t) => document.activeElement.textContent === t && !!document.activeElement.style.outline, t));
-  await on("Auto"); await sleep(300); await shot("quality"); ok((await frame().evaluate(() => chosenQuality())) === "Auto (480p)", "chose by itself");
-  await key("ArrowUp"); await key("ArrowUp"); await key("ArrowUp"); await on("1080p"); await key("Enter"); await event("quality", (e) => e.quality === "hd1080"); await sleep(800);
-  await key("ArrowDown"); ok(await has("panel"), "keys not back"); ok((await page.textContent("[aria-label=Quality]")).includes("1080p"), "new label");
+  await menuAt("480p"); await shot("quality"); ok((await frame().evaluate(() => chosenQuality())) === "480p", "chose by itself");
+  await key("ArrowUp"); await key("ArrowUp"); await menuAt("1080p"); await key("Enter"); await event("quality", (e) => e.quality === "hd1080"); await sleep(800);
+  await key("ArrowDown"); ok(await has("panel"), "keys not back"); ok((await page.textContent("[aria-label=Quality]")).includes("1080p"), "new label"); await event("menu", (e) => e.step === "open");
 });
-await test("Back leaves the quality list step by step, without a choice", async () => {
-  await press("Quality"); await sleep(700); await key("Escape"); await sleep(500); ok(await frame().evaluate(() => document.activeElement.textContent.startsWith("Speed")), "not in the main menu"); await key("Escape"); await sleep(600);
-  ok(await frame().evaluate(() => document.querySelector(".ytp-settings-menu").style.display === "none"), "menu stays"); await key("MediaPlayPause"); await until("pause", () => v("paused")); await key("MediaPlayPause"); ok(!events.some((e) => e.type === "left"), "left the video");
+await test("Back closes the quality list without a choice; on Auto it opens as well", async () => {
+  send(video("auto")); await plays("auto"); await sleep(300); await press("Quality"); await menuAt("1080p"); await key("Escape"); await sleep(500);
+  ok(await frame().evaluate(() => !document.querySelector("bottom-sheet-container") && chosenQuality() === "Auto"), "menu stays or chose"); await key("MediaPlayPause"); await until("pause", () => v("paused")); await key("MediaPlayPause"); ok(!events.some((e) => e.type === "left"), "left the video");
 });
-await test("without that menu the pointer is lent instead", async () => { send(video("changed", { hasNext: true })); await plays("changed"); await sleep(300); await press("Quality"); await sleep(2400); await key("Enter"); await until("click", async () => (await v("skipped")) === 1); await key("Escape"); await sleep(400); });
+await test("skipping shows the controls of the new layout, once", async () => { send(video("third")); await plays("third"); await sleep(300); await key("ArrowRight"); await key("ArrowRight"); await until("controls", async () => (await v("shows")) === 1); await sleep(300); ok((await v("shows")) === 1, "hidden again"); });
+await test("the older layout: list, choice, and Back step by step", async () => {
+  send(video("old")); await plays("old"); await sleep(300); await press("Quality"); await menuAt("480p"); await key("ArrowUp"); await menuAt("720p"); await key("Enter"); await event("quality", (e) => e.quality === "hd720"); await sleep(800);
+  await press("Quality"); await menuAt("720p"); await key("Escape"); await sleep(500); ok(await frame().evaluate(() => document.activeElement.textContent.startsWith("Quality 720p") || document.activeElement.textContent.startsWith("Speed")), "not in the main menu"); await key("Escape"); await sleep(600);
+  ok(await frame().evaluate(() => document.querySelector(".ytp-settings-menu").style.display === "none"), "menu stays");
+});
+await test("without that menu the pointer is lent instead", async () => { send(video("changed", { hasNext: true })); await plays("changed"); await sleep(300); await press("Quality"); await event("menu", (e) => e.step === "no gear"); await sleep(600); await key("Enter"); await until("click", async () => (await v("skipped")) === 1); await key("Escape"); await sleep(400); });
 part = 2; // does not need the tests before it
 await test("Next asks the app; the next video does not inherit the position", async () => {
   await key("MediaTrackNext"); await event("next"); events = []; send(video("second")); await plays("second"); await event("progress", (e) => e.id === "second"); await sleep(300);
@@ -140,7 +146,7 @@ await test("a page that dies goes on with its video", async () => { send(video("
 await test("a video that stops loading is loaded again by itself", async () => { await page.evaluate("stall = 4000"); events = []; send(video("stuckonce")); await event("stalled", (e) => !e.retried); await plays("stuckonce"); ok(!(await has("message")), "message"); });
 await test("if that does not help, the viewer is told, and can go on", async () => {
   await page.evaluate("stall = 2500"); events = []; send(video("stuck", { start: 40 })); await event("stalled", (e) => e.retried); await until("message", async () => (await page.textContent("#message h1")).includes("stopped loading")); await shot("stalled");
-  await page.evaluate("stall = 20000"); await key("ArrowRight"); await key("Enter"); await until("loads again", () => frame()); await until("quality list", () => frame().evaluate(() => document.activeElement.textContent === "Auto")); await key("Escape"); await sleep(300); await key("Escape"); await sleep(500);
+  await page.evaluate("stall = 20000"); await key("ArrowRight"); await key("Enter"); await until("loads again", () => frame()); await until("quality list", () => frame().evaluate(() => /^(480p|Auto)$/.test(document.activeElement.textContent))); await key("Escape"); await sleep(300); await key("Escape"); await sleep(500);
 });
 await test("loaded but not moving: says that the sound is stuck, and plays without it", async () => {
   await page.evaluate("stall = 3500"); events = []; send(video("silent")); await until("message", async () => (await page.textContent("#message h1")).includes("loaded but doesn't start"), 16000); await shot("silent"); await key("Enter"); await plays("silent"); await page.evaluate("stall = 20000"); await sleep(300); await key("Escape"); await event("left");

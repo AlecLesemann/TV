@@ -290,6 +290,7 @@ addEventListener("message", (e) => {
   if (e.data.tv === "codecs" && video && player) play(video, at() || video.start || 0);
   if (e.data.tv === "moved") { stats = e.data.stats; if (stats.moving) { movedAt = Date.now(); if (++moves > 10) retried = false; } }
   if (e.data.tv === "request" && requests.length < 12) requests.push(`${Math.round(at() || lastAt)} s: ${e.data.what}`);
+  if (e.data.tv === "menu-step") post({ type: "menu", step: e.data.menu, buttons: e.data.buttons });
   if (e.data.tv === "nomenu") pointer(); // YouTube changed its menu: the pointer still reaches it
   if (e.data.tv === "returned") { lent = false; if (document.activeElement) document.activeElement.blur(); window.focus(); }
 });

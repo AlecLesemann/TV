@@ -4,14 +4,32 @@
 <script>
 const v = document.querySelector("video"), q = new URLSearchParams(location.search), id = location.pathname.split("/").pop();
 const up = (m) => parent.postMessage(m, "*");
-// The structure and class names of YouTube's settings menu.
-const gearMenu = document.querySelector(".ytp-settings-menu"); let chosen = "Auto (480p)"; window.chosenQuality = () => chosen;
+// The structure and class names of YouTube's settings menus: the older one for the video "old", else that of January 2027.
+const gearMenu = document.querySelector(".ytp-settings-menu"); let chosen = id === "auto" ? "Auto" : "480p"; window.chosenQuality = () => chosen;
+const names = { "1080p": "hd1080", "720p": "hd720", "480p": "large" };
+const pick = (q) => { chosen = q; up({ quality: names[q] || "large" }); };
 const entry = (text, role, run, checked) => { const d = document.createElement("div"); d.className = "ytp-menuitem"; d.tabIndex = 0; d.setAttribute("role", role); if (checked !== undefined) d.setAttribute("aria-checked", checked); d.textContent = text; d.onclick = run; return d; };
-const main = () => gearMenu.replaceChildren(entry("Speed Normal", "menuitem", () => {}), ...(id === "nomenu" ? [] : [entry("Quality " + chosen, "menuitem", qualities)]));
+const main = () => gearMenu.replaceChildren(entry("Speed Normal", "menuitem", () => {}), entry("Quality " + chosen, "menuitem", qualities));
 function qualities() { const b = document.createElement("button"); b.className = "ytp-panel-back-button"; b.textContent = "Quality"; b.onclick = main;
-  gearMenu.replaceChildren(b, ...["1080p", "720p", "480p", "Auto"].map((q) => entry(q, "menuitemradio", () => { chosen = q; gearMenu.style.display = "none"; up({ quality: { "1080p": "hd1080", "720p": "hd720", "480p": "large" }[q] || "large" }); }, chosen.startsWith(q)))); }
-if (id === "changed") document.querySelector(".ytp-settings-button").remove();
-else document.querySelector(".ytp-settings-button").onclick = () => { const show = gearMenu.style.display === "none"; gearMenu.style.display = show ? "block" : "none"; if (show) main(); };
+  gearMenu.replaceChildren(b, ...["1080p", "720p", "480p", "Auto"].map((q) => entry(q, "menuitemradio", () => { gearMenu.style.display = "none"; pick(q); }, chosen.startsWith(q)))); }
+const oldGear = document.querySelector(".ytp-settings-button");
+if (id === "old") oldGear.onclick = () => { const show = gearMenu.style.display === "none"; gearMenu.style.display = show ? "block" : "none"; if (show) main(); };
+else {
+  oldGear.remove(); gearMenu.remove();
+  if (id !== "changed") document.body.insertAdjacentHTML("beforeend", `<button class="ytmA11yStylesHiddenButton" aria-label="Rewind 10 seconds"></button><button class="ytmA11yStylesHiddenButton" aria-label="Show player controls"></button>
+    <button class="icon-button player-settings-icon" aria-label="Playback Settings" style="position:fixed;right:0;bottom:0;visibility:hidden">gear</button>`);
+  const shower = document.querySelector("[aria-label='Show player controls']"), gear = document.querySelector(".player-settings-icon");
+  window.shows = 0;
+  const sheet = (html, run) => { document.querySelector("bottom-sheet-container")?.remove();
+    document.body.insertAdjacentHTML("beforeend", `<bottom-sheet-container role="dialog" aria-modal="true" style="position:fixed;right:10px;bottom:70px;background:#222;color:#fff;font-size:24px"><ytw-scrim><button class="ytWebScrimHiddenButton" aria-label="Close"></button></ytw-scrim><div role="menu">${html}</div></bottom-sheet-container>`);
+    const c = document.querySelector("bottom-sheet-container"); c.querySelector(".ytWebScrimHiddenButton").onclick = () => c.remove(); c.querySelectorAll("[role=menuitem]").forEach((e) => { e.onclick = () => run(e.querySelector(".ytListItemViewModelTitle").textContent, c); }); };
+  const title = (t) => `<span class="ytListItemViewModelTitle" role="text">${t}</span>`;
+  if (gear) {
+    shower.onclick = () => { const on = gear.style.visibility === "hidden"; shows++; gear.style.visibility = on ? "visible" : "hidden"; shower.setAttribute("aria-label", on ? "Hide player controls" : "Show player controls"); };
+    gear.onclick = () => gear.style.visibility === "hidden" ? sheet("", () => {}) : setTimeout(() => sheet(["Quality", "Speed", "Captions"].map((t) => `<yt-list-item-view-model role="menuitem" tabindex="0" style="display:block">${title(t)}${t === "Quality" ? `<span class="ytListItemViewModelTrailingSelectionText">${chosen}</span>` : ""}</yt-list-item-view-model>`).join(""), (t) => t === "Quality" &&
+      setTimeout(() => sheet(["1080p", "720p", "480p", "Auto"].map((q) => `<yt-list-item-view-model role="presentation" style="display:block"><button class="ytListItemViewModelTextWrapper" role="menuitem">${title(q)}</button></yt-list-item-view-model>`).join(""), (q, c) => { c.remove(); pick(q); }), 200)), 200);
+  }
+}
 let state = -1, t = 0;
 window.woke = 0; document.onmousemove = () => { woke++; bar.style.opacity = 1; clearTimeout(t); t = setTimeout(() => { bar.style.opacity = 0; }, 2000); };
 const info = () => up({ info: { state, t: v.currentTime, d: v.duration || 0 } });
@@ -21,11 +39,11 @@ window.signedIn = document.cookie.includes("premium=1");
 window.skipped = 0; skip.onclick = () => skipped++;
 v.onclick = () => (v.paused ? v.play() : v.pause());
 const visits = +(sessionStorage[id] || 0) + 1; sessionStorage[id] = visits;
-if (id === "stuck" || (id === "stuckonce" && visits === 1)) { up({ ready: 1 }); addEventListener("message", ({ data: d }) => d.name === "play" && set(3)); } else if (id === "owner") up({ error: 150 }); else if (id === "gone") up({ error: 100 }); else {
+if (id === "stuck" || (id === "stuckonce" && visits === 1)) { up({ ready: 1 }); addEventListener("message", ({ data: d }) => d.name === "play" && set(3)); } else if (id === "broken") setTimeout(() => up({ error: 5 }), 300); else if (id === "owner") up({ error: 150 }); else if (id === "gone") up({ error: 100 }); else {
   v.src = "/video.webm";
   v.onloadedmetadata = () => { v.currentTime = +q.get("start") || 0; info(); up({ ready: 1 }); };
   v.onplay = () => { set(1); if (!window.told) { told = 1; up({ quality: "large" }); } }; v.onpause = () => v.ended || set(2); v.onended = () => set(0);
-  v.ontimeupdate = v.onseeked = info;
+  v.ontimeupdate = v.onseeked = () => { info(); if (id === "breaksonce" && visits === 1 && v.currentTime > 42) { v.pause(); fetch("/forbidden?secret=1"); up({ error: 5 }); } };
   addEventListener("message", ({ data: d }) => { if (d.name === "play") { if (id === "silent" && q.get("mute") !== "1") set(1); else v.play(); } if (d.name === "pause") v.pause(); if (d.name === "seek") v.currentTime = d.args[0]; if (d.name === "rate") v.playbackRate = d.args[0]; });
 }
 </script>

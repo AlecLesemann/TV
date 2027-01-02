@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Lets a TV remote move around web apps: focus movement, pointer, on-screen keyboard and Back.",
   "minimum_chrome_version": "120",
-  "permissions": ["tabs", "scripting", "webNavigation", "alarms", "storage"],
+  "permissions": ["tabs", "scripting", "webNavigation", "alarms", "storage", "webRequest"],
   "host_permissions": ["<all_urls>"],
   "background": { "service_worker": "background.js" },
   "content_scripts": [

@@ -19,16 +19,29 @@
       const moving = !v.paused && v.currentTime !== last, q = v.getVideoPlaybackQuality();
       last = v.currentTime;
       const ahead = v.buffered.length ? Math.max(0, v.buffered.end(v.buffered.length - 1) - v.currentTime) : 0;
-      chrome.runtime.sendMessage({ type: "moved", stats: { moving, size: `${v.videoWidth}x${v.videoHeight}`, buffer: Math.round(ahead), dropped: q.droppedVideoFrames, frames: q.totalVideoFrames, ready: v.readyState, network: v.networkState, error: v.error ? v.error.message : "" } }).catch(() => {});
+      chrome.runtime.sendMessage({ type: "moved", stats: { moving, size: `${v.videoWidth}x${v.videoHeight}`, buffer: Math.round(ahead), dropped: q.droppedVideoFrames, frames: q.totalVideoFrames, ready: v.readyState, network: v.networkState, error: v.error ? `${v.error.code} ${v.error.message}` : "", advert: !!document.querySelector(".ad-showing"), signedIn: /(^|; )(__Secure-3PAPISID|SAPISID)=/.test(document.cookie), line: navigator.connection ? navigator.connection.downlink : 0 } }).catch(() => {});
     }, 2000);
 
     // YouTube's settings menu by remote: the viewer's keys press its own entries, nothing is chosen for them.
     const KEYS = { ArrowUp: "up", ArrowDown: "down", Enter: "ok", ArrowRight: "ok", Escape: "back", BrowserBack: "back", GoBack: "back", ArrowLeft: "back", ContextMenu: "back" };
-    const tell = (type) => chrome.runtime.sendMessage({ type }).catch(() => {});
+    const tell = (type, more) => chrome.runtime.sendMessage({ type, ...more }).catch(() => {});
     const seen = (e) => e.getClientRects().length > 0 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-    const gear = () => document.querySelector(".ytp-settings-button");
-    const items = () => [...document.querySelectorAll(".ytp-settings-menu .ytp-menuitem")].filter(seen);
-    let on = false, current = null, old = "", timer = 0;
+    // Two layouts: that of January 2027 (sheets directly in the body), and the older one with the ytp- names.
+    const gear = () => document.querySelector("button.player-settings-icon, .ytp-settings-button");
+    const items = () => [...document.querySelectorAll("bottom-sheet-container [role^=menuitem], .ytp-settings-menu .ytp-menuitem")].filter(seen);
+    // The new layout ignores an imitated mouse, and its gear opens an empty sheet while the controls are hidden. It has a
+    // button for screen readers that shows them; its neighbours of the same class are "10 seconds" back and forward.
+    const show = () => {
+      const b = [...document.querySelectorAll("button.ytmA11yStylesHiddenButton")].find((e) => !/\d/.test(e.getAttribute("aria-label") || "0"));
+      if (!b) return;
+      const label = b.getAttribute("aria-label");
+      if (/^show/i.test(label) || (!/^hide/i.test(label) && !(gear() && seen(gear())))) b.click();
+    };
+    const shut = () => {
+      const sheet = document.querySelector("bottom-sheet-container .ytWebScrimHiddenButton");
+      if (sheet) sheet.click(); else if (items().length && gear()) gear().click();
+    };
+    let on = false, current = null, old = "", timer = 0, playing = "";
     const mark = (e) => {
       if (current) current.style.outline = old;
       current = e || null;
@@ -38,18 +51,28 @@
       e.scrollIntoView({ block: "nearest" });
       e.focus({ preventScroll: true });
     };
-    const close = () => { if (!on) return; on = false; clearInterval(timer); mark(null); if (items().length && gear()) gear().click(); tell("back"); };
+    const close = () => { if (!on) return; on = false; clearInterval(timer); mark(null); shut(); tell("back"); };
     const soon = async (f, ms = 1500) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((d) => setTimeout(d, 50))) { const v = f(); if (v) return v; } return null; };
-    const settle = () => { if (on && (!current || !current.isConnected || !seen(current))) { const all = items(); if (all.length) mark(all.find((e) => e.getAttribute("aria-checked") === "true") || all[0]); } };
+    const settle = () => { if (on && (!current || !current.isConnected || !seen(current))) { const all = items(); if (all.length) mark(all.find((e) => e.getAttribute("aria-checked") === "true") || all.find((e) => playing && e.textContent.includes(playing)) || all[0]); } };
     chrome.runtime.onMessage.addListener(async (msg) => {
+      if (msg.type === "wake") return void show();
       if (msg.type !== "menu" || on) return;
-      if (!items().length && gear()) gear().click();
-      if (!(await soon(() => items().length))) return void tell("nomenu");
+      const quality = /\d{3,4}p\d*/, step = (menu) => tell("menu-step", { menu, buttons: [...document.querySelectorAll("button")].filter(seen).map((e) => e.className.split(" ").pop()).slice(0, 12).join(" ") });
+      playing = "";
+      show();
+      if (!(await soon(() => gear() && seen(gear()), 2000)) && !gear()) { step("no gear"); return void tell("nomenu"); }
+      if (!items().length) gear().click();
+      if (!(await soon(() => items().length, 4000))) { step("no entries"); shut(); return void tell("nomenu"); }
       on = true;
       window.focus();
-      // The entry for quality is the one that says "1080p" or the like, in every language.
-      const entry = items().find((e) => /\b\d{3,4}p/.test(e.textContent) && e.getAttribute("role") !== "menuitemradio");
-      if (entry) { entry.click(); await soon(() => !entry.isConnected || !seen(entry), 800); }
+      // The entry for quality says which one plays, such as "1080p", in every language. Without it the viewer picks the entry.
+      const entry = items().find((e) => quality.test(e.textContent)) || items().find((e) => /quality/i.test(e.textContent));
+      const text = () => items().map((e) => e.textContent).join("|"), first = text();
+      if (entry) {
+        playing = (quality.exec(entry.textContent) || [""])[0];
+        entry.click();
+        step((await soon(() => text() && text() !== first, 4000)) ? "open" : "no list");
+      } else step("no quality entry");
       settle();
       let gone = 0;
       timer = setInterval(() => { settle(); gone = items().length ? 0 : gone + 1; if (gone > 2) close(); }, 150); // it closes itself after a choice
@@ -80,6 +103,7 @@
       const frame = document.querySelector("iframe");
       if (frame) { frame.focus(); frame.contentWindow.focus(); send({ type: "menu" }); }
     }
+    if (e.data.tv === "plain") send({ type: "plain" });
     if (e.data.tv === "signin") send({ type: "signin" });
     if (e.data.tv === "pointer") {
       const frame = document.querySelector("iframe");
@@ -90,7 +114,7 @@
   });
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     if (msg.type === "ping") reply("ok");
-    else if (msg.type === "wheel" || msg.type === "codecs" || msg.type === "nomenu" || msg.type === "moved") window.postMessage({ tv: msg.type, down: msg.down, stats: msg.stats }, location.origin);
+    else if (msg.type === "wheel" || msg.type === "codecs" || msg.type === "nomenu" || msg.type === "moved" || msg.type === "request" || msg.type === "menu-step") window.postMessage({ menu: msg.menu, buttons: msg.buttons, tv: msg.type, down: msg.down, stats: msg.stats, what: msg.what }, location.origin);
     else if (msg.type === "childLeft") window.postMessage({ tv: "returned" }, location.origin);
   });
   const connect = () => { try { chrome.runtime.connect().onDisconnect.addListener(() => setTimeout(connect, 1000)); } catch (_) { /* the extension was updated */ } };

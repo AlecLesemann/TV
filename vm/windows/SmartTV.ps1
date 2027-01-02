@@ -89,6 +89,7 @@ public static class TvGuard {
   [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetLong(IntPtr h, int i, IntPtr v);
 
   [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
+  [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, IntPtr extra);
   [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
 
   // Typing stays with Windows: when the TV's window gets the keyboard, it goes back to the window that had it before.
@@ -98,6 +99,7 @@ public static class TvGuard {
     uint pid; GetWindowThreadProcessId(now, out pid);
     if (pid != vm.Id) { last = now; return; }
     if (paused || now != tv) return;                  // VirtualBox's own questions may be answered
+    keybd_event(0xFC, 0, 2, IntPtr.Zero);              // the release of a key that does nothing: Windows lets only the program with the last input move the keyboard
     TvWin.SetForegroundWindow(last != IntPtr.Zero && IsWindow(last) && IsWindowVisible(last) ? last : GetShellWindow());
   }
   static string model, title; static Rectangle screen; static bool present, paused; static IntPtr tv; static Process vm; static NotifyIcon icon;

@@ -6,7 +6,12 @@ its own disk on a PC next to your TV, or in VirtualBox on Windows.
 - **Made for a remote:** home screen, search, settings, music and a library for your own videos and photos. USB remotes,
   air mice, gamepads, keyboards, infrared and HDMI-CEC are supported.
 - **YouTube as a TV app:** your subscriptions, library, channels and search, with a player made for a remote.
-- **Other services** such as Netflix, Twitch and Spotify open as their websites in Google Chrome, steered by the remote.
+- **Spotify:** your library, search and what is playing, with Spotify's own player. It needs Spotify Premium and two free keys
+  of your own.
+- **Netflix, Prime Video, Apple TV and Disney+:** browse and search with the remote. The titles themselves play in each
+  service's own web player, and each needs its own subscription.
+- **Plex:** the films, series and music on your own Plex server.
+- **Other services** such as Twitch and Crave open as their websites in Google Chrome, steered by the remote.
 - **Updates itself** from this page's releases, and goes back to the previous version if the new one does not start.
 
 It is young software: see [what has been tested](docs/STATUS.md).

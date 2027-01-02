@@ -34,6 +34,8 @@ Run with `tools/tv vm-test system|install|release|update DIR|fallback` in QEMU w
 | VirtualBox on Windows (`vm/Install-TV.cmd`) | The script's steps were checked against stand-ins, and its VirtualBox commands with VirtualBox 7.0 on Linux. Connecting the disk to a running machine and the bridged network not tested |
 | Installing over Windows or an earlier installation | Not tested |
 | Updates from the internet | GitHub builds, signs and drafts them (`.github/workflows/release.yml`); a TV in VirtualBox went from 0.2.0 to 0.2.2 with it |
+| All apps together (Netflix, Prime Video, Apple TV, Disney+, Plex, Spotify) in one image | Tested in QEMU without internet: each opens, Netflix's web half opens and Back returns, remove and add again works, an old sign-in moves. None has met its real service yet |
+| Web apps know the TV's time zone | Tested in QEMU. Whether it ends YouTube's stop after a minute (error 5) is for a real TV to show |
 | Graphics card in VirtualBox, and the screen's size (`vm-graphics`) | Screen size works. With VirtualBox 7.2's 3D on, 0.2.2 shows a blank picture, so 3D must stay off; later versions ignore it |
 | Sound in VirtualBox | Needs the AC97 card, which the scripts set. With Intel HD Audio, VirtualBox 7.2 gives no sound and videos stop at the first frame |
 | `vm/windows/SmartTV.ps1`: screen, remote, start with Windows | Used on Windows 11 with VirtualBox 7.2: backup, power, screen, mouse. The remote, the keyboard focus and a fresh start are not confirmed yet |

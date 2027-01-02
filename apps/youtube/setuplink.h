@@ -1,6 +1,7 @@
 #pragma once
 #include "httpserver.h"
 #include "store.h"
+#include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkInterface>
@@ -21,7 +22,7 @@ class SetupLink : public QObject
 
 public:
     explicit SetupLink(QObject *parent = nullptr)
-        : QObject(parent), m_server([this](const HttpServer::Request &r, QTcpSocket *s) { handle(r, s); }) {}
+        : QObject(parent), m_server([this](const HttpServer::Request &r, QTcpSocket *s) { handle(r, s); }) { connect(&m_look, &QTimer::timeout, this, &SetupLink::look); }
     bool active() const { return m_server.isListening(); }
     void setActive(bool on)
     {
@@ -30,28 +31,44 @@ public:
             m_code.clear();
             m_wrong = 0;
             for (int i = 0; i < 5; i++) m_code += "abcdefghjkmnpqrstuvwxyz23456789"[QRandomGenerator::system()->bounded(31)];
-            if (!m_server.listen(QHostAddress::AnyIPv4, 47801)) qWarning("setup link: %s", qPrintable(m_server.errorString()));
+            if (!m_server.listen(QHostAddress::AnyIPv4, Port)) qWarning("setup link: %s", qPrintable(m_server.errorString()));
             if (qEnvironmentVariableIsSet("TVOS_TRACE")) qInfo("trace setup /%s", m_code.constData()); // for the tests
-        } else m_server.close();
+            look();
+            m_look.start(3000);
+        } else { m_server.close(); m_look.stop(); }
         emit activeChanged();
     }
-    QString address() const
-    {
-        if (!active()) return {};
-        for (const QNetworkInterface &i : QNetworkInterface::allInterfaces()) {
-            if (!(i.flags() & QNetworkInterface::IsUp) || (i.flags() & QNetworkInterface::IsLoopBack)) continue;
-            for (const QNetworkAddressEntry &a : i.addressEntries())
-                if (a.ip().protocol() == QAbstractSocket::IPv4Protocol && !a.ip().isLinkLocal())
-                    return QStringLiteral("http://%1:47801/%2").arg(a.ip().toString(), QString::fromLatin1(m_code));
-        }
-        return {};
-    }
+    // The TV's own address on the home network. It is looked up again while the form is open: the network can come up
+    // late or change.
+    QString address() const { return active() && !m_ip.isEmpty() ? QStringLiteral("http://%1:%2/%3").arg(m_ip).arg(Port).arg(QString::fromLatin1(m_code)) : QString(); }
 
 signals:
     void activeChanged();
     void received(const QString &id, const QString &secret);
 
 private:
+    static constexpr int Port = 47801;
+
+    void look()
+    {
+        // The interface that leads to the router, when there are several.
+        QString main;
+        if (QFile routes(QStringLiteral("/proc/net/route")); routes.open(QIODevice::ReadOnly))
+            for (const QByteArray &line : routes.readAll().split('\n'))
+                if (const QList<QByteArray> f = line.split('\t'); main.isEmpty() && f.size() > 2 && f[1] == "00000000") main = QString::fromLatin1(f[0]);
+        // VirtualBox's NAT address cannot be reached from outside, so it comes last even when it leads to the internet.
+        const auto rank = [](const QHostAddress &ip, bool leads) { return ip == QHostAddress(QStringLiteral("10.0.2.15")) ? 1 : leads ? 3 : 2; };
+        int best = 0;
+        QString found;
+        for (const QNetworkInterface &i : QNetworkInterface::allInterfaces()) {
+            if (!(i.flags() & QNetworkInterface::IsUp) || (i.flags() & QNetworkInterface::IsLoopBack)) continue;
+            for (const QNetworkAddressEntry &a : i.addressEntries())
+                if (a.ip().protocol() == QAbstractSocket::IPv4Protocol && !a.ip().isLinkLocal() && rank(a.ip(), i.name() == main) > best) { best = rank(a.ip(), i.name() == main); found = a.ip().toString(); }
+        }
+        if (found == m_ip) return;
+        m_ip = found;
+        emit activeChanged();
+    }
     void handle(const HttpServer::Request &r, QTcpSocket *s)
     {
         if (r.path != "/" + m_code) {
@@ -72,5 +89,7 @@ private:
     }
     HttpServer m_server;
     QByteArray m_code;
+    QString m_ip;
+    QTimer m_look;
     int m_wrong = 0;
 };

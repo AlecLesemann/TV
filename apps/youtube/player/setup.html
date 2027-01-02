@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>YouTube on your TV</title>
+<style>body{font:17px/1.5 system-ui;max-width:34rem;margin:2rem auto;padding:0 1rem;background:#0a0d14;color:#f3f5fa}input,button{font:inherit;box-sizing:border-box;width:100%;padding:.7rem;margin:.3rem 0 1rem;border-radius:.6rem;border:1px solid #444;background:#141925;color:inherit}button{background:#fff;color:#0a0d14;font-weight:700}a{color:#ff9a5a}</style>
+<h1>YouTube on your TV</h1>
+<p>Choose the file you downloaded from Google Cloud (its name starts with <b>client_secret</b>), or paste the two values.</p>
+<input type="file" id="file" accept=".json,application/json">
+<label>Client ID<input id="id" autocomplete="off" spellcheck="false"></label>
+<label>Client secret<input id="secret" autocomplete="off" spellcheck="false"></label>
+<button id="send">Send to the TV</button><p id="said" role="status"></p>
+<script>
+const $ = (i) => document.getElementById(i);
+$("file").onchange = async () => {
+  try { const j = JSON.parse(await $("file").files[0].text()), c = j.installed || j.web || j; $("id").value = c.client_id || ""; $("secret").value = c.client_secret || ""; $("said").textContent = ""; }
+  catch { $("said").textContent = "That file could not be read."; }
+};
+$("send").onclick = async () => {
+  const r = await fetch(location.pathname, { method: "POST", body: JSON.stringify({ id: $("id").value, secret: $("secret").value }) }).catch(() => null);
+  $("said").textContent = r && r.ok ? "Done. Look at your TV." : r ? "These values don't look right. The ID ends in .apps.googleusercontent.com." : "The TV did not answer.";
+};
+</script>

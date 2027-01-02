@@ -16,7 +16,7 @@ async function goBack(tab) {
 }
 
 // See codecs.js. The registration persists, so it covers every page load after the first.
-async function chooseCodecs({ h264, vp9, height }, tabId) {
+async function chooseCodecs({ h264, vp9, height, own }, tabId) {
   // Up to 1080p, H.264 costs less even without hardware support.
   const light = !vp9 && (h264 || height <= 1100);
   const on = (await chrome.scripting.getRegisteredContentScripts({ ids: ["codecs"] })).length > 0;
@@ -24,7 +24,8 @@ async function chooseCodecs({ h264, vp9, height }, tabId) {
     const matches = TVRules.lightCodecSites.map((s) => `*://*.${s}/*`);
     await chrome.scripting.registerContentScripts([{ id: "codecs", js: ["codecs.js"], matches, allFrames: true, runAt: "document_start", world: "MAIN" }]);
   } else if (!light && on) await chrome.scripting.unregisterContentScripts({ ids: ["codecs"] });
-  if (!light || reloaded.has(tabId)) return;
+  // Our own page loads the video in a frame of its own, later: what matters is that the script was registered before.
+  if (!light || reloaded.has(tabId) || (own && on)) return;
   // The first page often loads before the script can apply, and these sites never load another: load it again.
   const [{ result: untouched }] = await chrome.scripting.executeScript({
     target: { tabId }, world: "MAIN", func: () => Function.prototype.toString.call(MediaSource.isTypeSupported).includes("[native code]"),
@@ -36,7 +37,12 @@ async function chooseCodecs({ h264, vp9, height }, tabId) {
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const tab = sender.tab;
   if (!tab) return;
-  if (msg.type === "back") goBack(tab);
+  const ownPage = (tab.url || "").startsWith(TVRules.ownPage + "/");
+  // Back in the frame of our own page returns the keys to that page.
+  if (ownPage && sender.frameId && (msg.type === "back" || msg.type === "leave")) {
+    chrome.tabs.sendMessage(tab.id, { type: "inactive" }, { frameId: sender.frameId }).catch(() => {});
+    chrome.tabs.sendMessage(tab.id, { type: "childLeft" }, { frameId: 0 }).catch(() => {});
+  } else if (msg.type === "back") goBack(tab);
   else if (msg.type === "exit") chrome.tabs.remove(tab.id);
   else if (msg.type === "codecs") chooseCodecs(msg, tab.id).catch(console.error);
   else if (msg.type === "enter") pending.set(tab.id, msg);

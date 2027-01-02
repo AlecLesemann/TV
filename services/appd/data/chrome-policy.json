@@ -2,6 +2,7 @@
   "AutomaticFullscreenAllowedForUrls": ["https://[*.]youtube.com", "https://[*.]twitch.tv"],
   "BackgroundModeEnabled": false,
   "BrowserSignin": 0,
+  "CookiesAllowedForUrls": ["https://[*.]youtube.com"],
   "DefaultBrowserSettingEnabled": false,
   "DefaultGeolocationSetting": 2,
   "DefaultNotificationsSetting": 2,

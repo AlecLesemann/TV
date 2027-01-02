@@ -15,6 +15,8 @@ let captions = false, speed = 1, hideAt = 0, seekTo = null, seekTimer = 0, repor
 // A video that stays still although it should play is loaded again once, then reported. own.js sees the picture move, also in
 // adverts, which the API says nothing about.
 let stall = 20000, movedAt = 0, moves = 0, retried = false, tickAt = 0, toldAt = 0, stats = null;
+let breaking = null, requests = []; // failed requests, for the log
+let lastAt = 0; // where the video was before it broke
 let quiet = false; // the sound output does not work: play without it until the viewer leaves
 
 // ---- YouTube's player ----
@@ -38,7 +40,7 @@ async function play(v, start = v.start || 0, { again = false, keep = false } = {
   $("title").textContent = v.title || "";
   $("by").textContent = [v.by, quiet && "Sound off"].filter(Boolean).join(" · ");
   if (!keep) { panel(false); more(null); retried = false; }
-  movedAt = Date.now(); moves = 0; stats = null;
+  movedAt = Date.now(); moves = 0; stats = null; lastAt = start; breaking = null; requests = [];
   draw();
   clearTimeout(failTimer);
   failTimer = setTimeout(() => video === mine && !ready && failed("offline"), 25000);
@@ -53,7 +55,7 @@ async function play(v, start = v.start || 0, { again = false, keep = false } = {
       onReady: (e) => { if (video !== mine) return; ready = true; clearTimeout(failTimer); e.target.setPlaybackRate(speed); e.target.playVideo(); draw(); },
       onStateChange: (e) => video === mine && state(e.data),
       onPlaybackQualityChange: (e) => { if (video !== mine) return; quality = e.data; post({ type: "quality", id: v.id, quality, screen: `${Math.round(innerWidth * devicePixelRatio)}x${Math.round(innerHeight * devicePixelRatio)}` }); draw(); },
-      onError: (e) => video === mine && failed(e.data),
+      onError: (e) => video === mine && (e.data === 5 ? broke(mine) : failed(e.data)),
     },
   });
 }
@@ -80,7 +82,7 @@ function report(ended = false) {
   if (!ready || !video || !length()) return;
   reported = Date.now();
   if (!ended) remember(at());
-  if (stats && Date.now() - toldAt > 60000) { toldAt = Date.now(); post({ type: "playing", quality, stats }); } // for the log
+  if (stats && Date.now() - toldAt > 60000) { toldAt = Date.now(); post({ type: "playing", quality, stats, requests }); } // for the log
   post({ type: "progress", id: video.id, position: ended ? 0 : at(), duration: length(), ended });
 }
 const remember = (start) => sessionStorage.setItem("video", JSON.stringify({ ...video, start, captions }));
@@ -113,7 +115,7 @@ const BUTTONS = [
   { id: "next", at: 1, icon: () => "next", label: () => "", name: "Next", show: () => !!(video && video.hasNext), run: () => { report(); post({ type: "next" }); } },
   { id: "cc", at: 2, icon: () => "cc", label: () => (captions ? "On" : "Off"), name: "Captions", run: () => { captions = !captions; post({ type: "captions", on: captions }); play(video, at(), { keep: true }); } },
   { id: "speed", at: 2, icon: () => "speed", label: () => speed + "×", name: "Speed", show: () => !!(video && !video.live), run: () => { const all = [1, 1.25, 1.5, 2, 0.5, 0.75]; speed = all[(all.indexOf(speed) + 1) % all.length]; if (ready) player.setPlaybackRate(speed); } },
-  { id: "quality", at: 2, icon: () => "quality", label: () => QUALITY[quality] || "Auto", name: "Quality", run: menu },
+  { id: "quality", at: 2, icon: () => "quality", label: () => "Quality " + (QUALITY[quality] || ""), name: "Quality", run: menu },
   { id: "pointer", at: 2, icon: () => "pointer", label: () => "Pointer", run: pointer },
 ];
 for (const b of BUTTONS) {
@@ -220,7 +222,7 @@ function message(title, text, buttons) {
 }
 const leave = () => { const v = video; quiet = false; stop(); video = null; panel(false); post({ type: "left", id: v && v.id }); };
 function failed(code) {
-  const v = video, at0 = at(), had = stats, more = v.hasNext ? [["Play the next one", () => post({ type: "next" })]] : [];
+  const v = video, at0 = at(), had = stats, from5 = lastAt, more = v.hasNext ? [["Play the next one", () => post({ type: "next" })]] : [];
   stop();
   clearTimeout(failTimer);
   if (code === "offline") return message("YouTube can't be reached", "Check the TV's internet connection, then try again.", [["Try again", () => play(v)], ["Go back", leave]]);
@@ -232,6 +234,8 @@ function failed(code) {
     return message("The video stopped loading", "The TV gets too little data from YouTube for this quality, or none at all. A lower quality often helps.", [
       ["Try again", () => play(v, from)], ["Choose the quality", () => play(v, from).then(() => { const t = setInterval(() => { if (video !== v || ready) { clearInterval(t); if (video === v) setTimeout(menu, 500); } }, 100); setTimeout(() => clearInterval(t), 20000); })], ...more, ["Go back", leave]]);
   }
+  if (code === 5) return message("The video stopped with an error", "The TV's browser could not go on playing it, also after loading it again. YouTube calls this error 5.", [["Try again", () => play(v, from5)],
+    ...(had && /audio/i.test(had.error) && !quiet ? [["Play without sound", () => { quiet = true; play(v, from5); }]] : []), ...more, ["Go back", leave]]);
   const website = ["Open on YouTube's website", () => { post({ type: "website", id: v.id }); }];
   if (code === 101 || code === 150) return message("The owner only allows this on YouTube itself", "You can open it on YouTube's website.", [website, ...more, ["Go back", leave]]);
   if (code === 100) return message("This video isn't available", "It was removed or is private.", [...more, ["Go back", leave]]);
@@ -285,22 +289,42 @@ addEventListener("message", (e) => {
   // The H.264 choice was made after this video's frame had loaded: load it again.
   if (e.data.tv === "codecs" && video && player) play(video, at() || video.start || 0);
   if (e.data.tv === "moved") { stats = e.data.stats; if (stats.moving) { movedAt = Date.now(); if (++moves > 10) retried = false; } }
+  if (e.data.tv === "request" && requests.length < 12) requests.push(`${Math.round(at() || lastAt)} s: ${e.data.what}`);
   if (e.data.tv === "nomenu") pointer(); // YouTube changed its menu: the pointer still reaches it
   if (e.data.tv === "returned") { lent = false; if (document.activeElement) document.activeElement.blur(); window.focus(); }
 });
+// Error 5: the browser could not go on with the video, for example because decoding or the sound output failed. Often that
+// passes, so load it again once at the same place.
+function broke(v) {
+  if (breaking === v) return; // it may say so more than once
+  breaking = v;
+  const from = at() || lastAt;
+  ready = false;
+  window.postMessage({ tv: "plain" }, location.origin);
+  clearTimeout(failTimer);
+  setTimeout(() => { // own.js has told the browser's own reason by then
+    if (video !== v) return;
+    post({ type: "stalled", code: 5, id: v.id, position: from, quality, retried, stats, requests });
+    lastAt = from;
+    if (retried) return failed(5);
+    retried = true;
+    play(v, from, { keep: true });
+  }, 2200);
+}
 function watch() {
   const now = Date.now(), slept = now - tickAt > 3000; // the browser was frozen in the background
   tickAt = now;
   if (slept || !video || !ready || document.body.classList.contains("message") || ![-1, YT.PlayerState.PLAYING, YT.PlayerState.BUFFERING].includes(player.getPlayerState())) { movedAt = now; return; }
   if (now - movedAt < stall) return;
   movedAt = now; moves = 0;
-  post({ type: "stalled", id: video.id, position: at(), quality, retried, stats });
+  post({ type: "stalled", id: video.id, position: at(), quality, retried, stats, requests });
   if (retried) return failed("stalled");
   retried = true;
   play(video, at() || video.start || 0, { keep: true });
 }
 setInterval(() => {
   watch();
+  if (playing()) lastAt = at() || lastAt;
   if (document.body.classList.contains("panel")) { draw(); if (playing() && !document.body.classList.contains("about") && Date.now() > hideAt) panel(false); }
   if (playing() && Date.now() - reported > 5000) report();
 }, 250);

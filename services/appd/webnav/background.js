@@ -17,8 +17,13 @@ async function goBack(tab) {
 
 // See codecs.js. The registration persists, so it covers every page load after the first.
 async function chooseCodecs({ h264, vp9, height, own }, tabId) {
+  // The browser of our own player also visits YouTube's site, to sign in: that visit must not choose for the player.
+  if (own) await chrome.storage.session.set({ player: true });
+  else if ((await chrome.storage.session.get("player")).player) return;
   // Up to 1080p, H.264 costs less even without hardware support.
-  const light = !vp9 && (h264 || height <= 1100);
+  // Our own player asks only for what the PC's hardware gains by, and no longer once a video has failed: hiding codecs also
+  // changes what YouTube sees of the browser.
+  const light = own ? h264 && !vp9 && !(await chrome.storage.session.get("plain")).plain : !vp9 && (h264 || height <= 1100);
   const on = (await chrome.scripting.getRegisteredContentScripts({ ids: ["codecs"] })).length > 0;
   if (light && !on) {
     const matches = TVRules.lightCodecSites.map((s) => `*://*.${s}/*`);
@@ -47,6 +52,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   else if (msg.type === "nomenu" || msg.type === "moved") { if (ownPage) chrome.tabs.sendMessage(tab.id, msg, { frameId: 0 }).catch(() => {}); }
   else if (msg.type === "wake" || msg.type === "menu") { if (ownPage) chrome.tabs.sendMessage(tab.id, msg).catch(() => {}); } // to every frame
   else if (msg.type === "wheel") { if (ownPage) chrome.tabs.sendMessage(tab.id, msg, { frameId: 0 }).catch(() => {}); }
+  else if (msg.type === "plain") { if (ownPage) chrome.storage.session.set({ plain: true }).then(() => chrome.scripting.unregisterContentScripts({ ids: ["codecs"] })).catch(() => {}); }
   else if (msg.type === "signin") { if (ownPage) chrome.storage.session.set({ signin: tab.id }); }
   else if (msg.type === "exit") chrome.tabs.remove(tab.id);
   else if (msg.type === "codecs") chooseCodecs(msg, tab.id).catch(console.error);
@@ -77,6 +83,19 @@ chrome.webNavigation.onCompleted.addListener(async ({ tabId, frameId, url }) => 
   await chrome.storage.session.remove("signin");
   if (there) chrome.tabs.update(tabId, { url: TVRules.ownPage + "/#signed-in" });
 });
+
+// Why a video in our own player failed: the status and server of requests that went wrong, never their full address.
+const failing = (d) => {
+  if (d.tabId < 0 || (d.statusCode && d.statusCode < 400) || /ERR_ABORTED|ERR_BLOCKED_BY/.test(d.error || "")) return;
+  chrome.tabs.get(d.tabId).then((tab) => {
+    if (!(tab.url || "").startsWith(TVRules.ownPage + "/")) return;
+    const u = new URL(d.url);
+    chrome.tabs.sendMessage(d.tabId, { type: "request", what: `${d.statusCode || d.error} ${u.hostname.split(".").slice(-2).join(".")}/${u.pathname.split("/")[1]}` }, { frameId: 0 });
+  }).catch(() => {});
+};
+const servers = { urls: ["https://*.googlevideo.com/*", "https://*.youtube.com/*", "https://*.googleapis.com/*", "https://*.google.com/*"] };
+chrome.webRequest.onCompleted.addListener(failing, servers);
+chrome.webRequest.onErrorOccurred.addListener(failing, servers);
 
 // Pages can load before the browser has started us, always so for the first page of a new profile. Look after every
 // load, and a few times after each start, because a page can also slip in between.

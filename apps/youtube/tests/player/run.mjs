@@ -1,6 +1,8 @@
 // Tests the player screen in real Chromium with the real PlayerLink and the remote navigation extension.
 // YouTube and Google are stand-ins on this machine, so nothing here says how the real ones behave.
-// usage: run.mjs PLAYERLINK_TEST [SCREENSHOT_DIR]     needs playwright, ffmpeg, openssl
+// usage: [PART=1|2] [ONLY=regular expression for test names] run.mjs PLAYERLINK_TEST [SCREENSHOT_DIR]     The port is fixed: to run both parts at once, give each its
+// own network (unshare -n, then ip link set lo up).
+//     needs playwright, ffmpeg, openssl
 import { createRequire } from "node:module";
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs"; import https from "node:https"; import os from "node:os"; import path from "node:path";
@@ -18,6 +20,7 @@ const site = https.createServer({ key: fs.readFileSync(`${tmp}/k`), cert: fs.rea
   const send = (type, body, more = {}) => { r.writeHead(200, { "Content-Type": type, ...more }); r.end(body); };
   if (host.startsWith("accounts.")) return send("text/html", `<input id=mail type=email><button id=go onclick="location='https://www.youtube.com/signin?next=/'">Next</button>`);
   if (p === "/signin") { r.writeHead(302, { Location: "/", "Set-Cookie": "premium=1; Secure; SameSite=None; Path=/; Max-Age=999999" }); return r.end(); }
+  if (p === "/forbidden") { r.writeHead(403); return r.end(); }
   if (p === "/iframe_api") return send("text/javascript", fs.readFileSync(`${here}/iframe_api.js`));
   if (p.startsWith("/embed/")) return send("text/html", fs.readFileSync(`${here}/embed.html`));
   if (p === "/video.webm") {
@@ -62,7 +65,8 @@ const video = (id, more) => ({ type: "play", video: { id, title: "A video called
 const plays = (id) => until(id + " plays", async () => frame().url().includes("/" + id + "?") && !(await v("paused")));
 const shot = async (n) => shots && page.screenshot({ path: `${shots}/${n}.png` });
 let failed = 0, ctx, page;
-async function test(name, f) { try { await f(); console.log("ok  ", name); } catch (e) { failed++; console.log("FAIL", name, "\n    ", e.message.split("\n")[0]); await shot("fail-" + failed).catch(() => {}); } }
+let part = 1; const wanted = +process.env.PART || 0;
+async function test(name, f) { if ((wanted && part !== wanted) || (process.env.ONLY && !new RegExp(process.env.ONLY).test(name))) return; try { await f(); console.log("ok  ", name); } catch (e) { failed++; console.log("FAIL", name, "\n    ", e.message.split("\n")[0]); await shot("fail-" + failed).catch(() => {}); } }
 const ok = (c, m) => { if (!c) throw new Error(m); };
 
 startLink();
@@ -73,7 +77,10 @@ await test("starts with the command given earlier, at its position, naming us to
   await plays("first"); await event("progress", (e) => e.position >= 30);
   const e = seen.find((s) => s.url.includes("/embed/first")); ok(e.referer === "http://player.localhost:47800/", "referer " + e.referer);
 });
-await test("H.264 choice reaches the video on the first start", () => until("codecs", () => v("h264Only")));
+await test("codecs are hidden only where H.264 hardware gains by it, and then at once", async () => {
+  await sleep(1000); ok(!(await v("h264Only")), "hidden without hardware");
+  await ctx.serviceWorkers()[0].evaluate(async () => chooseCodecs({ h264: true, vp9: false, height: 1080, own: true }, (await chrome.tabs.query({}))[0].id)); await until("codecs", () => v("h264Only"));
+});
 const whole = () => page.evaluate(() => { const r = document.querySelector("iframe").getBoundingClientRect(); return r.width === innerWidth && r.height === innerHeight; });
 const focused = (t) => until("focus on " + t, async () => (await active()).includes(t) || (await page.evaluate(() => document.activeElement.ariaLabel || "")) === t);
 const more = (id) => ({ type: "more", id, description: "All about it.\n" + "More words. ".repeat(400), rows: ["Up next", "More from Channel"].map((title, r) => ({ title, items: Array.from({ length: 12 }, (_, i) => ({ title: `Row ${r} video ${i}`, image: `https://www.youtube.com/picture/${r * 12 + i}`, length: "12:3" + i % 10 })) })) });
@@ -110,7 +117,10 @@ await test("Menu lends a pointer to YouTube's own buttons; Back returns the keys
 });
 const press = (name) => page.evaluate((n) => document.querySelector(`[aria-label=${n}]`).click(), name);
 await test("the panel tells the quality, and its button opens YouTube's own list, for the remote's keys", async () => {
-  await plays("first"); await event("quality"); await key("ArrowDown"); ok((await page.textContent("[aria-label=Quality]")).includes("480p"), "label"); await press("Quality");
+  await plays("first"); await event("quality"); await key("ArrowDown"); ok((await page.textContent("[aria-label=Quality]")).includes("Quality 480p"), "label");
+  await page.evaluate(() => { video.channel = "A channel with quite a long name"; speed = 1.25; draw(); }); await sleep(400); await shot("buttons");
+  ok(await page.evaluate(() => { const b = [...document.querySelectorAll("#buttons button:not([hidden])")].map((e) => [e.offsetLeft, e.offsetLeft + e.offsetWidth]), p = document.querySelector("#buttons"); return b.every((r, i) => !i || r[0] >= b[i - 1][1]) && p.scrollWidth <= p.clientWidth; }), "buttons overlap or do not fit");
+  for (let i = 0; i < 4; i++) await key("ArrowRight"); await focused("Quality"); await press("Quality");
   const on = (t) => until("menu at " + t, () => frame().evaluate((t) => document.activeElement.textContent === t && !!document.activeElement.style.outline, t));
   await on("Auto"); await sleep(300); await shot("quality"); ok((await frame().evaluate(() => chosenQuality())) === "Auto (480p)", "chose by itself");
   await key("ArrowUp"); await key("ArrowUp"); await key("ArrowUp"); await on("1080p"); await key("Enter"); await event("quality", (e) => e.quality === "hd1080"); await sleep(800);
@@ -121,9 +131,10 @@ await test("Back leaves the quality list step by step, without a choice", async 
   ok(await frame().evaluate(() => document.querySelector(".ytp-settings-menu").style.display === "none"), "menu stays"); await key("MediaPlayPause"); await until("pause", () => v("paused")); await key("MediaPlayPause"); ok(!events.some((e) => e.type === "left"), "left the video");
 });
 await test("without that menu the pointer is lent instead", async () => { send(video("changed", { hasNext: true })); await plays("changed"); await sleep(300); await press("Quality"); await sleep(2400); await key("Enter"); await until("click", async () => (await v("skipped")) === 1); await key("Escape"); await sleep(400); });
+part = 2; // does not need the tests before it
 await test("Next asks the app; the next video does not inherit the position", async () => {
   await key("MediaTrackNext"); await event("next"); events = []; send(video("second")); await plays("second"); await event("progress", (e) => e.id === "second"); await sleep(300);
-  const p = events.filter((e) => e.type === "progress"); ok(p.every((e) => e.id === "changed" || e.position < 8), JSON.stringify(p));
+  const p = events.filter((e) => e.type === "progress"); ok(p.every((e) => e.id !== "second" || e.position < 8), JSON.stringify(p));
 });
 await test("a page that dies goes on with its video", async () => { send(video("second", { start: 50 })); await until("50 s", async () => (await v("t")) > 50); await page.reload(); await plays("second"); await until("position", async () => (await v("t")) > 49); });
 await test("a video that stops loading is loaded again by itself", async () => { await page.evaluate("stall = 4000"); events = []; send(video("stuckonce")); await event("stalled", (e) => !e.retried); await plays("stuckonce"); ok(!(await has("message")), "message"); });
@@ -134,6 +145,8 @@ await test("if that does not help, the viewer is told, and can go on", async () 
 await test("loaded but not moving: says that the sound is stuck, and plays without it", async () => {
   await page.evaluate("stall = 3500"); events = []; send(video("silent")); await until("message", async () => (await page.textContent("#message h1")).includes("loaded but doesn't start"), 16000); await shot("silent"); await key("Enter"); await plays("silent"); await page.evaluate("stall = 20000"); await sleep(300); await key("Escape"); await event("left");
 });
+await test("error 5: loads again once at the same place", async () => { events = []; send(video("breaksonce", { start: 40 })); await event("stalled", (e) => e.code === 5 && e.position > 41); await plays("breaksonce"); ok((await v("t")) > 41, "lost the place"); ok(!(await v("h264Only")), "codecs still hidden"); const e = events.filter((e) => e.type === "stalled"); ok(e.length === 1, "told twice"); ok(e[0].requests.some((r) => r.endsWith("403 youtube.com/forbidden")), JSON.stringify(e[0])); ok(e[0].stats.ready === 4, "no stats"); ok(!(await has("message")), "message"); });
+await test("error 5 again: says so, and Back leaves", async () => { events = []; send(video("broken")); await event("stalled", (e) => e.retried); await until("message", async () => (await page.textContent("#message h1")).includes("stopped with an error")); await shot("error5"); await key("Escape"); await event("left"); });
 await test("a pause is not a stall", async () => { send(video("second")); await plays("second"); await page.evaluate("stall = 3000"); events = []; await key("Enter"); await until("pause", () => v("paused")); await sleep(4500); ok(!events.some((e) => e.type === "stalled"), "took the pause for a stall"); await key("Enter"); await until("play", async () => !(await v("paused"))); await sleep(3500); ok(!events.some((e) => e.type === "stalled"), "took playing for a stall"); await page.evaluate("stall = 20000"); });
 await test("the end is reported", async () => { events = []; send(video("short", { start: 118 })); await event("ended"); ok(events.some((e) => e.type === "progress" && e.ended), "no progress"); });
 await test("Back leaves, and nothing keeps running", async () => { send(video("third")); await plays("third"); await sleep(300); events = []; await key("Escape"); await event("left"); ok(!(await page.$("iframe")), "frame remains"); });
@@ -141,7 +154,7 @@ await test("owner forbids embedding: offers the website", async () => { send(vid
 await test("removed video", async () => { send(video("gone")); await until("message", async () => (await page.textContent("#message h1")).includes("isn't available")); events = []; await key("Enter"); await event("left"); });
 await test("one-time sign-in returns to the player by itself", async () => {
   send({ type: "signin", url: "https://accounts.google.com/ServiceLogin?service=youtube" }); await page.waitForSelector("#go"); await sleep(500); await page.click("#go");
-  await until("message", async () => (await page.textContent("#message h1")).includes("signed in")); await shot("signed-in"); events = []; await key("Enter"); await event("left"); send(video("fourth")); await plays("fourth"); ok(await v("signedIn"), "no cookie in the video");
+  await until("message", async () => (await page.textContent("#message h1")).includes("signed in")); await shot("signed-in"); events = []; await key("Enter"); await event("left"); send(video("fourth")); await plays("fourth"); ok(await v("signedIn"), "no cookie in the video"); ok(!(await v("h264Only")), "signing in hid codecs");
 });
 await test("Back out of the sign-in returns to the app", async () => { send({ type: "signin", url: "https://accounts.google.com/ServiceLogin" }); await page.waitForSelector("#go"); await sleep(700); events = []; await page.evaluate(() => document.activeElement.blur()); await key("Escape"); await event("left"); });
 await test("another site cannot take the connection", async () => {

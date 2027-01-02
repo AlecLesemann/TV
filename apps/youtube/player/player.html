@@ -25,7 +25,9 @@
   #bar { flex: 1; height: calc(10 * var(--u)); border-radius: 99px; background: #2effffff; background: rgb(255 255 255 / .18); overflow: hidden }
   #done { height: 100%; width: 0; background: #ff9a5a; border-radius: 99px }
   #buttons { display: flex; justify-content: space-between }
-  #buttons div { display: flex; gap: calc(14 * var(--u)) }
+  #buttons div { display: flex; gap: calc(10 * var(--u)) }
+  #buttons button { padding: 0 calc(20 * var(--u)); white-space: nowrap }
+  #buttons div:first-child button:first-child span { max-width: calc(170 * var(--u)); overflow: hidden; text-overflow: ellipsis } /* the channel */
   #below { position: relative; margin: calc(18 * var(--u)) calc(-96 * var(--u)) 0; height: calc(262 * var(--u)); overflow: hidden }
   #rows { transition: transform .2s }
   .row { height: calc(262 * var(--u)) }

@@ -19,7 +19,7 @@
       const moving = !v.paused && v.currentTime !== last, q = v.getVideoPlaybackQuality();
       last = v.currentTime;
       const ahead = v.buffered.length ? Math.max(0, v.buffered.end(v.buffered.length - 1) - v.currentTime) : 0;
-      chrome.runtime.sendMessage({ type: "moved", stats: { moving, size: `${v.videoWidth}x${v.videoHeight}`, buffer: Math.round(ahead), dropped: q.droppedVideoFrames, frames: q.totalVideoFrames, ready: v.readyState, network: v.networkState, error: v.error ? v.error.message : "" } }).catch(() => {});
+      chrome.runtime.sendMessage({ type: "moved", stats: { moving, size: `${v.videoWidth}x${v.videoHeight}`, buffer: Math.round(ahead), dropped: q.droppedVideoFrames, frames: q.totalVideoFrames, ready: v.readyState, network: v.networkState, error: v.error ? `${v.error.code} ${v.error.message}` : "", advert: !!document.querySelector(".ad-showing"), signedIn: /(^|; )(__Secure-3PAPISID|SAPISID)=/.test(document.cookie), line: navigator.connection ? navigator.connection.downlink : 0 } }).catch(() => {});
     }, 2000);
 
     // YouTube's settings menu by remote: the viewer's keys press its own entries, nothing is chosen for them.
@@ -80,6 +80,7 @@
       const frame = document.querySelector("iframe");
       if (frame) { frame.focus(); frame.contentWindow.focus(); send({ type: "menu" }); }
     }
+    if (e.data.tv === "plain") send({ type: "plain" });
     if (e.data.tv === "signin") send({ type: "signin" });
     if (e.data.tv === "pointer") {
       const frame = document.querySelector("iframe");
@@ -90,7 +91,7 @@
   });
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     if (msg.type === "ping") reply("ok");
-    else if (msg.type === "wheel" || msg.type === "codecs" || msg.type === "nomenu" || msg.type === "moved") window.postMessage({ tv: msg.type, down: msg.down, stats: msg.stats }, location.origin);
+    else if (msg.type === "wheel" || msg.type === "codecs" || msg.type === "nomenu" || msg.type === "moved" || msg.type === "request") window.postMessage({ tv: msg.type, down: msg.down, stats: msg.stats, what: msg.what }, location.origin);
     else if (msg.type === "childLeft") window.postMessage({ tv: "returned" }, location.origin);
   });
   const connect = () => { try { chrome.runtime.connect().onDisconnect.addListener(() => setTimeout(connect, 1000)); } catch (_) { /* the extension was updated */ } };

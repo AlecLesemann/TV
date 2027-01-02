@@ -28,7 +28,9 @@ try {
     if (-not $vbm) { Stop-Here 'VirtualBox is not installed. Install it from https://www.virtualbox.org/wiki/Downloads and run this again.' }
 
     VBox list vms
-    if ($out -match ('^"' + [regex]::Escape($name) + '" ')) {
+    $have = @($out | Where-Object { $_ -match ('^"(' + [regex]::Escape($name) + '( \d+)?)" \{') } | ForEach-Object { $_.Split('"')[1] })
+    if ($have) {
+        $name = $have[-1]
         Write-Host "The TV is already in VirtualBox, so it is only started."
     } else {
         $here = Split-Path $env:TVSELF
@@ -45,9 +47,16 @@ try {
         $pc = Get-CimInstance Win32_ComputerSystem
         $cpus = [Math]::Max(1, [Math]::Min(4, [int][Math]::Floor($pc.NumberOfLogicalProcessors / 2)))
         $mem = if ($pc.TotalPhysicalMemory -lt 7GB) { 2560 } else { 4096 }
+        # A folder can be left from a TV that is no longer in VirtualBox. It is not touched: this TV gets the next free name.
+        VBox list systemproperties
+        $folder = @($out | Where-Object { $_ -match '^Default machine folder:' } | ForEach-Object { ($_ -split ':', 2)[1].Trim() })[0]
+        if (-not $folder) { $folder = Join-Path $env:USERPROFILE 'VirtualBox VMs' }
+        $first = $name; $n = 1
+        while (Test-Path -LiteralPath (Join-Path $folder $name)) { $n++; $name = "$first $n" }
+        if ($n -gt 1) { Write-Host "There is an older '$first' folder in $folder. It is kept, and this TV is called '$name'." }
         Write-Host 'Adding the TV to VirtualBox. This takes a few minutes.'
-        VBoxOrStop 'VirtualBox could not import the TV.' import $ova --vsys 0 --vmname $name --cpus $cpus --memory $mem
-        Remove-Item $ova
+        try { VBoxOrStop 'VirtualBox could not import the TV.' import $ova --vsys 0 --vmname $name --cpus $cpus --memory $mem }
+        finally { Remove-Item $ova -ErrorAction SilentlyContinue }
         VBox showvminfo $name --machinereadable
         if (-not ($out -match 'youtube-setup')) { VBoxOrStop 'The port for YouTube could not be set.' modifyvm $name --natpf1 'youtube-setup,tcp,127.0.0.1,47801,,47801' }
         VBoxOrStop 'The picture size could not be set.' setextradata $name VBoxInternal2/EfiGraphicsResolution 1280x720

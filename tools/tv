@@ -51,6 +51,7 @@ cmd_test()  { need_root; in_builder /src/tools/test-in-chroot; }
 cmd_image() { need_root; . "$REPO/image/build.sh"; }
 cmd_pack()  { need_root; in_builder /src/image/pack; }   # repeat only the last step of image
 cmd_iso()   { need_root; in_builder /src/image/pack-iso "$@"; }   # after image; --debug makes the test variant
+cmd_vbox()  { need_root; in_builder /src/image/pack-vm; "$REPO/vm/pack-virtualbox"; }   # after image; needs VBoxManage
 # After iso. Files for the update server: out/publish-VERSION.sh uploads them. TVOS_SIGNING_KEY is the private key file.
 # --debug makes out/release-test for the update test, with a root shell on the serial port: never upload that one.
 cmd_release() {
@@ -72,8 +73,8 @@ cmd_vm_test() { exec python3 "$REPO/tests/vm/run.py" "$@"; }
 cmd_vm() { python3 "$REPO/tests/vm/console.py" "$@"; }   # tools/tv vm start | sh | user | key | shot | stop
 
 case "${1:-}" in
-  builder|build|test|image|pack|iso|release|shell|vm) c=$1; shift; "cmd_$c" "$@" ;;
+  builder|build|test|image|pack|iso|vbox|release|shell|vm) c=$1; shift; "cmd_$c" "$@" ;;
   vm-test) shift; cmd_vm_test "$@" ;;
   all) "$0" builder; "$0" build; "$0" test; "$0" image; "$0" iso; "$0" vm-test ;;
-  *) echo "usage: tools/tv builder|build|test|image|iso|vm-test|vm|shell|all"; exit 1 ;;
+  *) echo "usage: tools/tv builder|build|test|image|iso|vbox|vm-test|vm|shell|all"; exit 1 ;;
 esac

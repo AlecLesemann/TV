@@ -1,0 +1,22 @@
+#!/bin/bash
+# Called by 'tools/tv vbox': turns out/vm-disk.raw into out/SmartTV-OS-VERSION.ova, which VirtualBox 7 imports.
+# Only describes the machine, so it works where VirtualBox itself cannot run.
+set -euo pipefail
+command -v VBoxManage >/dev/null || { echo "install virtualbox" >&2; exit 1; }
+name="SmartTV OS" ova=$OUT/SmartTV-OS-$VERSION.ova
+t=$(mktemp -d "$OUT/vbox.XXXX"); export VBOX_USER_HOME=$t/home
+vb() { VBoxManage "$@" 2>&1 | grep -vE '^WARNING|vboxdrv|available for the current kernel|recompile|You will not be able|^ *sudo|^$' || true; }
+trap 'rm -rf "${t:?}"' EXIT
+vb convertfromraw "$OUT/vm-disk.raw" "$t/SmartTV-OS.vdi" --format VDI
+rm "$OUT/vm-disk.raw"
+vb createvm --name "$name" --ostype Ubuntu_64 --basefolder "$t/vms" --register
+# 720p keeps software drawing quick. Settings, Display offers larger sizes.
+vb modifyvm "$name" --firmware efi64 --chipset ich9 --memory 4096 --cpus 4 --ioapic on --rtcuseutc on \
+  --graphicscontroller vmsvga --vram 128 --accelerate3d off --mouse usbtablet --usbxhci on \
+  --nic1 nat --nictype1 82540EM --audio-driver default --audio-enabled on --audio-out on --audio-controller hda --boot1 disk --boot2 none
+vb storagectl "$name" --name SATA --add sata --controller IntelAhci --portcount 1 --hostiocache on
+vb storageattach "$name" --storagectl SATA --port 0 --device 0 --type hdd --medium "$t/SmartTV-OS.vdi"
+vb setextradata "$name" VBoxInternal2/EfiGraphicsResolution 1280x720
+rm -f "$ova"
+vb export "$name" --output "$ova" --ovf20 --options manifest --vsys 0 --product "SmartTV OS" --version "$VERSION"
+[ -s "$ova" ]; ls -lh "$ova"

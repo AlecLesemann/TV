@@ -1,0 +1,15 @@
+#!/bin/bash
+# Runs in the builder, after pack: an installed disk, out/vm-disk.raw, for ready-made virtual machines.
+# Unlike tvos.img, which is for the tests, it starts the release kernel image, which has no root shell.
+set -euo pipefail
+name=tvos_$VERSION
+esp=/run/esp; mkdir -p $esp/EFI/{BOOT,systemd,Linux} $esp/loader
+cp /usr/lib/systemd/boot/efi/systemd-bootx64.efi $esp/EFI/BOOT/BOOTX64.EFI
+cp /usr/lib/systemd/boot/efi/systemd-bootx64.efi $esp/EFI/systemd/
+cp /src/image/loader.conf $esp/loader/
+cp /out/$name.efi $esp/EFI/Linux/
+defs=/run/repart; cp -r /src/image/repart.d $defs
+echo "CopyFiles=/:/" >> $defs/10-esp.conf
+printf 'Label=%s\nCopyBlocks=/out/%s.root.erofs\n' "$name" "$name" >> $defs/20-slot-a.conf
+rm -f /out/vm-disk.raw
+systemd-repart --offline=yes --empty=create --size=40G --definitions=$defs --copy-source=$esp --dry-run=no /out/vm-disk.raw >/dev/null

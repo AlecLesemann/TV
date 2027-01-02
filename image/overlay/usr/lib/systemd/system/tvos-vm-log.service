@@ -1,0 +1,15 @@
+[Unit]
+Description=Report playback problems of a virtual TV to its PC
+After=tvos-session.service
+ConditionVirtualization=oracle
+ConditionPathExists=/dev/ttyS0
+ConditionKernelCommandLine=!systemd.debug_shell
+
+[Service]
+ExecStart=/usr/libexec/tvos/vm-log
+Nice=10
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

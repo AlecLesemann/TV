@@ -1,0 +1,16 @@
+#!/bin/bash
+# A virtual TV has no shell to look into, so its PC gets a short log through the first serial port: what the player, the
+# browser and the sound say, and every half minute the busiest programs and the state of the sound. Nothing about sign-ins.
+exec > "${1:-/dev/ttyS0}" 2>/dev/null
+journalctl -b -f -n 50 -o short-monotonic --no-hostname _UID=1000 + _TRANSPORT=kernel PRIORITY=3 + _TRANSPORT=kernel PRIORITY=4 |
+  grep --line-buffered -iE 'youtube player|chrome|pipewire|wireplumber|alsa|snd|audio|hda|error|stall|oom|clocksource|tsc' |
+  grep --line-buffered -viE 'setup|token|secret|client_|password|cookie|account|[?&]code=|trace ' | cut -c1-500 &
+user() { runuser -u tv -- env XDG_RUNTIME_DIR=/run/user/1000 "$@"; }
+while sleep 30; do
+  echo "--- $(cut -d' ' -f1 /proc/uptime)s load $(cut -d' ' -f1-3 /proc/loadavg) clock $(cat /sys/devices/system/clocksource/clocksource0/current_clocksource)"
+  top -b -n 2 -d 2 -w 120 | awk '/^top/ {n++} n == 2 && $1 ~ /^[0-9]+$/ && c++ < 6 {print "  " $9 "% " $12}'
+  user wpctl get-volume @DEFAULT_AUDIO_SINK@
+  user timeout 3 pw-top -b -n 2 | tail -n 12 | cut -c1-140
+  head -n 8 /proc/asound/card0/pcm0p/sub0/status
+  sed -n 's/^ *\(e[a-z0-9]*\): *\([0-9]*\) .*/  received \1 \2/p' /proc/net/dev
+done

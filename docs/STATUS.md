@@ -35,6 +35,7 @@ Run with `tools/tv vm-test system|install|release|update DIR|fallback` in QEMU w
 | Installing over Windows or an earlier installation | Not tested |
 | Updates from the internet | GitHub builds, signs and drafts them (`.github/workflows/release.yml`); Alec's TV went from 0.2.0 to 0.2.2 with it |
 | Graphics card in VirtualBox, and the screen's size (`vm-graphics`) | Screen size works. With VirtualBox 7.2's 3D on, 0.2.2 shows a blank picture, so 3D must stay off; later versions ignore it |
+| Sound in VirtualBox | Needs the AC97 card, which the scripts set. With Intel HD Audio, VirtualBox 7.2 gives no sound and videos stop at the first frame |
 | `vm/windows/SmartTV.ps1`: screen, remote, start with Windows | Used on Windows 11 with VirtualBox 7.2: backup, power, screen, mouse. The remote, the keyboard focus and a fresh start are not confirmed yet |
 
 ## Apps (services/appd, apps/catalog)

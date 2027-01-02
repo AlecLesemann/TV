@@ -4,7 +4,7 @@ name: Build a TV update
 on:
   push:
     branches: [main, claude/project-thread-11jdkc]
-    paths: [image/version, .github/workflows/release.yml]
+    paths: [image/version, image/rebuild, .github/workflows/release.yml]
 permissions:
   contents: write
 concurrency: {group: release, cancel-in-progress: true}

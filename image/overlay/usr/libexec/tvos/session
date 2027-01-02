@@ -9,7 +9,7 @@ fi
 # VirtualBox and VMware show a render node even when their 3D does not work, so vm-graphics has looked first.
 if [ -e /run/tvos-vm ]; then
   # QUIC is UDP, which goes badly through the network that a virtual machine shares with its PC.
-  export WLR_NO_HARDWARE_CURSORS=1 TVOS_BROWSER_FLAGS=--disable-quic
+  export WLR_NO_HARDWARE_CURSORS=1 TVOS_BROWSER_FLAGS="--disable-quic --enable-logging=stderr --log-level=1"   # the log is for vm-log
   . /run/tvos-vm
   # If the compositor did not get going with the graphics card, the next try draws in software. session-ready removes the file.
   if [ "$gpu" = yes ] && [ ! -e /tmp/tvos-trying-gpu ]; then

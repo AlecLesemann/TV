@@ -52,7 +52,7 @@ function New-Machine($vm, $folder) {
     VBoxOrStop 'VirtualBox could not make the machine.' createvm --name $vm --ostype Ubuntu_64 --basefolder $folder --register
     # Keep this the same as vm/pack-virtualbox.
     VBoxOrStop 'VirtualBox did not accept the settings.' modifyvm $vm --firmware efi64 --chipset ich9 --memory $mem --cpus $cpus --ioapic on --rtcuseutc on `
-        --graphicscontroller vmsvga --vram 128 --accelerate3d off --mouse usbtablet --usbxhci on --audio-driver default --audio-enabled on --audio-out on --audio-controller hda
+        --graphicscontroller vmsvga --vram 128 --accelerate3d off --mouse usbtablet --usbxhci on --audio-driver default --audio-enabled on --audio-out on --audio-controller ac97
     VBoxOrStop 'The disk controller could not be added.' storagectl $vm --name SATA --add sata --controller IntelAhci --portcount 4 --hostiocache on
     VBoxOrStop 'The picture size could not be set.' setextradata $vm VBoxInternal2/EfiGraphicsResolution 1280x720
 }

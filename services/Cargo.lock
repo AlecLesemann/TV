@@ -1673,6 +1673,7 @@ name = "tvos-remoted"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "futures-util",
  "getrandom 0.2.17",
  "hmac",

@@ -31,6 +31,13 @@ try {
   await p.screenshot({ path: `${out}/page-typing.png` });
   tell("typed"); await until("submit");
   await p.press("#text", "Enter"); await sleep(400); tell("submitted");
+  await until("more");
+  await p.click("[data-sheet=apps]"); await p.waitForSelector("#grid button"); await p.screenshot({ path: `${out}/page-apps.png` }); await p.click("#grid button"); await p.waitForSelector("#remote:not([hidden])");
+  await p.click("[data-sheet=link]"); await p.fill("#address", "https://youtu.be/dQw4w9WgXcQ?si=1"); await p.screenshot({ path: `${out}/page-link.png` }); await p.click("#link button"); await p.waitForSelector("#remote:not([hidden])");
+  await p.click("[data-sheet=photo]"); await p.screenshot({ path: `${out}/page-photo.png` });
+  const before = Date.now(); await p.setInputFiles("#file", `${out}/phone-paired.png`); await p.waitForSelector("#remote:not([hidden])"); console.log("photo sent in", Date.now() - before, "ms");
+  await p.click("[data-sheet=lists]"); await p.waitForSelector("#names button"); await p.fill("#line", "Milk & bread"); await p.press("#line", "Enter"); await p.waitForSelector("#lines li"); await p.screenshot({ path: `${out}/page-lists.png` }); await p.click("#close");
+  tell("mored");
   await until("restarted");
   await press("left"); await sleep(500);
   if (await p.locator("#note").isVisible()) throw new Error("after the restart: " + await p.locator("#note").textContent());
@@ -39,7 +46,7 @@ try {
   await press("left");
   await p.waitForFunction(() => document.getElementById("note").textContent.includes("reach")); tell("refused");
   const all = wire.join("\n"), key = JSON.parse(await p.evaluate(() => localStorage.getItem("phone"))).key;
-  for (const [what, s] of [["the code", code], ["the phone's key", key], ["typed text", "Asa"], ["a key's name", "volume_up"]])
+  for (const [what, s] of [["the code", code], ["the phone's key", key], ["typed text", "Asa"], ["a list's line", "Milk"], ["a link", "dQw4w"], ["a key's name", "volume_up"]])
     if (wire.slice(1).some((w) => !w.startsWith(url) && w.includes(s))) { console.log("FAIL", what, "went over the network"); process.exitCode = 1; }
   console.log("phone done,", wire.length, "requests,", all.length, "bytes");
 } finally { await b.close(); }

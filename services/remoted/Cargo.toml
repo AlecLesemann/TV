@@ -13,6 +13,7 @@ zbus.workspace = true
 
 futures-util = { version = "0.3", default-features = false }
 getrandom = "0.2"
+base64 = "0.22"
 hmac = "0.12"
 sha2 = "0.10"
 qrcodegen = "1.8"

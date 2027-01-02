@@ -7,7 +7,7 @@ use tokio::net::TcpStream;
 use tokio::time::timeout;
 
 const MAX_HEAD: usize = 8 * 1024;
-const MAX_BODY: usize = 16 * 1024;
+const MAX_BODY: usize = 64 * 1024; // a piece of a photo
 /// For a whole request, and for a phone that says nothing.
 const REQUEST_TIME: Duration = Duration::from_secs(10);
 const QUIET_TIME: Duration = Duration::from_secs(90);
@@ -117,7 +117,7 @@ impl Client {
     }
 
     /// Answers requests until either side has had enough. `f` handles the POSTs.
-    pub async fn serve(mut self, mut f: impl FnMut(&str, &Value) -> (u16, Value)) -> Option<()> {
+    pub async fn serve<F: std::future::Future<Output = (u16, Value)>>(mut self, mut f: impl FnMut(String, Value) -> F) -> Option<()> {
         loop {
             if self.buffer.is_empty() {
                 timeout(QUIET_TIME, self.more()).await.ok()??;
@@ -133,7 +133,7 @@ impl Client {
                 ("GET", "/remote.js") => self.send(200, "text/javascript", SCRIPT).await?,
                 ("POST", path) => {
                     let v = serde_json::from_slice(&r.body).unwrap_or(Value::Null);
-                    let (status, answer) = f(path, &v);
+                    let (status, answer) = f(path.to_string(), v).await;
                     self.send(status, "application/json", &answer.to_string()).await?;
                 }
                 _ => self.send(404, "text/plain", "").await?,

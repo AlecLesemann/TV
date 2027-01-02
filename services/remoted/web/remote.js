@@ -33,14 +33,19 @@ async function hello() {
   const key = C.unhex(phone.key), n = C.nonce(), r = await post("/hello", { id: phone.id, n });
   const derive = (what) => C.mac(key, what, n, r.n, r.s);
   if (!same(r.mac, derive("hello"))) throw new Refused("unknown");
-  session = { s: r.s, mac: derive("mac"), enc: derive("enc"), c: 0 };
+  session = { s: r.s, mac: derive("mac"), enc: derive("enc"), replyMac: derive("reply-mac"), replyEnc: derive("reply-enc"), c: 0 };
 }
 
 async function command(what) {
   for (let again = false; ; again = true) {
     if (!session) await hello();
     const s = session, c = ++s.c, d = C.hex(C.stream(s.enc, c, C.bytes(JSON.stringify(what))));
-    try { await post("/do", { s: s.s, c, d, m: C.hex(C.mac(s.mac, s.s, c, d)) }); return; }
+    try {
+      const r = await post("/do", { s: s.s, c, d, m: C.hex(C.mac(s.mac, s.s, c, d)) });
+      if (!r.d) return {};
+      if (!same(r.m, C.mac(s.replyMac, s.s, c, r.d))) throw new Refused("");
+      return JSON.parse(new TextDecoder().decode(C.stream(s.replyEnc, c, C.unhex(r.d))));
+    }
     catch (e) {
       // The TV restarted, or has not heard from us for long: introduce ourselves again, once.
       if (!(e instanceof Refused) || e.message !== "session" || again) throw e;
@@ -52,13 +57,15 @@ async function command(what) {
 // One at a time, in order.
 const queue = [];
 let busy = false;
-async function send(what) {
-  queue.push(what);
+// The optional second part gets the TV's answer, or nothing when it didn't arrive.
+async function send(what, then) {
+  queue.push([what, then]);
   if (busy) return;
   busy = true;
   while (queue.length) {
-    try { await command(queue.shift()); note(""); }
-    catch (e) { queue.length = 0; explain(e); }
+    const [next, then] = queue.shift();
+    try { const r = await command(next); note(r.error || ""); if (then) then(r.error ? null : r); }
+    catch (e) { for (const [, t] of queue.splice(0)) if (t) t(null); explain(e); if (then) then(null); }
   }
   busy = false;
 }
@@ -83,7 +90,7 @@ function explain(e) {
     full: "The TV has too many phones. Remove one in its settings.",
   }[why] || "That didn't work. Try again.");
 }
-function show(id) { for (const x of ["pair", "remote"]) $(x).hidden = x !== id; }
+function show(id) { for (const x of ["pair", "remote", "sheet"]) $(x).hidden = x !== id; }
 
 const device = /iPhone|iPad/.exec(navigator.userAgent) || (/Android/.test(navigator.userAgent) ? ["Android phone"] : ["Phone"]);
 $("name").value = device[0];
@@ -147,6 +154,84 @@ field.addEventListener("keydown", (e) => {
 $("done").addEventListener("click", done);
 $("erase").addEventListener("click", () => { if (field.value) { field.value = Array.from(field.value).slice(0, -1).join(""); typed(); } else send({ back: 1, text: "" }); });
 $("hide").addEventListener("click", () => { $("hide").textContent = field.classList.toggle("hidden") ? "Show text" : "Hide text"; });
+
+// ---- Apps, links, photos and lists ----
+
+const ask = (what) => new Promise((done) => send(what, done));
+const make = (tag, text, parent) => { const e = document.createElement(tag); e.textContent = text; parent.append(e); return e; };
+const titles = { apps: "Open an app", link: "Play from YouTube", photo: "Send a photo", lists: "Lists" };
+const parts = { apps: openApps, lists: openLists };
+for (const b of document.querySelectorAll("[data-sheet]")) b.addEventListener("click", () => {
+  const name = b.dataset.sheet;
+  for (const x in titles) $(x).hidden = x !== name;
+  $("title").textContent = titles[name];
+  show("sheet");
+  if (parts[name]) parts[name]();
+});
+const leave = () => show("remote");
+$("close").addEventListener("click", leave);
+
+async function openApps() {
+  const r = await ask({ ask: "apps" });
+  if (!r) return;
+  $("grid").replaceChildren();
+  for (const a of r.apps) {
+    const b = make("button", a.name, $("grid"));
+    if (/^#[0-9a-f]{6}$/i.test(a.color || "")) b.style.borderColor = a.color;
+    b.addEventListener("click", async () => { if (await ask({ open: a.id })) leave(); });
+  }
+}
+
+$("link").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const youtube = $("address").value.trim();
+  if (!/youtu\.?be/.test(youtube)) { note("That isn't a link to YouTube."); return; }
+  if (await ask({ youtube })) { $("address").value = ""; leave(); note("Opening on the TV."); }
+});
+
+// Drawn again at the TV's size: quicker to send, and without the place where it was taken.
+$("file").addEventListener("change", async () => {
+  const file = $("file").files[0];
+  $("file").value = "";
+  if (!file) return;
+  let bytes;
+  try {
+    const picture = await createImageBitmap(file), k = Math.min(1, 1920 / picture.width, 1920 / picture.height), c = document.createElement("canvas");
+    c.width = Math.round(picture.width * k); c.height = Math.round(picture.height * k);
+    c.getContext("2d").drawImage(picture, 0, 0, c.width, c.height);
+    bytes = new Uint8Array(await (await new Promise((done) => c.toBlob(done, "image/jpeg", 0.85))).arrayBuffer());
+  } catch (e) { note("This phone can't read that picture."); return; }
+  const size = 18000;
+  for (let at = 0; at < bytes.length; at += size) {
+    const piece = { photo: btoa(String.fromCharCode(...bytes.subarray(at, at + size))) };
+    if (at === 0) piece.first = 1;
+    if (at + size >= bytes.length) piece.last = 1;
+    if (!await ask(piece)) return;
+    note("Sending, " + Math.min(99, Math.round(100 * (at + size) / bytes.length)) + "%");
+  }
+  leave(); note("The photo is on the TV.");
+});
+
+let lists = [], list = "";
+async function openLists() { const r = await ask({ ask: "lists" }); if (r) { lists = r.lists; drawLists(); } }
+function drawLists() {
+  if (!lists.some((l) => l[0] === list)) list = lists.length ? lists[0][0] : "";
+  $("names").replaceChildren(); $("lines").replaceChildren();
+  for (const [name, lines] of lists) {
+    const b = make("button", name, $("names"));
+    b.setAttribute("aria-pressed", name === list);
+    b.addEventListener("click", () => { list = name; drawLists(); });
+    if (name === list) for (const [text, done] of lines) make("li", text, $("lines")).classList.toggle("ticked", done);
+  }
+}
+$("adding").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const add = $("line").value.trim();
+  if (!add || !list) return;
+  const r = await ask({ list, add });
+  if (r) { lists = r.lists; $("line").value = ""; drawLists(); }
+  $("line").focus();
+});
 
 // ---- Start ----
 

@@ -2,6 +2,7 @@
 use crate::crypto::{hex, mac, random, stream, unhex, verify, Key};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use base64::Engine;
 use std::time::{Duration, Instant};
 
 pub const PAIRING_TIME: Duration = Duration::from_secs(300);
@@ -9,6 +10,8 @@ const SESSION_TIME: Duration = Duration::from_secs(12 * 3600);
 const SESSIONS_PER_PHONE: usize = 4;
 pub const MAX_PHONES: usize = 20;
 const MAX_TEXT: usize = 500;
+/// A photo comes in pieces; the phone makes it small enough first.
+const MAX_PHOTO: usize = 6 << 20;
 
 /// What a phone may press: names of Input1.Press.
 const KEYS: &[&str] = &[
@@ -42,6 +45,10 @@ struct Session {
     phone: String,
     mac: Key,
     enc: Key,
+    /// For what the TV says, so that no key is used twice.
+    reply_mac: Key,
+    reply_enc: Key,
+    photo: Vec<u8>,
     last: u64,
     used: Instant,
 }
@@ -55,6 +62,40 @@ pub enum Action {
     Submit,
     /// A new phone with this name; the list must be saved.
     Paired(String),
+    /// Something the phone wants an answer to.
+    Ask(Ask),
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Ask {
+    Apps,
+    Open(String),
+    YouTube(String),
+    Lists,
+    /// The list's name and the new line.
+    Add(String, String),
+    Photo(Vec<u8>),
+}
+
+/// The address the YouTube app opens, for whatever YouTube's "Share" or a browser's address bar gives.
+fn youtube(link: &str) -> Option<String> {
+    let link = link.split_whitespace().find(|w| w.contains("youtu"))?;
+    let rest = link.strip_prefix("https://").or_else(|| link.strip_prefix("http://")).unwrap_or(link);
+    let (host, path) = rest.split_once('/')?;
+    let id = |s: &str| {
+        let id: String = s.chars().take_while(|c| c.is_ascii_alphanumeric() || "-_".contains(*c)).collect();
+        (id.len() == 11).then(|| format!("https://www.youtube.com/watch?v={id}"))
+    };
+    match host.to_ascii_lowercase().as_str() {
+        "youtu.be" => id(path),
+        "youtube.com" | "www.youtube.com" | "m.youtube.com" | "music.youtube.com" => {
+            let (page, query) = path.split_once('?').unwrap_or((path, ""));
+            if let Some(v) = query.split('&').find_map(|p| p.strip_prefix("v=")) { return id(v) }
+            if let Some(v) = ["shorts/", "live/", "embed/"].iter().find_map(|p| page.strip_prefix(p)) { return id(v) }
+            path.chars().all(|c| c.is_ascii_graphic()).then(|| format!("https://www.youtube.com/{path}"))
+        }
+        _ => None,
+    }
 }
 
 #[derive(Default)]
@@ -147,7 +188,7 @@ impl Hub {
                     self.sessions.remove(oldest.unwrap());
                 }
                 let proof = hex(&derive("hello"));
-                self.sessions.push(Session { id: sid.clone(), phone: p.id.clone(), mac: derive("mac"), enc: derive("enc"), last: 0, used: now });
+                self.sessions.push(Session { id: sid.clone(), phone: p.id.clone(), mac: derive("mac"), enc: derive("enc"), reply_mac: derive("reply-mac"), reply_enc: derive("reply-enc"), photo: vec![], last: 0, used: now });
                 (200, json!({ "s": sid, "n": mine, "mac": proof }), None)
             }
             "/do" => {
@@ -165,7 +206,20 @@ impl Hub {
                 s.used = now;
                 let Some(mut d) = unhex(text("d")) else { return no(400, "bad request") };
                 stream(&s.enc, c, &mut d);
-                match serde_json::from_slice::<Value>(&d).ok().as_ref().and_then(command) {
+                let d = serde_json::from_slice::<Value>(&d).unwrap_or_default();
+                if let Some(piece) = d.get("photo").and_then(Value::as_str) {
+                    if d.get("first").is_some() { s.photo.clear(); }
+                    match base64::engine::general_purpose::STANDARD.decode(piece) {
+                        Ok(b) if s.photo.len() + b.len() <= MAX_PHOTO => s.photo.extend(b),
+                        _ => { s.photo = vec![]; return no(413, "photo") }
+                    }
+                    if d.get("last").is_none() { return (200, json!({}), None) }
+                    let photo = std::mem::take(&mut s.photo);
+                    // Phones send what they drew themselves: always a JPEG.
+                    if !photo.starts_with(&[0xff, 0xd8, 0xff]) { return no(400, "photo") }
+                    return (200, json!({}), Some(Action::Ask(Ask::Photo(photo))));
+                }
+                match command(&d) {
                     Some(a) => (200, json!({}), Some(a)),
                     None => no(400, "bad command"),
                 }
@@ -173,11 +227,37 @@ impl Hub {
             _ => no(404, "not found"),
         }
     }
+
+    /// Encrypts the answer to command `c` of session `s`.
+    pub fn seal(&self, s: &str, c: u64, answer: &Value) -> Option<Value> {
+        let s = self.sessions.iter().find(|x| x.id == s)?;
+        let mut d = answer.to_string().into_bytes();
+        stream(&s.reply_enc, c, &mut d);
+        let d = hex(&d);
+        Some(json!({ "m": hex(&mac(&s.reply_mac, &[&s.id, &c.to_string(), &d])), "d": d }))
+    }
 }
 
 fn command(v: &Value) -> Option<Action> {
     if let Some(k) = v.get("key").and_then(Value::as_str) {
         return KEYS.contains(&k).then(|| Action::Key(k.into()));
+    }
+    let word = |k: &str, max: usize| v.get(k).and_then(Value::as_str).map(|s| s.chars().filter(|c| !c.is_control()).take(max).collect::<String>()).filter(|s| !s.trim().is_empty());
+    if let Some(what) = v.get("ask").and_then(Value::as_str) {
+        return Some(Action::Ask(match what {
+            "apps" => Ask::Apps,
+            "lists" => Ask::Lists,
+            _ => return None,
+        }));
+    }
+    if let Some(id) = word("open", 100) {
+        return Some(Action::Ask(Ask::Open(id)));
+    }
+    if let Some(link) = word("youtube", 2000) {
+        return youtube(&link).map(|l| Action::Ask(Ask::YouTube(l)));
+    }
+    if let Some(list) = word("list", 60) {
+        return Some(Action::Ask(Ask::Add(list, word("add", 120)?.trim().into())));
     }
     if v.get("submit").is_some() {
         return Some(Action::Submit);
@@ -228,6 +308,29 @@ mod tests {
         assert!(h.listening(now));
         h.saved.enabled = false;
         assert!(!h.listening(now));
+    }
+
+    #[test]
+    fn links() {
+        let v = Some("https://www.youtube.com/watch?v=dQw4w9WgXcQ".to_string());
+        for l in ["https://youtu.be/dQw4w9WgXcQ?si=abc", "Look: https://m.youtube.com/watch?app=x&v=dQw4w9WgXcQ&t=1s", "youtube.com/shorts/dQw4w9WgXcQ"] { assert_eq!(youtube(l), v, "{l}"); }
+        assert_eq!(youtube("https://www.youtube.com/@nasa"), Some("https://www.youtube.com/@nasa".into()));
+        for l in ["https://evil.example/youtube.com/watch?v=dQw4w9WgXcQ", "https://youtu.be/short", "hello"] { assert_eq!(youtube(l), None, "{l}"); }
+    }
+
+    #[test]
+    fn photos_and_answers() {
+        let (mut h, now) = (Hub::default(), Instant::now());
+        let code = h.start_pairing(now);
+        let (id, key) = pair(&mut h, &code, now).unwrap();
+        let s = hello(&mut h, &id, &key, now);
+        let b = |x: &[u8]| base64::engine::general_purpose::STANDARD.encode(x);
+        assert_eq!(h.handle("/do", &packet(&s, 1, json!({"photo": b(&[0xff, 0xd8]), "first": 1})), now, 1).2, None);
+        assert_eq!(h.handle("/do", &packet(&s, 2, json!({"photo": b(&[0xff, 7]), "last": 1})), now, 1).2, Some(Action::Ask(Ask::Photo(vec![0xff, 0xd8, 0xff, 7]))));
+        assert_eq!(h.handle("/do", &packet(&s, 3, json!({"photo": b(b"GIF8"), "first": 1, "last": 1})), now, 1).0, 400);
+        assert_eq!(h.handle("/do", &packet(&s, 4, json!({"list": "Shopping", "add": " milk "})), now, 1).2, Some(Action::Ask(Ask::Add("Shopping".into(), "milk".into()))));
+        let sealed = h.seal(&s.0, 4, &json!({"ok": true})).unwrap();
+        assert!(!sealed.to_string().contains("ok") && h.seal("x", 4, &json!({})).is_none());
     }
 
     #[test]

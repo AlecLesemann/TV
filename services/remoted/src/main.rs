@@ -6,7 +6,7 @@ mod hub;
 
 use common::{failed, load_json, save_json, state_dir, Error, Result};
 use futures_util::StreamExt;
-use hub::{Action, Hub, Saved};
+use hub::{Action, Ask, Hub, Saved};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, UdpSocket};
@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpListener;
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, oneshot, watch};
 use zbus::{interface, object_server::SignalEmitter, Connection};
 
 const PATH: &str = "/org/tvos/Remote1";
@@ -118,8 +118,11 @@ impl Remote {
     async fn paired(e: &SignalEmitter<'_>, name: &str) -> zbus::Result<()>;
 }
 
+/// What to do, and where the phone waits for an answer.
+type Job = (Action, Option<oneshot::Sender<Value>>);
+
 /// Opens the port while somebody may use it.
-async fn listen(remote: Remote, actions: mpsc::Sender<Action>) {
+async fn listen(remote: Remote, actions: mpsc::Sender<Job>) {
     let mut epoch = remote.epoch.subscribe();
     let clients: Arc<Mutex<HashMap<IpAddr, usize>>> = Default::default();
     loop {
@@ -155,12 +158,29 @@ async fn listen(remote: Remote, actions: mpsc::Sender<Action>) {
                     tokio::spawn(async move {
                         let hub = remote.hub.clone();
                         let serve = http::Client::new(stream).serve(move |path, v| {
+                            let (actions, hub) = (actions.clone(), hub.clone());
+                            async move {
                             // Room first: a command that is accepted is carried out.
                             let Ok(slot) = actions.try_reserve() else { return (429, json!({"error": "busy"})) };
                             let unix = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
-                            let (status, answer, action) = hub.lock().unwrap().handle(path, v, Instant::now(), unix);
-                            if let Some(a) = action { slot.send(a) }
+                            let (status, answer, action) = hub.lock().unwrap().handle(&path, &v, Instant::now(), unix);
+                            match action {
+                                Some(a @ Action::Ask(_)) => {
+                                    let (tell, told) = oneshot::channel();
+                                    slot.send((a, Some(tell)));
+                                    let answer = match tokio::time::timeout(Duration::from_secs(5), told).await {
+                                        Ok(Ok(v)) => v,
+                                        _ => json!({"error": "The TV didn't answer."}),
+                                    };
+                                    let (s, c) = (v["s"].as_str().unwrap_or(""), v["c"].as_u64().unwrap_or(0));
+                                    let sealed = hub.lock().unwrap().seal(s, c, &answer);
+                                    return sealed.map_or((409, json!({"error": "session"})), |a| (200, a));
+                                }
+                                Some(a) => slot.send((a, None)),
+                                None => {}
+                            }
                             (status, answer)
+                            }
                         });
                         let closed = async {
                             while epoch.changed().await.is_ok() {
@@ -199,6 +219,58 @@ async fn wtype(args: &[&str], text: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Calls one of the TV's services and reads its JSON answer.
+async fn service(bus: &Connection, name: &str, method: &str, args: &(impl serde::Serialize + zbus::zvariant::DynamicType)) -> anyhow::Result<Value> {
+    let full = format!("org.tvos.{name}");
+    let call = bus.call_method(Some(full.as_str()), format!("/org/tvos/{name}"), Some(full.as_str()), method, args);
+    let m = tokio::time::timeout(Duration::from_secs(4), call).await??;
+    Ok(m.body().deserialize::<String>().ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())
+}
+
+/// What a phone asks for, from the profile that is in use on the TV. The services check what that profile may do.
+async fn answer(a: Ask, bus: &Connection) -> anyhow::Result<Value> {
+    Ok(match a {
+        Ask::Apps => {
+            let all = service(bus, "Apps1", "List", &()).await?;
+            let shown = all.as_array().into_iter().flatten().filter(|a| a["installed"] == true && a["hidden"] != true && a["kind"] != "runtime");
+            json!({"apps": shown.map(|a| json!({"id": a["id"], "name": a["name"], "color": a["color"]})).collect::<Vec<_>>()})
+        }
+        Ask::Open(id) => service(bus, "Apps1", "Launch", &(id, "{}")).await.map(|_| json!({}))?,
+        Ask::YouTube(url) => service(bus, "Apps1", "Launch", &("youtube", json!({"url": url}).to_string())).await.map(|_| json!({}))?,
+        Ask::Lists => json!({"lists": service(bus, "Settings1", "Get", &("tools.lists",)).await?}),
+        Ask::Add(name, line) => {
+            let mut lists = service(bus, "Settings1", "Get", &("tools.lists",)).await?;
+            let list = lists.as_array_mut().and_then(|l| l.iter_mut().find(|l| l[0] == name.as_str())).and_then(|l| l[1].as_array_mut());
+            let list = list.ok_or_else(|| anyhow::anyhow!("The TV has no list called {name}."))?;
+            anyhow::ensure!(list.len() < 200, "That list is full.");
+            list.push(json!([line, false]));
+            service(bus, "Settings1", "Set", &("tools.lists", lists.to_string())).await?;
+            json!({"lists": lists})
+        }
+        Ask::Photo(bytes) => {
+            let dir = std::env::var_os("TVOS_MEDIA_DIR").map_or_else(|| state_dir().join("media"), Into::into).join("Photos");
+            std::fs::create_dir_all(&dir)?;
+            let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+            let path = dir.join(format!("From a phone {now}.jpg"));
+            std::fs::write(&path, bytes)?;
+            service(bus, "Settings1", "Set", &("background.photo", json!(path.to_string_lossy()).to_string())).await?;
+            service(bus, "Settings1", "Set", &("background.kind", "\"photo\"")).await?;
+            // The library finds it too.
+            let _ = service(bus, "Media1", "Scan", &("local",)).await;
+            json!({})
+        }
+    })
+}
+
+/// The part of an error that a person can read.
+fn reason(e: &anyhow::Error) -> String {
+    match e.downcast_ref::<zbus::Error>() {
+        Some(zbus::Error::MethodError(name, Some(text), _)) if name.as_str().starts_with("org.tvos.") => text.clone(),
+        Some(_) => "That didn't work on the TV.".into(),
+        None => e.to_string(),
+    }
+}
+
 async fn act(a: Action, remote: &Remote, session: &Connection, system: Option<&Connection>, e: &SignalEmitter<'_>) -> anyhow::Result<()> {
     let input = "org.tvos.Input1";
     match a {
@@ -220,6 +292,7 @@ async fn act(a: Action, remote: &Remote, session: &Connection, system: Option<&C
             };
             wtype(&["-k", if native { "Tab" } else { "Return" }], "").await?;
         }
+        Action::Ask(_) => {} // answered in main()
         Action::Paired(name) => {
             remote.save()?;
             remote.refresh();
@@ -245,7 +318,12 @@ async fn main() -> anyhow::Result<()> {
     loop {
         tokio::select! {
             // One at a time, so that letters and keys keep their order.
-            Some(a) = rx.recv() => if let Err(e) = act(a, &remote, &session, system.as_ref(), &emitter).await { eprintln!("{e}") },
+            Some(job) = rx.recv() => match job {
+                (Action::Ask(a), Some(tell)) => {
+                    let _ = tell.send(answer(a, &session).await.unwrap_or_else(|e| json!({"error": reason(&e)})));
+                }
+                (a, _) => if let Err(e) = act(a, &remote, &session, system.as_ref(), &emitter).await { eprintln!("{e}") },
+            },
             m = lost.next() => if m.is_none() { anyhow::bail!("the session bus went away") },
             else => return Ok(()),
         }

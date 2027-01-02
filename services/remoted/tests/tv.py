@@ -15,6 +15,8 @@ try:
     run("sway", "-c", T + "/sway.conf", log="sway")
     os.environ["WAYLAND_DISPLAY"] = wait(lambda: next(n for n in sorted(os.listdir(T)) if n.startswith("wayland-") and not n.endswith("lock")) if any(n.startswith("wayland-") for n in os.listdir(T)) else None)
     run("wtype", "-s", "3600000", log="wtype")
+    apps = mock(SES, "Apps1", [("List", "", "s", "ret = %r" % json.dumps([dict(id="youtube", name="YouTube", installed=True, color="#ff0000", kind="native"), dict(id="x", name="Not here", installed=False)])), ("Launch", "ss", "", "")])
+    mock(SES, "Media1", [("Scan", "s", "", "")])
     inp = mock(SYS, "Input1", [("Press", "s", "", ""), ("ListDevices", "", "s", "ret = '[]'"), ("Configure", "s", "", "")], {"Keymap": "native", "CecAvailable": False})
     shell = mock(SES, "Shell1", [("Toast", "ss", "", "")])
     run(DAEMON, log="settingsd"); wait(lambda: api("Settings1").GetAll(""))
@@ -40,6 +42,12 @@ try:
     pressed = [l.split('"')[1] for l in log("Input1").splitlines() if " Press " in l]
     check("keys, in order", pressed[:5], ["up", "ok", "menu", "home", "volume_up"])
     check("holding repeats", pressed.count("down") >= 4)
+    tell("more"); check("the phone used apps, links, photos and lists", until("mored"))
+    asked = [l for l in log("Apps1").splitlines() if " Launch " in l]
+    check("app and video opened", len(asked) == 2 and '"youtube" "{}"' in asked[0] and "watch?v=dQw4w9WgXcQ" in asked[1]); print(asked)
+    get = lambda k: json.loads(api("Settings1").Get(k)); photo = get("background.photo")
+    check("photo is the background", (get("background.kind"), subprocess.run(["file", "-b", photo], capture_output=True, text=True).stdout[:4] if photo else ""), ("photo", "JPEG"))
+    check("line on the list", get("tools.lists")[0], ["Shopping", [["Milk & bread", False]]])
     remoted.kill(); remoted.wait(); run(BIN + "/tvos-remoted", log="remoted"); wait(lambda: api("Remote1").Status()); wait(listening)
     tell("restarted"); check("works after a restart without pairing", until("again"))
     api("Remote1").SetEnabled(False); time.sleep(.3)

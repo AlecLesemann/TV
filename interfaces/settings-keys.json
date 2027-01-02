@@ -514,5 +514,24 @@
     "type": "array",
     "default": [],
     "scope": "system"
+  },
+  "tools.lists": {
+    "type": "array",
+    "default": [
+      [
+        "Shopping",
+        []
+      ],
+      [
+        "To do",
+        []
+      ]
+    ],
+    "scope": "profile"
+  },
+  "system.seen_version": {
+    "type": "string",
+    "default": "",
+    "scope": "system"
   }
 }

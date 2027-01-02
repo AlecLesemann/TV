@@ -24,8 +24,9 @@ async function chooseCodecs({ h264, vp9, height, own }, tabId) {
     const matches = TVRules.lightCodecSites.map((s) => `*://*.${s}/*`);
     await chrome.scripting.registerContentScripts([{ id: "codecs", js: ["codecs.js"], matches, allFrames: true, runAt: "document_start", world: "MAIN" }]);
   } else if (!light && on) await chrome.scripting.unregisterContentScripts({ ids: ["codecs"] });
-  // Our own page loads the video in a frame of its own, later: what matters is that the script was registered before.
-  if (!light || reloaded.has(tabId) || (own && on)) return;
+  if (!light || reloaded.has(tabId)) return;
+  // Our own page loads the video in a frame: only that has to load again, and only if it came before the script.
+  if (own) return void (on || chrome.tabs.sendMessage(tabId, { type: "codecs" }, { frameId: 0 }).catch(() => {}));
   // The first page often loads before the script can apply, and these sites never load another: load it again.
   const [{ result: untouched }] = await chrome.scripting.executeScript({
     target: { tabId }, world: "MAIN", func: () => Function.prototype.toString.call(MediaSource.isTypeSupported).includes("[native code]"),
@@ -43,6 +44,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     chrome.tabs.sendMessage(tab.id, { type: "inactive" }, { frameId: sender.frameId }).catch(() => {});
     chrome.tabs.sendMessage(tab.id, { type: "childLeft" }, { frameId: 0 }).catch(() => {});
   } else if (msg.type === "back") goBack(tab);
+  else if (msg.type === "mouse") { if (ownPage) chrome.tabs.sendMessage(tab.id, msg, { frameId: 0 }).catch(() => {}); }
+  else if (msg.type === "signin") { if (ownPage) chrome.storage.session.set({ signin: tab.id }); }
   else if (msg.type === "exit") chrome.tabs.remove(tab.id);
   else if (msg.type === "codecs") chooseCodecs(msg, tab.id).catch(console.error);
   else if (msg.type === "enter") pending.set(tab.id, msg);
@@ -61,6 +64,16 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, url }) => {
   if (frameId !== 0 || !/^https?:/.test(url)) return;
   silent.delete(tabId);
+});
+
+// Signing in to the TV's own player ends on YouTube's front page: return to the player from there.
+chrome.webNavigation.onCompleted.addListener(async ({ tabId, frameId, url }) => {
+  if (frameId !== 0) return;
+  const ours = url.startsWith(TVRules.ownPage + "/"), there = /^https:\/\/www\.youtube\.com\/(?!signin)/.test(url);
+  if (!ours && !there) return;
+  if ((await chrome.storage.session.get("signin")).signin !== tabId) return;
+  await chrome.storage.session.remove("signin");
+  if (there) chrome.tabs.update(tabId, { url: TVRules.ownPage + "/#signed-in" });
 });
 
 // Pages can load before the browser has started us, always so for the first page of a new profile. Look after every

@@ -11,7 +11,7 @@ const clock = (s) => {
 
 let player = null, ready = false, api = null;
 let video = null; // what the app asked for: {id, title, by, start, live, hasNext, captions}
-let captions = false, speed = 1, hideAt = 0, seekTo = null, seekTimer = 0, reported = 0, failTimer = 0;
+let captions = false, speed = 1, hideAt = 0, seekTo = null, seekTimer = 0, reported = 0, failTimer = 0, lent = false;
 
 // ---- YouTube's player ----
 
@@ -26,9 +26,10 @@ function loadApi() {
 }
 
 // A new player for every video: captions can only be chosen when it is made.
-async function play(v, start = v.start || 0) {
+async function play(v, start = v.start || 0, again = false) {
+  stop(); // first: it reports how far the previous video got
   const mine = (video = v);
-  stop();
+  if (!again) remember(start); // a video that crashes the page at once is not tried for ever
   document.body.classList.remove("message");
   $("title").textContent = v.title || "";
   $("by").textContent = v.by || "";
@@ -52,6 +53,10 @@ async function play(v, start = v.start || 0) {
 }
 function stop() {
   report();
+  clearTimeout(failTimer);
+  clearTimeout(seekTimer);
+  sessionStorage.removeItem("video");
+  lent = false; // the frame that had the pointer goes away
   if (player) { try { player.destroy(); } catch {} }
   player = null; ready = false; seekTo = null;
   $("stage").replaceChildren();
@@ -68,8 +73,10 @@ const length = () => (ready && player.getDuration && player.getDuration()) || 0;
 function report(ended = false) {
   if (!ready || !video || !length()) return;
   reported = Date.now();
+  if (!ended) remember(at());
   post({ type: "progress", id: video.id, position: ended ? 0 : at(), duration: length(), ended });
 }
+const remember = (start) => sessionStorage.setItem("video", JSON.stringify({ ...video, start, captions }));
 function toggle() { if (ready) playing() ? player.pauseVideo() : player.playVideo(); }
 
 // Several presses become one jump.
@@ -179,11 +186,14 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("mousemove", (e) => { if (e.movementX || e.movementY) { document.body.classList.add("mouse"); if (video && !document.body.classList.contains("message")) { if (!document.body.classList.contains("panel")) panel(true); hideAt = Date.now() + 5000; } } });
 // A click in the video gives it the keys; take them back, unless the pointer was asked for.
-let lent = false;
 addEventListener("blur", () => setTimeout(() => { if (!lent && document.activeElement && document.activeElement.localName === "iframe") { document.activeElement.blur(); window.focus(); } }, 50));
 addEventListener("message", (e) => {
   if (e.source !== window || !e.data) return;
   if (e.data.tv === "lent") lent = true;
+  // The video's frame keeps the mouse to itself; own.js tells when it moves there.
+  if (e.data.tv === "mouse" && !lent && video && !document.body.classList.contains("message")) { if (document.body.classList.contains("panel")) hideAt = Date.now() + 5000; else panel(true); }
+  // The H.264 choice was made after this video's frame had loaded: load it again.
+  if (e.data.tv === "codecs" && video && player) play(video, at() || video.start || 0);
   if (e.data.tv === "returned") { lent = false; if (document.activeElement) document.activeElement.blur(); window.focus(); }
 });
 setInterval(() => {
@@ -194,13 +204,28 @@ setInterval(() => {
 // ---- The app ----
 
 const commands = new EventSource("/commands");
-let lost = 0;
+let lost = 0, told = false;
 commands.onopen = () => { clearTimeout(lost); lost = 0; };
+// A page that was loaded again: after a crash it goes on with the video, after signing in it returns to the app.
+const before = sessionStorage.getItem("video"), signing = sessionStorage.getItem("signing");
+sessionStorage.clear();
+if (location.hash === "#signed-in") {
+  history.replaceState(null, "", "/");
+  message("The player is signed in", "Videos now play with this YouTube account. If it has Premium, they play without adverts.", [["Done", leave]]);
+} else setTimeout(() => { if (told) return; if (before && !signing) { const v = JSON.parse(before); captions = v.captions; play(v, v.start, true); } else leave(); }, signing ? 300 : 3000);
+addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 // Without the app there is nothing to go back to: close.
 commands.onerror = () => { lost ||= setTimeout(() => window.postMessage({ tv: "exit" }, location.origin), 6000); };
 commands.onmessage = (e) => {
   const c = JSON.parse(e.data);
+  told = true;
   if (c.type === "play") { captions = !!c.video.captions; play(c.video); }
   else if (c.type === "stop") { stop(); video = null; }
-  else if (c.type === "signin") { stop(); location.href = c.url; }
+  else if (c.type === "signin") {
+    stop();
+    video = null;
+    sessionStorage.setItem("signing", "1");
+    window.postMessage({ tv: "signin" }, location.origin); // own.js brings us back here afterwards
+    setTimeout(() => { location.href = c.url; }, 200);
+  }
 };

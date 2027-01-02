@@ -1,0 +1,13 @@
+# The real PlayerLink without the rest of the app, for run.mjs. Needs only Qt 6.4 or later.
+cmake_minimum_required(VERSION 3.22)
+project(playerlink-test CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_AUTOMOC ON)
+find_package(Qt6 REQUIRED COMPONENTS Core Network Qml)
+set(app ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+set(fonts ${app}/../../ui/tv/fonts)
+qt_add_executable(playerlink-test main.cpp ${app}/httpserver.cpp ${app}/httpserver.h ${app}/playerlink.h ${app}/store.h)
+target_include_directories(playerlink-test PRIVATE ${app})
+target_link_libraries(playerlink-test PRIVATE Qt6::Core Qt6::Network Qt6::Qml)
+qt_add_resources(playerlink-test page PREFIX /qt/qml/TV/YouTube BASE ${app} FILES ${app}/player/player.html ${app}/player/player.js)
+qt_add_resources(playerlink-test fonts PREFIX /qt/qml/TV/UI/fonts BASE ${fonts} FILES ${fonts}/Manrope-SemiBold.ttf ${fonts}/Manrope-Bold.ttf ${fonts}/Phosphor-Fill.ttf)

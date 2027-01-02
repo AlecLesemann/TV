@@ -8,7 +8,8 @@
 
 // The connection to the player page (player/). It serves the page to the browser on this TV, sends it commands as
 // server-sent events, and receives what happens in it.
-// Other web apps can reach this port too, so the Host and Origin headers must be ours: they cannot forge those.
+// Other web apps can reach this port too, so the Host, Origin and Sec-Fetch-Site headers must be ours: they cannot forge
+// those. Without the last one, a picture with the address /commands would take the page's place.
 class PlayerLink : public QObject
 {
     Q_OBJECT
@@ -62,7 +63,7 @@ private:
         else if (r.path == "/text.ttf") HttpServer::file(s, fonts + QStringLiteral("Manrope-SemiBold.ttf"), "font/ttf");
         else if (r.path == "/bold.ttf") HttpServer::file(s, fonts + QStringLiteral("Manrope-Bold.ttf"), "font/ttf");
         else if (r.path == "/icons.ttf") HttpServer::file(s, fonts + QStringLiteral("Phosphor-Fill.ttf"), "font/ttf");
-        else if (r.path == "/commands") attach(s);
+        else if (r.path == "/commands" && r.site == "same-origin") attach(s);
         else HttpServer::reply(s, 404, "text/plain", "Not found");
     }
     void attach(QTcpSocket *s)

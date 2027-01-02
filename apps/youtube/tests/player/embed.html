@@ -20,9 +20,10 @@ else {
     <button class="icon-button player-settings-icon" aria-label="Playback Settings" style="position:fixed;right:0;bottom:0;visibility:hidden">gear</button>`);
   const shower = document.querySelector("[aria-label='Show player controls']"), gear = document.querySelector(".player-settings-icon");
   window.shows = 0;
-  const sheet = (html, run) => { document.querySelector("bottom-sheet-container")?.remove();
+  document.body.insertAdjacentHTML("afterbegin", `<bottom-sheet-container hidden><button class="ytWebScrimHiddenButton"></button></bottom-sheet-container>`);
+  const sheet = (html, run) => { document.querySelector("bottom-sheet-container:not([hidden])")?.remove();
     document.body.insertAdjacentHTML("beforeend", `<bottom-sheet-container role="dialog" aria-modal="true" style="position:fixed;right:10px;bottom:70px;background:#222;color:#fff;font-size:24px"><ytw-scrim><button class="ytWebScrimHiddenButton" aria-label="Close"></button></ytw-scrim><div role="menu">${html}</div></bottom-sheet-container>`);
-    const c = document.querySelector("bottom-sheet-container"); c.querySelector(".ytWebScrimHiddenButton").onclick = () => c.remove(); c.querySelectorAll("[role=menuitem]").forEach((e) => { e.onclick = () => run(e.querySelector(".ytListItemViewModelTitle").textContent, c); }); };
+    const c = document.querySelector("bottom-sheet-container:not([hidden])"); c.querySelector(".ytWebScrimHiddenButton").onclick = () => c.remove(); c.querySelectorAll("[role=menuitem]").forEach((e) => { e.onclick = () => run(e.querySelector(".ytListItemViewModelTitle").textContent, c); }); };
   const title = (t) => `<span class="ytListItemViewModelTitle" role="text">${t}</span>`;
   if (gear) {
     shower.onclick = () => { const on = gear.style.visibility === "hidden"; shows++; gear.style.visibility = on ? "visible" : "hidden"; shower.setAttribute("aria-label", on ? "Hide player controls" : "Show player controls"); };

@@ -44,6 +44,32 @@ public static class TvWin {
   public static string Monitor(string display) { var d = new DD(); d.cb = Marshal.SizeOf(d); return EnumDisplayDevices(display, 0, ref d, 1) ? d.Id : ""; }
 }
 
+// Tells which USB device a key press or mouse movement came from.
+public class TvListener : Form {
+  [StructLayout(LayoutKind.Sequential)] struct RID { public ushort Page, Usage; public uint Flags; public IntPtr Target; }
+  [DllImport("user32.dll")] static extern bool RegisterRawInputDevices(RID[] d, uint n, uint size);
+  [DllImport("user32.dll")] static extern uint GetRawInputData(IntPtr h, uint what, byte[] data, ref uint size, uint header);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint GetRawInputDeviceInfo(IntPtr h, uint what, StringBuilder s, ref uint size);
+  public event Action<string> Used;      // "1915:1025"
+  protected override void OnHandleCreated(EventArgs e) {
+    base.OnHandleCreated(e); ushort[,] k = { { 1, 2 }, { 1, 6 }, { 12, 1 }, { 1, 128 } }; var d = new RID[4];
+    for (int i = 0; i < 4; i++) { d[i].Page = k[i, 0]; d[i].Usage = k[i, 1]; d[i].Flags = 0x100; d[i].Target = Handle; }
+    RegisterRawInputDevices(d, 4, (uint)Marshal.SizeOf(typeof(RID)));
+  }
+  protected override void WndProc(ref Message m) {
+    if (m.Msg == 0xFF && Used != null) {
+      uint head = (uint)(8 + 2 * IntPtr.Size), size = head; var b = new byte[head];
+      if (GetRawInputData(m.LParam, 0x10000005, b, ref size, head) == head) {
+        IntPtr dev = (IntPtr)BitConverter.ToInt64(b, 8); uint n = 512; var name = new StringBuilder(512);
+        GetRawInputDeviceInfo(dev, 0x20000007, name, ref n);
+        var id = System.Text.RegularExpressions.Regex.Match(name.ToString(), "VID_([0-9A-F]{4})&PID_([0-9A-F]{4})", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (id.Success) Used((id.Groups[1].Value + ":" + id.Groups[2].Value).ToLower());
+      }
+    }
+    base.WndProc(ref m);
+  }
+}
+
 // While the TV is on: the mouse is sent back from its screen, other windows that land there go back to the main screen, and the
 // TV's own window stays out of the taskbar and Alt+Tab. All of it ends with this process.
 public static class TvGuard {
@@ -188,10 +214,31 @@ function Select-Display($s) {
     $d = Show-Picker 'Where should the TV open?' 'Choose the screen. Turn it on first; if it is missing, press Look again. This is remembered.' @(Get-Displays) { Get-Displays }
     if ($d) { $s.display = $d.Id; $s.displayName = $d.Text; Save-Settings $s }
 }
+# Finds the remote by a press on it, after the PC's own mouse and keyboard have shown which ones they are. Those can't be chosen.
 function Select-Remote($s) {
-    $list = { @(Get-Remotes) + [pscustomobject]@{ Id = 'none'; Text = 'No remote for now' } }
-    $d = Show-Picker 'Which one is the remote?' "Plug in the remote's USB dongle. While the TV is on, the device you choose works only there. Do not choose your PC's own keyboard or mouse." @(& $list) $list
-    if ($d) { $s.remote = $d.Id; $s.remoteName = $d.Text; Save-Settings $s }
+    $known = @{}; foreach ($d in Get-Remotes) { $known[$d.Id] = $d.Text }
+    $st = @{ Step = 1; Own = @{}; Pick = '' }
+    $f = New-Object TvListener -Property @{ Text = 'SmartTV OS'; ClientSize = '640,300'; StartPosition = 'CenterScreen'; TopMost = $true; FormBorderStyle = 'FixedDialog'; MaximizeBox = $false; KeyPreview = $true; Font = New-Object Drawing.Font('Segoe UI', 11) }
+    $h = New-Object Windows.Forms.Label -Property @{ Text = "First, your PC's own mouse and keyboard"; Location = '20,16'; Size = '600,34'; Font = New-Object Drawing.Font('Segoe UI Semibold', 15) }
+    $l = New-Object Windows.Forms.Label -Property @{ Text = "Move your PC's mouse and press a key on your PC's keyboard. Don't touch the remote yet. They will never be given to the TV. Then click Next."; Location = '20,60'; Size = '600,60' }
+    $b = New-Object Windows.Forms.Label -Property @{ Location = '20,125'; Size = '600,100'; Font = New-Object Drawing.Font('Segoe UI Semibold', 11) }
+    $ok = New-Object Windows.Forms.Button -Property @{ Text = 'Next'; Location = '490,246'; Size = '130,38'; TabStop = $false }
+    $no = New-Object Windows.Forms.Button -Property @{ Text = 'No remote'; Location = '350,246'; Size = '130,38'; DialogResult = 'Cancel'; TabStop = $false }
+    $f.Controls.AddRange(@($h, $l, $b, $ok, $no))
+    $f.add_KeyDown({ param($o, $e) $e.Handled = $true; $e.SuppressKeyPress = $true })
+    $f.add_Used({ param($id)
+        $name = if ($known[$id]) { $known[$id] } else { $id }
+        if ($st.Step -eq 1) { if (-not $st.Own[$id]) { $st.Own[$id] = $name; $b.Text = "Your PC's: " + ($st.Own.Values -join ', ') } }
+        elseif (-not $st.Own[$id] -and $known[$id]) { $st.Pick = $id; $b.Text = "Your remote: $name"; $ok.Enabled = $true }
+    }.GetNewClosure())
+    $ok.add_Click({
+        if ($st.Step -eq 2) { $f.DialogResult = 'OK'; return }
+        if (-not $st.Own.Count) { $b.Text = "Move your PC's mouse first."; return }
+        $st.Step = 2; $h.Text = 'Now the remote'; $l.Text = 'Press a few buttons on the remote. If nothing appears here, check that its dongle is plugged in.'; $b.Text = ''; $ok.Text = 'Use this'; $ok.Enabled = $false
+    }.GetNewClosure())
+    $r = $f.ShowDialog(); $f.Dispose()
+    if ($r -eq 'OK' -and $st.Pick) { $s.remote = "try $($st.Pick)"; $s.remoteName = $known[$st.Pick] } else { $s.remote = 'none'; $s.remoteName = 'none' }
+    Save-Settings $s
 }
 
 # ---- The machine ----
@@ -209,8 +256,34 @@ function Set-Remote($id) {
     if ($id -match '^([0-9a-f]{4}):([0-9a-f]{4})$') { VBoxOrStop 'The remote could not be connected.' usbfilter add 0 --target $tv --name 'TV remote' --vendorid $Matches[1] --productid $Matches[2] --active yes }
 }
 
+# A new choice is given to the running TV on trial: it returns to Windows by itself unless someone says within 20 seconds that
+# the PC's mouse and keyboard still work. Only then is it remembered.
+function Confirm-Remote($s) {
+    if ($s.remote -notmatch '^try ([0-9a-f]{4}):([0-9a-f]{4})$') { return }
+    $v = $Matches[1]; $p = $Matches[2]; $uuid = ''; $one = ''
+    Set-Remote 'none'
+    VBox list usbhost
+    foreach ($l in $out) { if ($l -match '^UUID:\s+(\S+)') { $one = $Matches[1]; $vendor = '' } elseif ($l -match '^VendorId:\s+0x([0-9a-f]{4})') { $vendor = $Matches[1] } elseif ($l -match '^ProductId:\s+0x([0-9a-f]{4})' -and $vendor -eq $v -and $Matches[1] -eq $p) { $uuid = $one } }
+    if (-not $uuid) { Say 'The remote is not plugged in, so it was not connected.' Yellow; return }
+    VBox controlvm $tv usbattach $uuid
+    if ($code -ne 0) { Say "The remote could not be connected: $($out -join ' ')" Yellow; return }
+    $st = @{ Left = 20 }
+    $f = New-Object Windows.Forms.Form -Property @{ Text = 'SmartTV OS'; ClientSize = '560,210'; StartPosition = 'CenterScreen'; TopMost = $true; FormBorderStyle = 'FixedDialog'; MaximizeBox = $false; Font = New-Object Drawing.Font('Segoe UI', 11) }
+    $l = New-Object Windows.Forms.Label -Property @{ Text = "Do your PC's mouse and keyboard still work?"; Location = '20,18'; Size = '520,34'; Font = New-Object Drawing.Font('Segoe UI Semibold', 15) }
+    $c = New-Object Windows.Forms.Label -Property @{ Text = 'Try the remote on the TV too. It goes back to Windows in 20 seconds unless you keep it.'; Location = '20,62'; Size = '520,60' }
+    $ok = New-Object Windows.Forms.Button -Property @{ Text = 'Yes, keep it'; Location = '400,150'; Size = '140,38'; DialogResult = 'OK' }
+    $no = New-Object Windows.Forms.Button -Property @{ Text = 'Take it back'; Location = '250,150'; Size = '140,38'; DialogResult = 'Cancel' }
+    $f.Controls.AddRange(@($l, $c, $ok, $no))
+    $t = New-Object Windows.Forms.Timer -Property @{ Interval = 1000 }
+    $t.add_Tick({ $st.Left--; $c.Text = "Try the remote on the TV too. It goes back to Windows in $($st.Left) seconds unless you keep it."; if ($st.Left -le 0) { $f.DialogResult = 'Cancel' } }.GetNewClosure())
+    $t.Start(); $r = $f.ShowDialog(); $t.Stop(); $f.Dispose()
+    if ($r -eq 'OK') { $s.remote = "${v}:$p"; Set-Remote $s.remote; Say "The remote is connected: $($s.remoteName)" }
+    else { VBox controlvm $tv usbdetach $uuid; $s.remote = 'none'; $s.remoteName = 'none'; Say 'The remote was given back to Windows. Choose it again from the icon near the clock.' }
+    Save-Settings $s
+}
+
 function Set-Power {
-    $cpus = [Math]::Max(2, [Math]::Min(8, [int][Math]::Floor([Environment]::ProcessorCount / 2)))
+    $cpus = [Math]::Max(2, [Math]::Min(4, [int][Math]::Floor([Environment]::ProcessorCount / 2)))
     $total = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory
     $mem = if ($total -ge 24GB) { 8192 } elseif ($total -ge 12GB) { 4096 } else { 2560 }
     # 256 MB of video memory is the most VirtualBox allows.
@@ -251,6 +324,7 @@ function Start-TV {
     VBoxOrStop 'the TV did not start.' startvm $tv --type gui
     for ($i = 0; $i -lt 12; $i++) { Start-Sleep -Milliseconds 500; if ($before -ne [IntPtr]::Zero) { [void][TvWin]::SetForegroundWindow($before) } }    # typing stays with Windows
     Say "The TV is on, at $($target.Text). Remote: $($s.remoteName)"
+    if ($s.remote -like 'try *') { Start-Sleep -Seconds 40; Confirm-Remote $s }      # the TV drops a device that comes while it starts
     Watch-TV $s
 }
 
@@ -322,7 +396,7 @@ try {
     switch ($Do) {
         'setup' { Invoke-Setup }
         'start' { Start-TV }
-        'choose' { Initialize-Windows; $s = Get-Settings; Select-Display $s; Select-Remote $s; Say 'This counts from the next start of the TV.' }
+        'choose' { Initialize-Windows; $s = Get-Settings; Select-Display $s; Select-Remote $s; if ((Get-Info 'VMState') -eq 'running') { Confirm-Remote $s; Say 'A new screen counts from the next start of the TV.' } }
         'stop' { VBox controlvm $tv acpipowerbutton }
         'auto-on' { Set-Autostart $true }
         'auto-off' { Set-Autostart $false }

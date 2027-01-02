@@ -1,8 +1,17 @@
 <!doctype html><style>body{margin:0;background:#123;overflow:hidden}video{width:100vw;height:100vh}#bar{position:fixed;left:0;right:0;bottom:0;height:60px;background:#f00;opacity:0}#skip{position:fixed;left:calc(50% - 150px);top:calc(50% - 60px);width:300px;height:120px;font-size:40px}</style>
 <video muted></video><div id="bar"></div><button id="skip">Skip</button>
+<button class="ytp-settings-button" style="position:fixed;right:0;bottom:0">gear</button><div class="ytp-settings-menu" style="display:none;position:fixed;right:10px;bottom:70px;background:#222;color:#fff;font-size:24px"></div>
 <script>
 const v = document.querySelector("video"), q = new URLSearchParams(location.search), id = location.pathname.split("/").pop();
 const up = (m) => parent.postMessage(m, "*");
+// The structure and class names of YouTube's settings menu.
+const gearMenu = document.querySelector(".ytp-settings-menu"); let chosen = "Auto (480p)"; window.chosenQuality = () => chosen;
+const entry = (text, role, run, checked) => { const d = document.createElement("div"); d.className = "ytp-menuitem"; d.tabIndex = 0; d.setAttribute("role", role); if (checked !== undefined) d.setAttribute("aria-checked", checked); d.textContent = text; d.onclick = run; return d; };
+const main = () => gearMenu.replaceChildren(entry("Speed Normal", "menuitem", () => {}), ...(id === "nomenu" ? [] : [entry("Quality " + chosen, "menuitem", qualities)]));
+function qualities() { const b = document.createElement("button"); b.className = "ytp-panel-back-button"; b.textContent = "Quality"; b.onclick = main;
+  gearMenu.replaceChildren(b, ...["1080p", "720p", "480p", "Auto"].map((q) => entry(q, "menuitemradio", () => { chosen = q; gearMenu.style.display = "none"; up({ quality: { "1080p": "hd1080", "720p": "hd720", "480p": "large" }[q] || "large" }); }, chosen.startsWith(q)))); }
+if (id === "changed") document.querySelector(".ytp-settings-button").remove();
+else document.querySelector(".ytp-settings-button").onclick = () => { const show = gearMenu.style.display === "none"; gearMenu.style.display = show ? "block" : "none"; if (show) main(); };
 let state = -1, t = 0;
 window.woke = 0; document.onmousemove = () => { woke++; bar.style.opacity = 1; clearTimeout(t); t = setTimeout(() => { bar.style.opacity = 0; }, 2000); };
 const info = () => up({ info: { state, t: v.currentTime, d: v.duration || 0 } });
@@ -14,7 +23,7 @@ v.onclick = () => (v.paused ? v.play() : v.pause());
 if (id === "owner") up({ error: 150 }); else if (id === "gone") up({ error: 100 }); else {
   v.src = "/video.webm";
   v.onloadedmetadata = () => { v.currentTime = +q.get("start") || 0; info(); up({ ready: 1 }); };
-  v.onplay = () => set(1); v.onpause = () => v.ended || set(2); v.onended = () => set(0);
+  v.onplay = () => { set(1); if (!window.told) { told = 1; up({ quality: "large" }); } }; v.onpause = () => v.ended || set(2); v.onended = () => set(0);
   v.ontimeupdate = v.onseeked = info;
   addEventListener("message", ({ data: d }) => { if (d.name === "play") v.play(); if (d.name === "pause") v.pause(); if (d.name === "seek") v.currentTime = d.args[0]; if (d.name === "rate") v.playbackRate = d.args[0]; });
 }

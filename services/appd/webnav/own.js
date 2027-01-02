@@ -10,6 +10,53 @@
       said = Date.now();
       chrome.runtime.sendMessage({ type: "wheel", down: e.deltaY > 0 }).catch(() => {});
     }, { capture: true, passive: true });
+
+    // YouTube's settings menu by remote: the viewer's keys press its own entries, nothing is chosen for them.
+    const KEYS = { ArrowUp: "up", ArrowDown: "down", Enter: "ok", ArrowRight: "ok", Escape: "back", BrowserBack: "back", GoBack: "back", ArrowLeft: "back", ContextMenu: "back" };
+    const tell = (type) => chrome.runtime.sendMessage({ type }).catch(() => {});
+    const seen = (e) => e.getClientRects().length > 0 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    const gear = () => document.querySelector(".ytp-settings-button");
+    const items = () => [...document.querySelectorAll(".ytp-settings-menu .ytp-menuitem")].filter(seen);
+    let on = false, current = null, old = "", timer = 0;
+    const mark = (e) => {
+      if (current) current.style.outline = old;
+      current = e || null;
+      if (!e) return;
+      old = e.style.outline;
+      e.style.outline = "0.2em solid #fff";
+      e.scrollIntoView({ block: "nearest" });
+      e.focus({ preventScroll: true });
+    };
+    const close = () => { if (!on) return; on = false; clearInterval(timer); mark(null); if (items().length && gear()) gear().click(); tell("back"); };
+    const soon = async (f, ms = 1500) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((d) => setTimeout(d, 50))) { const v = f(); if (v) return v; } return null; };
+    const settle = () => { if (on && (!current || !current.isConnected || !seen(current))) { const all = items(); if (all.length) mark(all.find((e) => e.getAttribute("aria-checked") === "true") || all[0]); } };
+    chrome.runtime.onMessage.addListener(async (msg) => {
+      if (msg.type !== "menu" || on) return;
+      if (!items().length && gear()) gear().click();
+      if (!(await soon(() => items().length))) return void tell("nomenu");
+      on = true;
+      window.focus();
+      // The entry for quality is the one that says "1080p" or the like, in every language.
+      const entry = items().find((e) => /\b\d{3,4}p/.test(e.textContent) && e.getAttribute("role") !== "menuitemradio");
+      if (entry) { entry.click(); await soon(() => !entry.isConnected || !seen(entry), 800); }
+      settle();
+      let gone = 0;
+      timer = setInterval(() => { settle(); gone = items().length ? 0 : gone + 1; if (gone > 2) close(); }, 150); // it closes itself after a choice
+    });
+    addEventListener("keydown", (e) => {
+      const key = KEYS[e.key];
+      if (!on || !e.isTrusted || !key) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const all = items(), i = all.indexOf(current);
+      if (key === "up" || key === "down") { const to = all[Math.min(all.length - 1, Math.max(0, i + (key === "down" ? 1 : -1)))]; if (to) mark(to); }
+      else if (e.repeat) return;
+      else if (key === "ok") { if (current) { const c = current; c.click(); setTimeout(settle, 300); } }
+      else {
+        const up = [...document.querySelectorAll(".ytp-settings-menu .ytp-panel-back-button")].find(seen);
+        if (up) { mark(null); up.click(); setTimeout(settle, 300); } else close();
+      }
+    }, true);
   }
   if (globalThis.__tvnav || window !== window.top || location.origin !== TVRules.ownPage) return;
   globalThis.__tvnav = true;
@@ -18,6 +65,10 @@
     if (e.source !== window || !e.data) return;
     if (e.data.tv === "exit") send({ type: "exit" });
     if (e.data.tv === "wake") send({ type: "wake" });
+    if (e.data.tv === "menu") {
+      const frame = document.querySelector("iframe");
+      if (frame) { frame.focus(); frame.contentWindow.focus(); send({ type: "menu" }); }
+    }
     if (e.data.tv === "signin") send({ type: "signin" });
     if (e.data.tv === "pointer") {
       const frame = document.querySelector("iframe");
@@ -28,7 +79,7 @@
   });
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     if (msg.type === "ping") reply("ok");
-    else if (msg.type === "wheel" || msg.type === "codecs") window.postMessage({ tv: msg.type, down: msg.down }, location.origin);
+    else if (msg.type === "wheel" || msg.type === "codecs" || msg.type === "nomenu") window.postMessage({ tv: msg.type, down: msg.down }, location.origin);
     else if (msg.type === "childLeft") window.postMessage({ tv: "returned" }, location.origin);
   });
   const connect = () => { try { chrome.runtime.connect().onDisconnect.addListener(() => setTimeout(connect, 1000)); } catch (_) { /* the extension was updated */ } };

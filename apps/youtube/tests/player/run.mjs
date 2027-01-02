@@ -108,9 +108,22 @@ await test("Menu lends a pointer to YouTube's own buttons; Back returns the keys
   await key("Escape"); await sleep(500); await key("MediaPlayPause"); await until("pause", () => v("paused")); await sleep(200); await key("Enter"); await until("play", async () => !(await v("paused")));
   ok(!events.some((e) => e.type === "left"), "left the video");
 });
+const press = (name) => page.evaluate((n) => document.querySelector(`[aria-label=${n}]`).click(), name);
+await test("the panel tells the quality, and its button opens YouTube's own list, for the remote's keys", async () => {
+  await plays("first"); await event("quality"); await key("ArrowDown"); ok((await page.textContent("[aria-label=Quality]")).includes("480p"), "label"); await press("Quality");
+  const on = (t) => until("menu at " + t, () => frame().evaluate((t) => document.activeElement.textContent === t && !!document.activeElement.style.outline, t));
+  await on("Auto"); await sleep(300); await shot("quality"); ok((await frame().evaluate(() => chosenQuality())) === "Auto (480p)", "chose by itself");
+  await key("ArrowUp"); await key("ArrowUp"); await key("ArrowUp"); await on("1080p"); await key("Enter"); await event("quality", (e) => e.quality === "hd1080"); await sleep(800);
+  await key("ArrowDown"); ok(await has("panel"), "keys not back"); ok((await page.textContent("[aria-label=Quality]")).includes("1080p"), "new label");
+});
+await test("Back leaves the quality list step by step, without a choice", async () => {
+  await press("Quality"); await sleep(700); await key("Escape"); await sleep(500); ok(await frame().evaluate(() => document.activeElement.textContent.startsWith("Speed")), "not in the main menu"); await key("Escape"); await sleep(600);
+  ok(await frame().evaluate(() => document.querySelector(".ytp-settings-menu").style.display === "none"), "menu stays"); await key("MediaPlayPause"); await until("pause", () => v("paused")); await key("MediaPlayPause"); ok(!events.some((e) => e.type === "left"), "left the video");
+});
+await test("without that menu the pointer is lent instead", async () => { send(video("changed", { hasNext: true })); await plays("changed"); await sleep(300); await press("Quality"); await sleep(2400); await key("Enter"); await until("click", async () => (await v("skipped")) === 1); await key("Escape"); await sleep(400); });
 await test("Next asks the app; the next video does not inherit the position", async () => {
   await key("MediaTrackNext"); await event("next"); events = []; send(video("second")); await plays("second"); await event("progress", (e) => e.id === "second"); await sleep(300);
-  const p = events.filter((e) => e.type === "progress"); ok(p.every((e) => e.id === "first" || e.position < 8), JSON.stringify(p));
+  const p = events.filter((e) => e.type === "progress"); ok(p.every((e) => e.id === "changed" || e.position < 8), JSON.stringify(p));
 });
 await test("a page that dies goes on with its video", async () => { send(video("second", { start: 50 })); await until("50 s", async () => (await v("t")) > 50); await page.reload(); await plays("second"); await until("position", async () => (await v("t")) > 49); });
 await test("the end is reported", async () => { events = []; send(video("short", { start: 118 })); await event("ended"); ok(events.some((e) => e.type === "progress" && e.ended), "no progress"); });

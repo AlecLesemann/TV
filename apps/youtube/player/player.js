@@ -11,7 +11,7 @@ const clock = (s) => {
 
 let player = null, ready = false, api = null;
 let video = null; // what the app asked for: {id, title, by, channel, start, live, hasNext, hasPrevious, captions}
-let captions = false, speed = 1, hideAt = 0, seekTo = null, seekTimer = 0, reported = 0, failTimer = 0, lent = false;
+let captions = false, speed = 1, hideAt = 0, seekTo = null, seekTimer = 0, reported = 0, failTimer = 0, lent = false, quality = "";
 
 // ---- YouTube's player ----
 
@@ -47,6 +47,7 @@ async function play(v, start = v.start || 0, { again = false, keep = false } = {
     events: {
       onReady: (e) => { if (video !== mine) return; ready = true; clearTimeout(failTimer); e.target.setPlaybackRate(speed); e.target.playVideo(); draw(); },
       onStateChange: (e) => video === mine && state(e.data),
+      onPlaybackQualityChange: (e) => { if (video !== mine) return; quality = e.data; post({ type: "quality", id: v.id, quality, screen: `${Math.round(innerWidth * devicePixelRatio)}x${Math.round(innerHeight * devicePixelRatio)}` }); draw(); },
       onError: (e) => video === mine && failed(e.data),
     },
   });
@@ -58,7 +59,7 @@ function stop() {
   sessionStorage.removeItem("video");
   lent = false; // the frame that had the pointer goes away
   if (player) { try { player.destroy(); } catch {} }
-  player = null; ready = false; seekTo = null;
+  player = null; ready = false; seekTo = null; quality = "";
   $("stage").replaceChildren();
 }
 function state(s) {
@@ -94,7 +95,9 @@ function skip(seconds) {
 // ---- Our controls ----
 
 const IDLE = 10000; // the panel leaves by itself after this long without a key, while the video plays
-const ICON = { play: "\ue3d0", pause: "\ue39e", cc: "\ue1a4", speed: "\ue628", next: "\ue5a6", back: "\ue5a4", pointer: "\ue7c8", user: "\ue4c2", info: "\ue2ce" };
+const ICON = { play: "\ue3d0", pause: "\ue39e", cc: "\ue1a4", speed: "\ue628", next: "\ue5a6", back: "\ue5a4", pointer: "\ue7c8", user: "\ue4c2", info: "\ue2ce", quality: "\uea8e" };
+// What YouTube calls its qualities. Its API only tells which one plays; choosing is left to the menu in its player.
+const QUALITY = { highres: "8K", hd2880: "5K", hd2160: "4K", hd1440: "1440p", hd1080: "1080p", hd720: "720p", large: "480p", medium: "360p", small: "240p", tiny: "144p" };
 // Left, middle and right.
 const BUTTONS = [
   { id: "channel", at: 0, icon: () => "user", label: () => (video && video.channel) || "", show: () => !!(video && video.channel), run: () => { const id = video.id; stop(); video = null; panel(false); post({ type: "channel", id }); } },
@@ -104,6 +107,7 @@ const BUTTONS = [
   { id: "next", at: 1, icon: () => "next", label: () => "", name: "Next", show: () => !!(video && video.hasNext), run: () => { report(); post({ type: "next" }); } },
   { id: "cc", at: 2, icon: () => "cc", label: () => (captions ? "On" : "Off"), name: "Captions", run: () => { captions = !captions; post({ type: "captions", on: captions }); play(video, at(), { keep: true }); } },
   { id: "speed", at: 2, icon: () => "speed", label: () => speed + "×", name: "Speed", show: () => !!(video && !video.live), run: () => { const all = [1, 1.25, 1.5, 2, 0.5, 0.75]; speed = all[(all.indexOf(speed) + 1) % all.length]; if (ready) player.setPlaybackRate(speed); } },
+  { id: "quality", at: 2, icon: () => "quality", label: () => QUALITY[quality] || "Auto", name: "Quality", run: menu },
   { id: "pointer", at: 2, icon: () => "pointer", label: () => "Pointer", run: pointer },
 ];
 for (const b of BUTTONS) {
@@ -191,6 +195,16 @@ function pointer() {
   window.postMessage({ tv: "pointer" }, location.origin);
 }
 
+// YouTube's own settings menu, at its list of qualities. own.js moves through it with the remote's keys.
+function menu() {
+  const frame = $("stage").querySelector("iframe");
+  if (!frame || !ready) return;
+  panel(false);
+  lent = true;
+  wake();
+  window.postMessage({ tv: "menu" }, location.origin);
+}
+
 function message(title, text, buttons) {
   document.body.classList.add("message");
   const [h, p, row] = $("message").children;
@@ -256,6 +270,7 @@ addEventListener("message", (e) => {
   if (e.data.tv === "wheel" && !lent && video && !document.body.classList.contains("message")) { wheel(e.data.down); }
   // The H.264 choice was made after this video's frame had loaded: load it again.
   if (e.data.tv === "codecs" && video && player) play(video, at() || video.start || 0);
+  if (e.data.tv === "nomenu") pointer(); // YouTube changed its menu: the pointer still reaches it
   if (e.data.tv === "returned") { lent = false; if (document.activeElement) document.activeElement.blur(); window.focus(); }
 });
 setInterval(() => {

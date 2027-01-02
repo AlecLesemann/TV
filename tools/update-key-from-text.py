@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The key that signs updates, as an OpenPGP key made from one secret text (TVOS_UPDATE_SECRET, 32 random bytes in base64).
-update-key.py secret FILE | public FILE. The same text always gives the same key, so the text is the only thing to keep."""
+update-key-from-text.py secret FILE | public FILE. The same text always gives the same key, so the text is the only thing to keep."""
 import base64, hashlib, os, struct, sys
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat

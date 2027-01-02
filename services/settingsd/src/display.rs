@@ -64,6 +64,15 @@ fn matching(want: Mode, modes: &[Mode]) -> Option<Mode> {
         .min_by_key(|m| m.refresh.abs_diff(want.refresh))
 }
 
+/// A virtual TV takes the size of the screen it is shown on, which vm-graphics got from the PC: the offered mode nearest
+/// to 60 Hz. True when the size is not offered and has to be set as a custom mode.
+fn hosted(vm: &str, modes: &[Mode]) -> Option<(Mode, bool)> {
+    let (w, h) = vm.lines().find_map(|l| l.strip_prefix("size="))?.split_once('x')?;
+    let want = Mode { width: w.parse().ok()?, height: h.parse().ok()?, refresh: 60_000 };
+    let offered = modes.iter().copied().filter(|m| m.width == want.width && m.height == want.height);
+    Some(offered.min_by_key(|m| m.refresh.abs_diff(60_000)).map_or((want, true), |m| (m, false)))
+}
+
 struct Output {
     name: String,
     raw: Value,
@@ -157,16 +166,18 @@ impl Display {
             return;
         }
         let Ok(list) = outputs().await else { return };
+        let vm = std::fs::read_to_string("/run/tvos-vm").unwrap_or_default();
         let stored = parse(&self.ctx.get_str("display.preferred_mode"));
         for o in list {
             let Some(current) = o.current else { continue };
             // The kernel lists the screen's preferred mode first.
             let native = o.modes.first().copied().unwrap_or(current);
-            let want = stored.and_then(|m| matching(m, &o.modes)).unwrap_or_else(|| automatic(native, &o.modes));
+            // An output with no mode list (virtual machines) only takes custom modes.
+            let (want, custom) = stored.and_then(|m| matching(m, &o.modes)).map(|m| (m, o.modes.is_empty()))
+                .or_else(|| hosted(&vm, &o.modes)).unwrap_or_else(|| (automatic(native, &o.modes), o.modes.is_empty()));
             let scale_now = o.raw["scale"].as_f64().unwrap_or(0.0);
             if want != current || (scale_now - scale(want)).abs() > 0.01 {
-                // An output with no mode list (virtual machines) only takes custom modes.
-                if let Err(e) = apply(&o.name, want, o.modes.is_empty()).await {
+                if let Err(e) = apply(&o.name, want, custom).await {
                     eprintln!("{}: {e}", o.name);
                 }
             }

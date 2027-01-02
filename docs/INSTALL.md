@@ -97,5 +97,5 @@ is `image/update-key.gpg`.
    the Releases page as a draft.
 2. Open the draft and press "Publish release". TVs find it from then on, in Settings or by themselves.
 
-The key is made from one secret text of 32 random bytes in base64: the repository secret `TVOS_UPDATE_SECRET`. Keep a copy
+The repository secret `TVOS_UPDATE_SECRET` holds the key: an exported OpenPGP private key, or 32 random bytes in base64. Keep a copy
 somewhere safe. Without it, TVs need one installation from a disc image with a new key.

@@ -33,7 +33,7 @@ Run with `tools/tv vm-test system|install|release|update DIR|fallback` in QEMU w
 | Try without installing | Tested in QEMU: the home screen and the YouTube app open |
 | VirtualBox on Windows (`vm/Install-TV.cmd`) | The script's steps were checked against stand-ins, and its VirtualBox commands with VirtualBox 7.0 on Linux. Connecting the disk to a running machine and the bridged network not tested |
 | Installing over Windows or an earlier installation | Not tested |
-| Updates from the internet | GitHub builds, signs and drafts them (`.github/workflows/release.yml`); no version has been published yet. TVs up to 0.2.1 have an older key and need one installation of a later version |
+| Updates from the internet | GitHub builds, signs and drafts them (`.github/workflows/release.yml`). No version has been published yet, so TVs have not used it |
 | Graphics card in VirtualBox, and the screen's size (`vm-graphics`) | New in 0.2.2, not tried in VirtualBox yet |
 | `vm/windows/SmartTV.ps1`: screen, remote, start with Windows | Not run on Windows yet |
 

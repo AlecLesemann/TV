@@ -1,0 +1,15 @@
+#!/bin/bash
+# The key that signs updates, from TVOS_UPDATE_SECRET: an exported OpenPGP private key, or 32 random bytes in base64.
+#   secret FILE   write the private key; public FILE   print its public half; check FILE   does it fit image/update-key.gpg?
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd); g=$(mktemp -d); trap 'gpgconf --homedir "$g" --kill all; rm -rf "${g:?}"' EXIT
+case $1 in
+  secret) umask 077
+    if [[ $TVOS_UPDATE_SECRET == *"PGP PRIVATE KEY"* ]]; then printf '%s\n' "$TVOS_UPDATE_SECRET" > "$2"
+    elif [ "$(base64 -di <<<"$TVOS_UPDATE_SECRET" 2>/dev/null | wc -c)" = 32 ]; then /usr/bin/python3 "$here/update-key-from-text.py" secret "$2"
+    else base64 -di <<<"$TVOS_UPDATE_SECRET" > "$2"; fi ;;
+  public) gpg --homedir "$g" --batch --quiet --import "$2"; gpg --homedir "$g" --export ;;
+  check) gpg --homedir "$g" --batch --quiet --import "$2"; echo test > "$g/t"
+    gpg --homedir "$g" --batch --quiet --output "$g/t.sig" --detach-sign "$g/t"
+    gpgv --quiet --keyring "${3:-$here/../image/update-key.gpg}" "$g/t.sig" "$g/t" ;;
+esac

@@ -22,10 +22,11 @@ jobs:
           sudo apt-get update -qq; sudo apt-get install -y -qq mmdebstrap ubuntu-keyring gpg python3-cryptography >/dev/null
           v=$(cat image/version); echo "VERSION=$v" >> "$GITHUB_ENV"
           if [ -z "$TVOS_UPDATE_SECRET" ]; then echo "::warning::The secret TVOS_UPDATE_SECRET is not set, so this run only builds."; exit 0; fi
-          /usr/bin/python3 tools/update-key.py public "$RUNNER_TEMP/public"
-          if ! cmp -s "$RUNNER_TEMP/public" image/update-key.gpg; then
-            echo "::error::The TV's built-in key is a different one. Put this in image/update-key.gpg (base64): $(base64 -w0 "$RUNNER_TEMP/public")"; exit 1
+          tools/update-key secret "$RUNNER_TEMP/key"
+          if ! tools/update-key check "$RUNNER_TEMP/key"; then
+            echo "::error::TVs have a different key. To switch to this one, put this in image/update-key.gpg (base64): $(tools/update-key public "$RUNNER_TEMP/key" | base64 -w0)"; exit 1
           fi
+          rm -f "$RUNNER_TEMP/key"
           if [ "$(gh release view "v$v" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then echo "::error::Version $v is published already. Raise image/version."; exit 1; fi
           echo "SIGN=yes" >> "$GITHUB_ENV"
       - name: Build
@@ -38,7 +39,7 @@ jobs:
           TVOS_UPDATE_SECRET: ${{ secrets.TVOS_UPDATE_SECRET }}
         run: |
           sudo chown -R "$USER" out
-          /usr/bin/python3 tools/update-key.py secret "$RUNNER_TEMP/key"
+          tools/update-key secret "$RUNNER_TEMP/key"
           TVOS_SIGNING_KEY=$RUNNER_TEMP/key tools/tv release; rm -f "$RUNNER_TEMP/key"
           gpgv --keyring "$PWD/image/update-key.gpg" out/release/SHA256SUMS.gpg out/release/SHA256SUMS
       - name: Draft the release

@@ -1,6 +1,7 @@
 # SmartTV OS in VirtualBox on Windows: opens the TV by itself on one screen, with its remote. Run through SmartTV.cmd.
 #   setup    copy the TV's disk to a backup, give the TV more of this PC, choose screen and remote, start with Windows
-#   start    open the TV on the chosen screen; waits while that screen is not connected
+#   start    open the TV on the chosen screen; waits while that screen is not connected. Stays running while the TV is on,
+#            to keep the mouse and Windows' own windows off that screen. Its icon near the clock pauses or ends that.
 #   choose   choose screen and remote again
 #   auto-on, auto-off   start with Windows, or not
 # Everything lives in %LOCALAPPDATA%\SmartTV. Needs no administrator rights, and changes nothing in Windows but one
@@ -29,16 +30,96 @@ function Get-Info($key) { VBox showvminfo $tv --machinereadable; foreach ($l in 
 function Initialize-Windows {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     if ('TvWin' -as [type]) { return }
-    Add-Type @'
-using System; using System.Runtime.InteropServices;
+    Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing @'
+using System; using System.Runtime.InteropServices; using System.Text; using System.Drawing; using System.Windows.Forms; using System.Diagnostics;
 public static class TvWin {
   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct DD { public int cb; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Text; public int Flags; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Id; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Key; }
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplayDevices(string dev, uint i, ref DD d, uint flags);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-  // The screen plugged into \\.\DISPLAYn, as a name that stays the same: \\?\DISPLAY#ACI27F3#5&...
+  // The screen plugged into \\.\DISPLAYn: \\?\DISPLAY#TSB2017#7&...
+  // The model, TSB2017: the rest of the name changes when other screens are plugged in.
+  public static string Model(string display) { var p = Monitor(display).Split('#'); return p.Length > 1 ? p[1] : display; }
   public static string Monitor(string display) { var d = new DD(); d.cb = Marshal.SizeOf(d); return EnumDisplayDevices(display, 0, ref d, 1) ? d.Id : ""; }
+}
+
+// While the TV is on: the mouse can't enter its screen, other windows that land there go back to the main screen, and the
+// TV's own window stays out of the taskbar and Alt+Tab. All of it ends with this process.
+public static class TvGuard {
+  delegate IntPtr Hook(int code, IntPtr w, IntPtr l);
+  delegate bool Each(IntPtr h, IntPtr l);
+  [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+  [DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int id, Hook f, IntPtr mod, uint thread);
+  [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Each f, IntPtr l);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int ht, uint flags);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int how);
+  [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetLong(IntPtr h, int i);
+  [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetLong(IntPtr h, int i, IntPtr v);
+
+  static string model, title; static Rectangle screen; static bool present, paused; static IntPtr hook, tv; static Hook keep; static Process vm; static NotifyIcon icon;
+
+  static Screen Find() { foreach (Screen s in Screen.AllScreens) if (TvWin.Model(s.DeviceName) == model) return s; return null; }
+  static IntPtr OnMouse(int code, IntPtr w, IntPtr l) {
+    // A move onto the TV is dropped, so the pointer stops at the edge.
+    if (code >= 0 && (int)w == 0x200 && present && !paused && screen.Contains(Marshal.ReadInt32(l), Marshal.ReadInt32(l, 4))) return (IntPtr)1;
+    return CallNextHookEx(hook, code, w, l);
+  }
+  static string ClassOf(IntPtr h) { var b = new StringBuilder(128); GetClassName(h, b, 128); return b.ToString(); }
+  static void Look() {
+    Screen s = Find(); bool was = present; present = s != null; if (present) screen = s.Bounds;
+    tv = IntPtr.Zero; Rectangle main = Screen.PrimaryScreen.WorkingArea;
+    bool mainIsTv = present && Screen.PrimaryScreen.Bounds == screen;
+    EnumWindows(delegate(IntPtr h, IntPtr l) {
+      uint pid; GetWindowThreadProcessId(h, out pid); RECT r; GetWindowRect(h, out r);
+      if (pid == vm.Id) {
+        var t = new StringBuilder(256); GetWindowText(h, t, 256);
+        if (t.ToString().StartsWith(title) && r.R - r.L > 300) tv = h;
+        return true;
+      }
+      if (paused || !present || mainIsTv || !IsWindowVisible(h) || IsIconic(h) || r.R - r.L < 40 || r.B - r.T < 20) return true;
+      if (!screen.Contains((r.L + r.R) / 2, (r.T + r.B) / 2)) return true;
+      string c = ClassOf(h);
+      if (c == "Progman" || c == "WorkerW" || c.StartsWith("Shell_") || c == "Windows.UI.Core.CoreWindow") return true;
+      bool max = IsZoomed(h); if (max) ShowWindow(h, 4);
+      GetWindowRect(h, out r);
+      int x = main.X + Math.Max(0, Math.Min(r.L - screen.X, main.Width - (r.R - r.L))), y = main.Y + Math.Max(0, Math.Min(r.T - screen.Y, main.Height - (r.B - r.T)));
+      SetWindowPos(h, IntPtr.Zero, x, y, 0, 0, 0x15);
+      if (max) ShowWindow(h, 3);
+      return true;
+    }, IntPtr.Zero);
+    if (tv == IntPtr.Zero) return;
+    // With the TV unplugged or off, Windows would move its picture to the main screen: hide it until the screen is back.
+    if (!present) { if (IsWindowVisible(tv)) ShowWindow(tv, 0); return; }
+    long ex = (long)GetLong(tv, -20), want = paused ? (ex & ~0x8000080L) : (ex & ~0x40000L) | 0x8000080L;     // tool window, never active
+    if (ex != want) { ShowWindow(tv, 0); SetLong(tv, -20, (IntPtr)want); ShowWindow(tv, 4); }
+    else if (!IsWindowVisible(tv)) ShowWindow(tv, 4);
+    RECT at; GetWindowRect(tv, out at);
+    if (at.L != screen.X || at.T != screen.Y || at.R - at.L != screen.Width || at.B - at.T != screen.Height) SetWindowPos(tv, IntPtr.Zero, screen.X, screen.Y, screen.Width, screen.Height, 0x14);
+  }
+  public static void Run(string screenModel, string machine, int pid, string script) {
+    model = screenModel; title = machine; vm = Process.GetProcessById(pid);
+    icon = new NotifyIcon(); icon.Icon = SystemIcons.Application; icon.Text = machine; icon.Visible = true;
+    var m = new ContextMenuStrip();
+    var p = new ToolStripMenuItem("Let me use the TV screen in Windows"); p.CheckOnClick = true; p.Click += delegate { paused = p.Checked; }; m.Items.Add(p);
+    m.Items.Add("Choose screen and remote").Click += delegate { Process.Start("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\" choose"); };
+    m.Items.Add("Turn the TV off").Click += delegate { Process.Start("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\" stop"); };
+    icon.ContextMenuStrip = m;
+    keep = OnMouse; hook = SetWindowsHookEx(14, keep, GetModuleHandle(null), 0);
+    var t = new Timer(); t.Interval = 400; t.Tick += delegate { if (vm.HasExited) { t.Stop(); Application.Exit(); } else try { Look(); } catch { } }; t.Start();
+    Application.Run();
+    UnhookWindowsHookEx(hook); icon.Visible = false; icon.Dispose();
+  }
 }
 '@
     [void][TvWin]::SetProcessDPIAware()
@@ -52,7 +133,7 @@ function Get-Displays {
         $id = [TvWin]::Monitor($s.DeviceName)
         $key = (($id -replace '^\\\\\?\\', '' -replace '#\{.*$', '') -replace '#', '\').ToUpper()
         $name = if ($names[$key]) { $names[$key] } else { $s.DeviceName.TrimStart('\', '.') }
-        [pscustomobject]@{ Id = $id; Index = $i++; Bounds = $s.Bounds; Text = "$name, $($s.Bounds.Width) x $($s.Bounds.Height)$(if ($s.Primary) { ', main screen' })" }
+        [pscustomobject]@{ Id = [TvWin]::Model($s.DeviceName); Index = $i++; Bounds = $s.Bounds; Text = "$name, $($s.Bounds.Width) x $($s.Bounds.Height)$(if ($s.Primary) { ', main screen' })" }
     }
 }
 
@@ -129,7 +210,6 @@ function Set-Power {
 
 function Start-TV {
     Initialize-Windows
-    if ((Get-Info 'VMState') -eq 'running') { Say 'The TV is already on.'; return }
     $s = Get-Settings
     if (-not $s.display) { Select-Display $s }
     if (-not $s.remote) { Select-Remote $s }
@@ -139,6 +219,7 @@ function Start-TV {
         $target = Get-Displays | Where-Object { $_.Id -eq $s.display } | Select-Object -First 1
         if (-not $target) { if (-not $told) { Say "Waiting for $($s.displayName)"; $told = $true }; Start-Sleep -Seconds 5 }
     }
+    if ((Get-Info 'VMState') -eq 'running') { Say 'The TV is on already.'; Watch-TV $s; return }
     if ((Get-Info 'VMState') -ne 'saved') {
         Set-Remote $s.remote
         # The TV draws in the screen's size. On a 4K screen it draws in half of it, and VirtualBox enlarges that.
@@ -159,6 +240,18 @@ function Start-TV {
     VBoxOrStop 'the TV did not start.' startvm $tv --type gui
     for ($i = 0; $i -lt 12; $i++) { Start-Sleep -Milliseconds 500; if ($before -ne [IntPtr]::Zero) { [void][TvWin]::SetForegroundWindow($before) } }    # typing stays with Windows
     Say "The TV is on, at $($target.Text). Remote: $($s.remoteName)"
+    Watch-TV $s
+}
+
+# Keeps Windows off the TV's screen until the TV is turned off. Only one at a time.
+function Watch-TV($s) {
+    $lock = New-Object Threading.Mutex($false, 'SmartTV-watch')
+    try { if (-not $lock.WaitOne(0)) { return } } catch [Threading.AbandonedMutexException] { }
+    $p = Get-CimInstance Win32_Process -Filter "Name='VirtualBoxVM.exe'" | Where-Object { $_.CommandLine -like "*$tv*" } | Sort-Object WorkingSetSize | Select-Object -Last 1
+    if (-not $p) { Say 'The TV runs, but its window was not found.'; return }
+    Write-Host 'The TV screen is kept free while the TV is on. Use the icon near the clock to change that. You can minimize this window.'
+    [TvGuard]::Run($s.display, $tv, $p.ProcessId, (Join-Path $base 'SmartTV.ps1'))
+    Say 'The TV is off. Everything is back to normal.'
 }
 
 function Set-Autostart($on) {
@@ -210,6 +303,7 @@ try {
         'setup' { Invoke-Setup }
         'start' { Start-TV }
         'choose' { Initialize-Windows; $s = Get-Settings; Select-Display $s; Select-Remote $s; Say 'This counts from the next start of the TV.' }
+        'stop' { VBox controlvm $tv acpipowerbutton }
         'auto-on' { Set-Autostart $true }
         'auto-off' { Set-Autostart $false }
     }

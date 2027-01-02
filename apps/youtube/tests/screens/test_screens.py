@@ -42,6 +42,19 @@ t.wait(lambda: "TubeCard" in focus(), "home", 10); t.shot("yt-4-home", 1.5)
 t.keys("down right right"); t.shot("yt-5-home-row"); first = focus()
 t.keys("menu"); expect("Play"); t.shot("yt-6-menu"); t.keys("back"); expect(first.split("|")[1][:12])
 t.keys("ok"); assert launched() == ("youtube-player", {}), "player"; time.sleep(.3)
+# As the player page: read the commands, ask for what is below the video, open one of those, then go to the channel.
+page = urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:47800/commands", headers={"Host": "player.localhost:47800", "Sec-Fetch-Site": "same-origin"}), timeout=10)
+def command(kind):
+    for line in page:
+        if line.startswith(b"data: "):
+            c = json.loads(line[6:]); assert c["type"] == kind, c; return c
+video = command("play")["video"]; event(type="more", id=video["id"]); more = command("more")
+assert more["id"] == video["id"] and [r["title"] for r in more["rows"]] == ["Up next", "More from " + video["channel"]] and all(i["title"] and i["image"] for r in more["rows"] for i in r["items"]), more
+event(type="open", id=video["id"], row=1, index=2); chosen = command("play")["video"]
+assert chosen["title"] == more["rows"][1]["items"][2]["title"] and chosen["hasPrevious"], chosen
+event(type="channel", id=chosen["id"]); assert launched() == ("youtube", {}), "return to the channel"
+t.wait(lambda: "TubeCard" in focus() and "ago" in focus() and focus().split("|")[1][:12] != first.split("|")[1][:12], "the channel's videos"); t.shot("yt-14-channel-from-player"); t.keys("back"); expect(first.split("|")[1][:12])
+page.close(); t.keys("ok"); assert launched() == ("youtube-player", {}), "player again"; time.sleep(.3)
 event(type="left"); assert launched() == ("youtube", {}), "return"; time.sleep(.3)
 expect(first.split("|")[1][:12])
 t.keys("left left left"); expect("Home"); t.shot("yt-7-rail"); t.keys("down ok"); t.wait(lambda: "TubeCard" in focus(), "subscriptions"); t.shot("yt-8-subscriptions", 1.5)

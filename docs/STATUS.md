@@ -61,6 +61,12 @@ settings service, using Chrome for Testing 159. No GPU, sound, AppArmor or real 
 | Automatic updates | Code only |
 | Any streaming service signed in | Not tested |
 
+## Netflix, Prime Video, Apple TV and Disney+ (apps/stream)
+
+Native browsing with titles from TVmaze (and TMDB with the viewer's key); playing in the service's web player. Run with the tests in
+`apps/stream/tests`, against stand-ins only. Not tested: TVmaze, TMDB and the four sites themselves, a subscription, and removing and
+adding a native app again (new in appd) on a real image. Sign-ins made in the earlier website apps move to the `-web` apps when appd starts.
+
 ## YouTube app (apps/youtube)
 
 Run with the tests in `apps/youtube/tests`. YouTube and Google are stand-ins everywhere: their sites could not be reached.

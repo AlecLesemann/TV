@@ -1,0 +1,17 @@
+{
+  "kind": "web",
+  "category": "video",
+  "keymap": "web",
+  "preinstalled": true,
+  "removable": false,
+  "hidden": true,
+  "id": "primevideo-web",
+  "name": "Prime Video",
+  "url": "https://www.primevideo.com/",
+  "description": "The website of Prime Video, where its titles play. Opened by the app Prime Video only.",
+  "drm": "widevine",
+  "subscription": true,
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "color": "#1a98ff"
+}

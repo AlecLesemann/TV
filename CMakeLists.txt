@@ -13,7 +13,7 @@ set(TVOS_LIBEXEC libexec/tvos)
 set(TVOS_DATA share/tvos)
 
 # Each area adds a CMakeLists.txt in its own directory; ui must come first.
-foreach(dir ui shell apps/settings apps/player apps/media apps/youtube installer)
+foreach(dir ui shell apps/settings apps/player apps/media apps/youtube apps/stream installer)
   if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${dir}/CMakeLists.txt)
     add_subdirectory(${dir})
   endif()

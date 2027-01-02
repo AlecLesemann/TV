@@ -190,6 +190,8 @@
 
   const mark = (el) => el.href || el.id || el.getAttribute("aria-label") || el.textContent.trim().slice(0, 80);
 
+  const saysPlay = (el) => TVRules.playWords.test((el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 80));
+
   // While a page is still building up, move from its logo or menu to the content, or to where the user was before.
   function settle() {
     if (Date.now() > settleUntil || openDialog()) return;
@@ -198,7 +200,9 @@
     const find = (selector) => selector && !current?.matches(selector) && all.find((c) => c.el.matches(selector) && c.rect.top < innerHeight);
     // The same link may also be in a menu, which often appears first: wait for the one that was used.
     const same = before ? all.filter((c) => mark(c.el) === before.mark && c.el.matches(rules.start) === before.content) : [];
-    const target = same[G.nearest(before?.x, before?.y, same.map((c) => c.rect))] || find(rules.start) || (!current?.matches(rules.start) && find(rules.fallback));
+    const play = rules.play && !before && !(current && current.isConnected && saysPlay(current)) && all.find((c) => saysPlay(c.el) && c.rect.top < innerHeight);
+    if (rules.play && !before && !play && current && current.isConnected && saysPlay(current)) return;
+    const target = same[G.nearest(before?.x, before?.y, same.map((c) => c.rect))] || play || find(rules.start) || (!current?.matches(rules.start) && find(rules.fallback));
     if (target && target.el !== current) setFocus(target.el);
     if (same.length) settleUntil = 0;
   }

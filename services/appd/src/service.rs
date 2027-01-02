@@ -46,7 +46,7 @@ impl Inner {
     fn app(&self, id: &str) -> Result<Manifest> { self.apps.get(id).cloned().ok_or_else(|| Error::NotFound(format!("no app called {id}"))) }
     fn installed(&self, m: &Manifest) -> bool {
         match m.kind {
-            Kind::Native => true,
+            Kind::Native => !self.saved.removed.contains(&m.id),
             Kind::Web => self.saved.installed.contains(&m.id) || (m.preinstalled && !self.saved.removed.contains(&m.id)),
             Kind::Flatpak => self.flatpaks.contains(&m.flatpak_ref),
             Kind::Runtime => install::chrome_version().is_some(),
@@ -112,6 +112,8 @@ impl Apps {
             profile: "default".into(),
             ..Default::default()
         };
+        // Before 0.3 these were websites themselves: their sign-ins move to the web app beside them.
+        for m in inner.apps.values().filter(|m| !m.companion.is_empty()) { install::move_browser(&profiles_dir(), &m.id, &m.companion); }
         inner.flatpaks = install::flatpak_installed().await.into_iter().collect();
         // Apps keep running when appd restarts, so pick them up again.
         for id in units.running().await? {
@@ -447,10 +449,11 @@ impl Apps {
 
     fn start_install(&self, id: &str) -> Result<()> {
         let m = self.lock().app(id)?;
-        if m.kind == Kind::Native { return Err(Error::NotSupported(format!("{} is part of the system", m.name))); }
+        if m.kind == Kind::Native && !m.removable { return Err(Error::NotSupported(format!("{} is part of the system", m.name))); }
         self.job(id, "Starting", |me, m| async move {
             match m.kind {
-                Kind::Web => {
+                // A native app stays in the system when it is removed, and only has to come back into view.
+                Kind::Web | Kind::Native => {
                     let mut i = me.lock();
                     i.saved.removed.remove(&m.id);
                     if !m.preinstalled { i.saved.installed.insert(m.id.clone()); }
@@ -482,7 +485,7 @@ impl Apps {
 
     fn start_uninstall(&self, id: &str) -> Result<()> {
         let m = self.lock().app(id)?;
-        if m.kind == Kind::Native || !m.removable { return Err(Error::NotSupported(format!("{} cannot be removed", m.name))); }
+        if !m.removable { return Err(Error::NotSupported(format!("{} cannot be removed", m.name))); }
         self.job(id, "Removing", |me, m| async move {
             if m.kind == Kind::Runtime {
                 let web: Vec<String> = { let i = me.lock(); i.running.keys().filter(|id| i.apps.get(*id).is_some_and(|m| m.kind == Kind::Web)).cloned().collect() };
@@ -494,6 +497,10 @@ impl Apps {
                 return Ok("Removed");
             }
             me.stop_and_wait(&m.id).await?;
+            if !m.companion.is_empty() {
+                me.stop_and_wait(&m.companion).await?;
+                install::remove_data(&profiles_dir(), &m.companion)?; // the sign-in
+            }
             if m.kind == Kind::Flatpak {
                 install::flatpak_remove(&m.flatpak_ref).await?;
                 me.refresh_flatpaks().await;

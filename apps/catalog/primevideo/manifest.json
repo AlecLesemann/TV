@@ -1,17 +1,21 @@
 {
-  "kind": "web",
+  "kind": "native",
+  "exec": [
+    "/usr/libexec/tvos/tvos-stream",
+    "primevideo"
+  ],
+  "companion": "primevideo-web",
   "category": "video",
-  "keymap": "web",
+  "keymap": "native",
   "preinstalled": true,
   "id": "primevideo",
   "name": "Prime Video",
-  "url": "https://www.primevideo.com/",
   "description": "Amazon Originals, films, series and channels.",
-  "drm": "widevine",
   "subscription": true,
   "limitations": [
-    "Requires an Amazon Prime or Prime Video subscription.",
+    "Watching requires Amazon Prime or Prime Video.",
     "Standard definition on this device: Amazon limits quality on Linux.",
+    "Series are listed from TVmaze. Films need a free TMDB key.",
     "Not yet tested with a subscription on this TV."
   ],
   "search_url": "https://www.primevideo.com/search?phrase={query}",

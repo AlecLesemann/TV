@@ -10,7 +10,7 @@ const clock = (s) => {
 };
 
 let player = null, ready = false, api = null;
-let video = null; // what the app asked for: {id, title, by, start, live, hasNext, captions}
+let video = null; // what the app asked for: {id, title, by, channel, start, live, hasNext, hasPrevious, captions}
 let captions = false, speed = 1, hideAt = 0, seekTo = null, seekTimer = 0, reported = 0, failTimer = 0, lent = false;
 
 // ---- YouTube's player ----
@@ -26,14 +26,14 @@ function loadApi() {
 }
 
 // A new player for every video: captions can only be chosen when it is made.
-async function play(v, start = v.start || 0, again = false) {
+async function play(v, start = v.start || 0, { again = false, keep = false } = {}) {
   stop(); // first: it reports how far the previous video got
   const mine = (video = v);
   if (!again) remember(start); // a video that crashes the page at once is not tried for ever
   document.body.classList.remove("message");
   $("title").textContent = v.title || "";
   $("by").textContent = v.by || "";
-  panel(false);
+  if (!keep) { panel(false); more(null); }
   draw();
   clearTimeout(failTimer);
   failTimer = setTimeout(() => video === mine && !ready && failed("offline"), 25000);
@@ -43,7 +43,7 @@ async function play(v, start = v.start || 0, again = false) {
   $("stage").replaceChildren(place);
   player = new YT.Player(place, {
     videoId: v.id, width: "100%", height: "100%",
-    playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1, iv_load_policy: 3, start: Math.floor(start), origin: location.origin, ...(captions ? { cc_load_policy: 1 } : {}) },
+    playerVars: { autoplay: 1, controls: 1, disablekb: 1, fs: 0, rel: 0, playsinline: 1, iv_load_policy: 3, start: Math.floor(start), origin: location.origin, ...(captions ? { cc_load_policy: 1 } : {}) },
     events: {
       onReady: (e) => { if (video !== mine) return; ready = true; clearTimeout(failTimer); e.target.setPlaybackRate(speed); e.target.playVideo(); draw(); },
       onStateChange: (e) => video === mine && state(e.data),
@@ -64,7 +64,7 @@ function stop() {
 function state(s) {
   if (s === YT.PlayerState.ENDED) { report(true); post({ type: "ended" }); }
   if (s === YT.PlayerState.PAUSED) report();
-  if (s === YT.PlayerState.PLAYING && document.body.classList.contains("panel")) hideAt = Date.now() + 5000;
+  if (s === YT.PlayerState.PLAYING) hideAt = Date.now() + IDLE;
   draw();
 }
 const playing = () => ready && [YT.PlayerState.PLAYING, YT.PlayerState.BUFFERING].includes(player.getPlayerState());
@@ -77,7 +77,9 @@ function report(ended = false) {
   post({ type: "progress", id: video.id, position: ended ? 0 : at(), duration: length(), ended });
 }
 const remember = (start) => sessionStorage.setItem("video", JSON.stringify({ ...video, start, captions }));
-function toggle() { if (ready) playing() ? player.pauseVideo() : player.playVideo(); }
+// The bar over the video is YouTube's own. It shows itself when a mouse moves, which own.js imitates.
+const wake = () => window.postMessage({ tv: "wake" }, location.origin);
+function toggle() { if (ready) { playing() ? player.pauseVideo() : player.playVideo(); wake(); } }
 
 // Several presses become one jump.
 function skip(seconds) {
@@ -85,31 +87,82 @@ function skip(seconds) {
   seekTo = Math.min(Math.max(0, length() - 1), Math.max(0, (seekTo ?? at()) + seconds));
   clearTimeout(seekTimer);
   seekTimer = setTimeout(() => { if (ready) player.seekTo(seekTo, true); setTimeout(() => { seekTo = null; }, 600); }, 350);
-  panel(true);
+  wake();
   draw();
 }
 
 // ---- Our controls ----
 
-const ICON = { play: "\ue3d0", pause: "\ue39e", cc: "\ue1a4", speed: "\ue628", next: "\ue5a6", back: "\ue5a4", rewind: "\ue6a8", forward: "\ue6a6", pointer: "\ue7c8" };
+const IDLE = 10000; // the panel leaves by itself after this long without a key, while the video plays
+const ICON = { play: "\ue3d0", pause: "\ue39e", cc: "\ue1a4", speed: "\ue628", next: "\ue5a6", back: "\ue5a4", pointer: "\ue7c8", user: "\ue4c2", info: "\ue2ce" };
+// Left, middle and right.
 const BUTTONS = [
-  { id: "play", icon: () => (playing() ? "pause" : "play"), label: () => (playing() ? "Pause" : "Play"), run: toggle },
-  { id: "rewind", icon: () => "rewind", label: () => "10 s", run: () => skip(-10) },
-  { id: "forward", icon: () => "forward", label: () => "10 s", run: () => skip(10) },
-  { id: "restart", icon: () => "back", label: () => "From the start", run: () => { if (ready) { player.seekTo(0, true); player.playVideo(); } } },
-  { id: "next", icon: () => "next", label: () => "Next", show: () => video && video.hasNext, run: () => { report(); post({ type: "next" }); } },
-  { id: "cc", icon: () => "cc", label: () => (captions ? "Captions on" : "Captions off"), run: () => { captions = !captions; post({ type: "captions", on: captions }); const t = at(); play(video, t).then(() => { panel(true); focus("cc"); }); } },
-  { id: "speed", icon: () => "speed", label: () => speed + "×", show: () => video && !video.live, run: () => { const all = [1, 1.25, 1.5, 2, 0.5, 0.75]; speed = all[(all.indexOf(speed) + 1) % all.length]; if (ready) player.setPlaybackRate(speed); } },
-  { id: "pointer", icon: () => "pointer", label: () => "Pointer", run: pointer },
+  { id: "channel", at: 0, icon: () => "user", label: () => (video && video.channel) || "", show: () => !!(video && video.channel), run: () => { const id = video.id; stop(); video = null; panel(false); post({ type: "channel", id }); } },
+  { id: "about", at: 0, icon: () => "info", label: () => "Description", run: () => about(!document.body.classList.contains("about")) },
+  { id: "previous", at: 1, icon: () => "back", label: () => "", name: "Previous", run: () => previous() },
+  { id: "play", at: 1, icon: () => (playing() ? "pause" : "play"), label: () => (playing() ? "Pause" : "Play"), run: toggle },
+  { id: "next", at: 1, icon: () => "next", label: () => "", name: "Next", show: () => !!(video && video.hasNext), run: () => { report(); post({ type: "next" }); } },
+  { id: "cc", at: 2, icon: () => "cc", label: () => (captions ? "On" : "Off"), name: "Captions", run: () => { captions = !captions; post({ type: "captions", on: captions }); play(video, at(), { keep: true }); } },
+  { id: "speed", at: 2, icon: () => "speed", label: () => speed + "×", name: "Speed", show: () => !!(video && !video.live), run: () => { const all = [1, 1.25, 1.5, 2, 0.5, 0.75]; speed = all[(all.indexOf(speed) + 1) % all.length]; if (ready) player.setPlaybackRate(speed); } },
+  { id: "pointer", at: 2, icon: () => "pointer", label: () => "Pointer", run: pointer },
 ];
 for (const b of BUTTONS) {
   const el = (b.el = document.createElement("button"));
+  if (b.name) el.setAttribute("aria-label", b.name);
   el.append(document.createElement("i"), document.createElement("span"));
   el.onclick = () => { b.run(); draw(); };
-  el.onmousemove = () => el.focus();
-  $("buttons").append(el);
+  el.onmousemove = () => go(el);
+  $("buttons").children[b.at].append(el);
 }
-const focus = (id) => BUTTONS.find((b) => b.id === id).el.focus();
+function previous() {
+  if (!ready) return;
+  if (video.hasPrevious && at() < 5) { report(); post({ type: "previous" }); } else { player.seekTo(0, true); player.playVideo(); }
+}
+
+// Below the buttons: rows of videos, or the description in their place. The app sends them when the panel first opens.
+let level = 0, asked = null; // level 0 is the buttons, 1 the first row
+const line = (n) => [...(n ? $("rows").children[n - 1].querySelectorAll("button") : document.querySelectorAll("#buttons button:not([hidden])"))];
+function go(el) {
+  const row = el.closest(".row");
+  level = row ? [...$("rows").children].indexOf(row) + 1 : 0;
+  el.focus({ preventScroll: true });
+  $("rows").style.transform = `translateY(calc(${-262 * Math.max(0, level - 1)} * var(--u)))`;
+  if (row) el.parentNode.scrollTo({ left: el.offsetLeft - el.parentNode.clientWidth * 0.3, behavior: "smooth" });
+}
+function step(down, far) {
+  hideAt = Date.now() + IDLE;
+  if (!document.body.classList.contains("panel")) return void (down && panel(true));
+  if (document.body.classList.contains("about")) return void $("about").scrollBy(0, (down ? 1 : -1) * innerHeight * far);
+  if (!down && !level) return void panel(false);
+  const n = Math.min($("rows").children.length, level + (down ? 1 : -1));
+  if (n !== level) n ? go($("rows").children[n - 1].last || line(n)[0]) : focus("play");
+}
+function about(on) {
+  document.body.classList.toggle("about", on);
+  $("about").scrollTop = 0;
+  if (on) focus("about");
+}
+function more(m) {
+  if (!m) { asked = null; level = 0; about(false); }
+  $("about").textContent = m ? m.description || "This video has no description." : "";
+  $("rows").style.transform = "";
+  $("rows").replaceChildren(...((m && m.rows) || []).map((r, row) => {
+    const el = document.createElement("div"), h = document.createElement("h2"), list = document.createElement("div");
+    el.className = "row"; h.textContent = r.title;
+    list.append(...r.items.map((v, index) => {
+      const b = document.createElement("button"), img = new Image(), t = document.createElement("span"), len = document.createElement("b");
+      b.className = "card"; img.alt = ""; img.loading = "lazy"; img.src = v.image; t.textContent = v.title; len.textContent = v.length; len.hidden = !v.length;
+      b.append(img, t, len);
+      b.onclick = () => { report(); post({ type: "open", id: video.id, row, index }); };
+      b.onfocus = () => { el.last = b; };
+      b.onmousemove = () => { if (document.activeElement !== b) { b.focus({ preventScroll: true }); level = row + 1; } };
+      return b;
+    }));
+    el.append(h, list);
+    return el;
+  }));
+}
+const focus = (id) => go(BUTTONS.find((b) => b.id === id).el);
 function draw() {
   for (const b of BUTTONS) {
     b.el.hidden = b.show ? !b.show() : false;
@@ -124,8 +177,9 @@ function draw() {
 function panel(on) {
   const was = document.body.classList.contains("panel");
   document.body.classList.toggle("panel", on);
-  hideAt = Date.now() + 5000;
-  if (on && !was) focus("play");
+  hideAt = Date.now() + IDLE;
+  if (on && !was) { focus("play"); if (video && asked !== video.id) { asked = video.id; post({ type: "more", id: asked }); } }
+  if (!on) document.body.classList.remove("about");
   if (!on && document.activeElement) document.activeElement.blur();
 }
 // YouTube's own buttons inside the video, such as "Skip" on an advert, need a pointer: the remote navigation lends one
@@ -166,38 +220,46 @@ addEventListener("keydown", (e) => {
   e.preventDefault();
   document.body.classList.remove("mouse");
   const shown = document.body.classList.contains("panel"), said = document.body.classList.contains("message");
-  const row = [...document.querySelectorAll(said ? "#message button" : "#buttons button:not([hidden])")], i = row.indexOf(document.activeElement);
+  const row = said ? [...document.querySelectorAll("#message button")] : line(level), i = row.indexOf(document.activeElement);
   const once = (f) => { if (!e.repeat) f(); };
-  hideAt = Date.now() + 5000;
+  hideAt = Date.now() + IDLE;
   if (key === "left" || key === "right") {
     const way = key === "right" ? 1 : -1;
-    if (said || (shown && seekTo === null)) { const to = row[Math.min(row.length - 1, Math.max(0, i + way))]; if (to) to.focus(); }
+    if (said || (shown && seekTo === null)) { const to = row[Math.min(row.length - 1, Math.max(0, i + way))]; if (to) go(to); }
     else skip(10 * way);
-  } else if (key === "ok") once(() => { if (i >= 0 && (shown || said)) row[i].click(); else if (!said) { panel(true); toggle(); } });
-  else if (key === "up" || key === "down") { if (!said) panel(key === "down" || !shown); }
-  else if (key === "back") once(() => { if (shown && !said) panel(false); else leave(); });
+  } else if (key === "ok") once(() => { if (i >= 0 && (shown || said)) row[i].click(); else if (!said) toggle(); });
+  else if (key === "up" || key === "down") { if (!said) step(key === "down", 0.06); }
+  else if (key === "back") once(() => { if (said || !shown) leave(); else if (document.body.classList.contains("about")) about(false); else panel(false); });
   else if (said) return;
-  else if (key === "playpause") once(() => { toggle(); panel(true); });
+  else if (key === "playpause") once(toggle);
   else if (key === "stop") once(leave);
   else if (key === "ff" || key === "rw") skip(key === "ff" ? 30 : -30);
   else if (key === "next") once(() => { if (video && video.hasNext) { report(); post({ type: "next" }); } });
-  else if (key === "previous") once(() => { if (ready) player.seekTo(0, true); });
+  else if (key === "previous") once(previous);
   else if (key === "menu") once(pointer);
 });
-addEventListener("mousemove", (e) => { if (e.movementX || e.movementY) { document.body.classList.add("mouse"); if (video && !document.body.classList.contains("message")) { if (!document.body.classList.contains("panel")) panel(true); hideAt = Date.now() + 5000; } } });
+addEventListener("mousemove", (e) => { if (e.movementX || e.movementY) { document.body.classList.add("mouse"); hideAt = Date.now() + IDLE; } });
+// Scrolling down opens the panel and then goes through its rows; scrolling up goes back the same way.
+let wheelAt = 0;
+function wheel(down) {
+  if (Date.now() - wheelAt < 250) return;
+  wheelAt = Date.now();
+  step(down, 0.12);
+}
+addEventListener("wheel", (e) => { if (e.deltaY && video && !document.body.classList.contains("message")) wheel(e.deltaY > 0); }, { passive: true });
 // A click in the video gives it the keys; take them back, unless the pointer was asked for.
 addEventListener("blur", () => setTimeout(() => { if (!lent && document.activeElement && document.activeElement.localName === "iframe") { document.activeElement.blur(); window.focus(); } }, 50));
 addEventListener("message", (e) => {
   if (e.source !== window || !e.data) return;
   if (e.data.tv === "lent") lent = true;
-  // The video's frame keeps the mouse to itself; own.js tells when it moves there.
-  if (e.data.tv === "mouse" && !lent && video && !document.body.classList.contains("message")) { if (document.body.classList.contains("panel")) hideAt = Date.now() + 5000; else panel(true); }
+  // The video's frame keeps the mouse to itself; own.js tells when its wheel turns there.
+  if (e.data.tv === "wheel" && !lent && video && !document.body.classList.contains("message")) { wheel(e.data.down); }
   // The H.264 choice was made after this video's frame had loaded: load it again.
   if (e.data.tv === "codecs" && video && player) play(video, at() || video.start || 0);
   if (e.data.tv === "returned") { lent = false; if (document.activeElement) document.activeElement.blur(); window.focus(); }
 });
 setInterval(() => {
-  if (document.body.classList.contains("panel")) { draw(); if (playing() && Date.now() > hideAt) panel(false); }
+  if (document.body.classList.contains("panel")) { draw(); if (playing() && !document.body.classList.contains("about") && Date.now() > hideAt) panel(false); }
   if (playing() && Date.now() - reported > 5000) report();
 }, 250);
 
@@ -212,7 +274,7 @@ sessionStorage.clear();
 if (location.hash === "#signed-in") {
   history.replaceState(null, "", "/");
   message("The player is signed in", "Videos now play with this YouTube account. If it has Premium, they play without adverts.", [["Done", leave]]);
-} else setTimeout(() => { if (told) return; if (before && !signing) { const v = JSON.parse(before); captions = v.captions; play(v, v.start, true); } else leave(); }, signing ? 300 : 3000);
+} else setTimeout(() => { if (told) return; if (before && !signing) { const v = JSON.parse(before); captions = v.captions; play(v, v.start, { again: true }); } else leave(); }, signing ? 300 : 3000);
 addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 // Without the app there is nothing to go back to: close.
 commands.onerror = () => { lost ||= setTimeout(() => window.postMessage({ tv: "exit" }, location.origin), 6000); };
@@ -220,6 +282,7 @@ commands.onmessage = (e) => {
   const c = JSON.parse(e.data);
   told = true;
   if (c.type === "play") { captions = !!c.video.captions; play(c.video); }
+  else if (c.type === "more") { if (video && c.id === video.id) more(c); }
   else if (c.type === "stop") { stop(); video = null; }
   else if (c.type === "signin") {
     stop();

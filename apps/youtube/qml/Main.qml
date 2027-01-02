@@ -52,9 +52,22 @@ TvWindow {
         index = i
         const v = current, seen = Tube.watched(v.id)
         const start = !restart && seen && !seen.ended && seen.position > 20 && seen.position < seen.duration * 0.95 ? seen.position : 0
-        link.send({type: "play", video: {id: v.id, title: v.title, by: [v.channel, v.live ? "" : v.views ? Tube.count(v.views) + " views" : "", v.published && !v.live ? Tube.ago(v.published) : ""].filter(Boolean).join(" · "),
+        link.send({type: "play", video: {id: v.id, title: v.title, channel: v.channelId ? v.channel : "", hasPrevious: i > 0, by: [v.channel, v.live ? "" : v.views ? Tube.count(v.views) + " views" : "", v.published && !v.live ? Tube.ago(v.published) : ""].filter(Boolean).join(" · "),
                                          start: start, live: v.live === true, hasNext: i < list.length - 1, captions: captions}})
         if (!watching) showPlayer()
+    }
+    // What the player shows below the video. The API has no related videos, so: the rest of the list, and the channel's.
+    property var below: []
+    function sendMore() {
+        const v = current, next = queue.slice(index + 1, index + 21)
+        let description = "", fromChannel = [], left = 2
+        const ready = () => {
+            if (--left || !root.current || root.current.id !== v.id) return
+            below = [{title: "Up next", items: next}, {title: "More from " + v.channel, items: fromChannel}].filter(r => r.items.length)
+            link.send({type: "more", id: v.id, description: description, rows: below.map(r => ({title: r.title, items: r.items.map(i => ({title: i.title, image: i.image, length: i.live ? "Live" : i.seconds ? Tube.clock(i.seconds) : ""}))}))})
+        }
+        Tube.description(v.id, (text, e) => { description = e ? e.message : text; ready() })
+        if (v.channelId) Tube.playlist(Tube.uploads(v.channelId), "", (items, e) => { fromChannel = items.filter(i => i.id !== v.id).slice(0, 20); ready() }); else ready()
     }
     function showPlayer() {
         closePlayer.stop()
@@ -110,6 +123,10 @@ TvWindow {
                 else root.back()
             } else if (e.type === "captions") root.captions = e.on
             else if (e.type === "left") root.back()
+            else if (e.type === "more") { if (root.current && e.id === root.current.id) root.sendMore() }
+            else if (e.type === "previous") { if (root.index > 0) root.play(root.queue, root.index - 1) }
+            else if (e.type === "open") { const r = root.below[e.row]; if (r && r.items[e.index] && root.current && e.id === root.current.id) root.play(r.items, e.index) }
+            else if (e.type === "channel") { const v = root.current; root.back(); if (v && v.channelId) screen.item.push(listPage, {item: {id: v.channelId, kind: "channel", title: v.channel, image: ""}}) }
             else if (e.type === "website") root.openWebsite(e.id)
         }
     }

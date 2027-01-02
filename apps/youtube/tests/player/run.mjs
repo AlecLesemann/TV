@@ -25,6 +25,7 @@ const site = https.createServer({ key: fs.readFileSync(`${tmp}/k`), cert: fs.rea
     r.writeHead(m ? 206 : 200, { "Content-Type": "video/webm", "Accept-Ranges": "bytes", "Content-Length": b - a + 1, ...(m && { "Content-Range": `bytes ${a}-${b}/${all.length}` }) });
     return r.end(all.subarray(a, b + 1));
   }
+  if (p.startsWith("/picture/")) return send("image/svg+xml", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="hsl(${p.split("/")[2] * 31} 45% 40%)"/></svg>`);
   send("text/html", `<a href="/x">front page</a><img src="http://player.localhost:47800/commands">`);
 }).listen(0, "127.0.0.1");
 await new Promise((d) => site.once("listening", d));
@@ -57,7 +58,7 @@ async function key(k) {
   await cdp.detach();
 }
 const active = () => page.evaluate(() => document.activeElement.textContent);
-const video = (id, more) => ({ type: "play", video: { id, title: "A video called " + id, by: "Channel", start: 0, live: false, hasNext: false, captions: false, ...more } });
+const video = (id, more) => ({ type: "play", video: { id, title: "A video called " + id, by: "Channel", start: 0, live: false, hasNext: false, channel: "Channel", captions: false, ...more } });
 const plays = (id) => until(id + " plays", async () => frame().url().includes("/" + id + "?") && !(await v("paused")));
 const shot = async (n) => shots && page.screenshot({ path: `${shots}/${n}.png` });
 let failed = 0, ctx, page;
@@ -73,22 +74,38 @@ await test("starts with the command given earlier, at its position, naming us to
   const e = seen.find((s) => s.url.includes("/embed/first")); ok(e.referer === "http://player.localhost:47800/", "referer " + e.referer);
 });
 await test("H.264 choice reaches the video on the first start", () => until("codecs", () => v("h264Only")));
-await test("OK pauses and shows the controls beside the video; OK again plays", async () => {
-  await plays("first"); await sleep(300); await key("Enter"); await until("pause", () => v("paused")); await sleep(300); ok(await has("panel"), "no panel");
-  const [a, b] = await page.evaluate(() => [document.querySelector("iframe").getBoundingClientRect().bottom, document.querySelector("#panel").getBoundingClientRect().top]); ok(a <= b, "covers the video"); await shot("controls");
+const whole = () => page.evaluate(() => { const r = document.querySelector("iframe").getBoundingClientRect(); return r.width === innerWidth && r.height === innerHeight; });
+const focused = (t) => until("focus on " + t, async () => (await active()).includes(t) || (await page.evaluate(() => document.activeElement.ariaLabel || "")) === t);
+const more = (id) => ({ type: "more", id, description: "All about it.\n" + "More words. ".repeat(400), rows: ["Up next", "More from Channel"].map((title, r) => ({ title, items: Array.from({ length: 12 }, (_, i) => ({ title: `Row ${r} video ${i}`, image: `https://www.youtube.com/picture/${r * 12 + i}`, length: "12:3" + i % 10 })) })) });
+await test("OK pauses and plays with the video full screen, showing YouTube's own bar", async () => {
+  await plays("first"); await sleep(300); const n = await v("woke"); await key("Enter"); await until("pause", () => v("paused")); await until("bar", async () => (await v("woke")) > n); ok(!(await has("panel")), "panel"); ok(await whole(), "not full size"); await shot("paused");
   await key("Enter"); await until("play", async () => !(await v("paused")));
 });
-await test("Left and Right move between buttons; Back hides them", async () => { await key("ArrowRight"); ok((await active()).includes("10 s"), await active()); await key("Escape"); ok(!(await has("panel")), "panel stays"); });
-await test("Right without controls jumps, several presses at once", async () => { const t = await v("t"); await key("ArrowRight"); await key("ArrowRight"); await key("ArrowRight"); await until("jump", async () => (await v("t")) > t + 28); ok((await v("t")) < t + 36, "too far"); });
+await test("Down scrolls to the panel: the video keeps its size, is not covered, and more than half stays in view", async () => {
+  events = []; await key("ArrowDown"); await event("more"); send(more("first")); await sleep(500); ok(await whole(), "shrunk");
+  const [a, b, h] = await page.evaluate(() => [document.querySelector("iframe").getBoundingClientRect().bottom, document.querySelector("#panel").getBoundingClientRect().top, innerHeight]); ok(a <= b + 0.5, "covers the video"); ok(a > h / 2, "too little in view"); await focused("Pause"); await shot("panel");
+});
+await test("Left and Right move between buttons", async () => { await key("ArrowRight"); await focused("Next"); await key("ArrowLeft"); await key("ArrowLeft"); await focused("Previous"); });
+await test("Description opens, scrolls, and Back closes only it", async () => { await key("ArrowLeft"); await focused("Description"); await key("Enter"); await key("ArrowDown"); ok(await page.evaluate(() => document.querySelector("#about").scrollTop > 0), "no scrolling"); await shot("description"); await key("Escape"); ok((await has("panel")) && !(await has("about")), "wrong state"); });
+await test("Down goes through the rows, which remember their place; OK opens a video", async () => {
+  await key("ArrowDown"); await focused("Row 0 video 0"); for (let i = 0; i < 6; i++) await key("ArrowRight"); await focused("Row 0 video 6"); await sleep(500); await shot("row");
+  ok(await page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }), "focus is off screen");
+  await key("ArrowDown"); await focused("Row 1 video 0"); await sleep(300); ok(await page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return r.bottom <= innerHeight; }), "second row is off screen");
+  await key("ArrowUp"); await focused("Row 0 video 6"); events = []; await key("Enter"); await event("open", (e) => e.row === 0 && e.index === 6 && e.id === "first");
+});
+await test("captions keep the panel and the place in the video", async () => { const t = await v("t"); await page.evaluate(() => document.querySelector("[aria-label=Captions]").click()); await event("captions", (e) => e.on); await sleep(300); await plays("first"); ok(await has("panel"), "panel closed"); ok((await v("t")) >= t - 2, "lost the place"); await page.evaluate(() => document.querySelector("[aria-label=Captions]").click()); await sleep(300); await plays("first"); });
+await test("Up from the buttons, and Back, return to the whole video", async () => { await key("Escape"); ok(!(await has("panel")), "stays"); await key("ArrowDown"); await key("ArrowUp"); ok(!(await has("panel")), "stays after Up"); });
+await test("Right without the panel jumps, several presses at once", async () => { await plays("first"); await sleep(500); const t = await v("t"); await key("ArrowRight"); await key("ArrowRight"); await key("ArrowRight"); await until("jump", async () => (await v("t")) > t + 28); ok((await v("t")) < t + 36, "too far"); ok(!(await has("panel")), "panel"); });
 await test("media keys", async () => { await sleep(800); const t = await v("t"); await key("MediaRewind"); await until("rewind", async () => (await v("t")) < t - 20); await key("MediaPlayPause"); await until("pause", () => v("paused")); await key("MediaPlayPause"); await until("play", async () => !(await v("paused"))); });
-await test("controls hide by themselves while playing", async () => { await page.mouse.move(1, 1); await until("hidden", async () => !(await has("panel")), 8000); });
-await test("air mouse over the video shows the controls; a click pauses and the remote still works", async () => {
-  await page.mouse.move(300, 100); await sleep(600); await page.mouse.move(320, 120, { steps: 3 }); await until("panel", () => has("panel"));
+await test("air mouse: scrolling opens and closes the panel; moving does not; a click pauses and the remote still works", async () => {
+  await page.mouse.move(300, 100); await page.mouse.move(320, 120, { steps: 3 }); await sleep(600); ok(!(await has("panel")), "opened by moving");
+  await page.mouse.wheel(0, 100); await until("panel", () => has("panel")); await sleep(400); await page.mouse.wheel(0, -100); await until("closed", async () => !(await has("panel"))); await sleep(400);
   await page.mouse.click(320, 120); await until("pause", () => v("paused")); await sleep(300); await key("MediaPlayPause"); await until("play", async () => !(await v("paused"))); ok(await page.evaluate(() => document.activeElement.localName !== "iframe"), "video kept the keys");
 });
+await test("the panel leaves by itself while playing", async () => { await key("ArrowDown"); ok(await has("panel"), "no panel"); await until("hidden", async () => !(await has("panel")), 13000); });
 await test("Menu lends a pointer to YouTube's own buttons; Back returns the keys", async () => {
   await key("ContextMenu"); await sleep(600); await key("Enter"); await until("click", async () => (await v("skipped")) === 1); await shot("pointer");
-  await key("Escape"); await sleep(500); await key("MediaPlayPause"); await until("pause", () => v("paused")); await sleep(200); ok(await has("panel"), "keys not back"); await key("Enter"); await until("play", async () => !(await v("paused")));
+  await key("Escape"); await sleep(500); await key("MediaPlayPause"); await until("pause", () => v("paused")); await sleep(200); await key("Enter"); await until("play", async () => !(await v("paused")));
   ok(!events.some((e) => e.type === "left"), "left the video");
 });
 await test("Next asks the app; the next video does not inherit the position", async () => {

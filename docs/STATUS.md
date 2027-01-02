@@ -35,7 +35,7 @@ Run with `tools/tv vm-test system|install|release|update DIR|fallback` in QEMU w
 | Installing over Windows or an earlier installation | Not tested |
 | Updates from the internet | GitHub builds, signs and drafts them (`.github/workflows/release.yml`). No version has been published yet, so TVs have not used it |
 | Graphics card in VirtualBox, and the screen's size (`vm-graphics`) | New in 0.2.2, not tried in VirtualBox yet |
-| `vm/windows/SmartTV.ps1`: screen, remote, start with Windows | Not run on Windows yet |
+| `vm/windows/SmartTV.ps1`: screen, remote, start with Windows | Used on Windows 11 with VirtualBox 7.2: backup, power, screen, mouse. The remote, the keyboard focus and a fresh start are not confirmed yet |
 
 ## Apps (services/appd, apps/catalog)
 

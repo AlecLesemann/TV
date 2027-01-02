@@ -67,6 +67,22 @@ public static class TvGuard {
   [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetLong(IntPtr h, int i);
   [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetLong(IntPtr h, int i, IntPtr v);
 
+  [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
+  [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint from, uint to, bool on);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+
+  // Typing stays with Windows: when the TV's window gets the keyboard, it goes back to the window that had it before.
+  static IntPtr last;
+  static void KeepFocus() {
+    IntPtr now = TvWin.GetForegroundWindow(); if (now == IntPtr.Zero) return;
+    uint pid, thread = GetWindowThreadProcessId(now, out pid);
+    if (pid != vm.Id) { last = now; return; }
+    if (paused || now != tv) return;                  // VirtualBox's own questions may be answered
+    uint me = GetCurrentThreadId(); AttachThreadInput(me, thread, true);
+    TvWin.SetForegroundWindow(last != IntPtr.Zero && IsWindow(last) && IsWindowVisible(last) ? last : GetShellWindow());
+    AttachThreadInput(me, thread, false);
+  }
   static string model, title; static Rectangle screen; static bool present, paused; static IntPtr hook, tv; static Hook keep; static Process vm; static NotifyIcon icon;
 
   static Screen Find() { foreach (Screen s in Screen.AllScreens) if (TvWin.Model(s.DeviceName) == model) return s; return null; }
@@ -116,7 +132,7 @@ public static class TvGuard {
     m.Items.Add("Turn the TV off (confirm on the TV)").Click += delegate { Process.Start("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\" stop"); };
     icon.ContextMenuStrip = m;
     keep = OnMouse; hook = SetWindowsHookEx(14, keep, GetModuleHandle(null), 0);
-    var t = new Timer(); t.Interval = 400; t.Tick += delegate { if (vm.HasExited) { t.Stop(); Application.Exit(); } else try { Look(); } catch { } }; t.Start();
+    var t = new Timer(); t.Interval = 400; t.Tick += delegate { if (vm.HasExited) { t.Stop(); Application.Exit(); } else try { Look(); KeepFocus(); } catch { } }; t.Start();
     Application.Run();
     UnhookWindowsHookEx(hook); icon.Visible = false; icon.Dispose();
   }
@@ -128,12 +144,12 @@ public static class TvGuard {
 function Get-Displays {
     $names = @{}
     try { foreach ($m in Get-CimInstance -Namespace root\wmi WmiMonitorID) { $names[($m.InstanceName -replace '_\d+$', '').ToUpper()] = -join ($m.UserFriendlyName | Where-Object { $_ } | ForEach-Object { [char]$_ }) } } catch { }
-    $i = 0
+    $i = 1      # VirtualBox counts the main screen as 0 and then the others; Windows lists them in any order
     foreach ($s in [Windows.Forms.Screen]::AllScreens) {
         $id = [TvWin]::Monitor($s.DeviceName)
         $key = (($id -replace '^\\\\\?\\', '' -replace '#\{.*$', '') -replace '#', '\').ToUpper()
         $name = if ($names[$key]) { $names[$key] } else { $s.DeviceName.TrimStart('\', '.') }
-        [pscustomobject]@{ Id = [TvWin]::Model($s.DeviceName); Index = $i++; Bounds = $s.Bounds; Text = "$name, $($s.Bounds.Width) x $($s.Bounds.Height)$(if ($s.Primary) { ', main screen' })" }
+        [pscustomobject]@{ Id = [TvWin]::Model($s.DeviceName); Index = $(if ($s.Primary) { 0 } else { ($i++) }); Bounds = $s.Bounds; Text = "$name, $($s.Bounds.Width) x $($s.Bounds.Height)$(if ($s.Primary) { ', main screen' })" }
     }
 }
 
@@ -145,8 +161,8 @@ function Get-Remotes {
         $v = $Matches[1]; $p = $Matches[2]; $id = "${v}:$p".ToLower()
         if ($seen[$id]) { continue }
         $usb = @(Get-CimInstance Win32_PnPEntity -Filter "DeviceID LIKE 'USB\\VID[_]$v&PID[_]$p\\%'")[0]
-        $name = ''
-        if ($usb) { $name = (Get-PnpDeviceProperty -InstanceId $usb.DeviceID -KeyName DEVPKEY_Device_BusReportedDeviceDesc -ErrorAction SilentlyContinue).Data; if (-not $name) { $name = $usb.Name } }
+        if (-not $usb) { continue }      # a program's virtual keyboard, which can't be given to the TV
+        $name = (Get-PnpDeviceProperty -InstanceId $usb.DeviceID -KeyName DEVPKEY_Device_BusReportedDeviceDesc -ErrorAction SilentlyContinue).Data; if (-not $name) { $name = $usb.Name }
         $seen[$id] = [pscustomobject]@{ Id = $id; Text = "$(if ($name) { $name } else { 'USB device' })  ($id)" }
     }
     $seen.Values | Sort-Object Text
@@ -247,7 +263,16 @@ function Start-TV {
 function Watch-TV($s) {
     $lock = New-Object Threading.Mutex($false, 'SmartTV-watch')
     try { if (-not $lock.WaitOne(0)) { return } } catch [Threading.AbandonedMutexException] { }
-    $p = Get-CimInstance Win32_Process -Filter "Name='VirtualBoxVM.exe'" | Where-Object { $_.CommandLine -like "*$tv*" } | Sort-Object WorkingSetSize | Select-Object -Last 1
+    # VirtualBox hides its command line, so look at the window's title. A machine is a chain of three processes; the last has
+    # the window. With the window hidden there is no title: then the only machine that runs is the TV.
+    $p = $null
+    for ($i = 0; $i -lt 20 -and -not $p; $i++) {
+        if ($i) { Start-Sleep -Milliseconds 500 }
+        $all = @(Get-CimInstance Win32_Process -Filter "Name='VirtualBoxVM.exe'")
+        $ends = @($all | Where-Object { $all.ParentProcessId -notcontains $_.ProcessId })
+        $p = $ends | Where-Object { (Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue).MainWindowTitle -like "$tv ``[*" } | Select-Object -First 1
+        if (-not $p -and $i -ge 10 -and $ends.Count -eq 1) { $p = $ends[0] }
+    }
     if (-not $p) { Say 'The TV runs, but its window was not found.'; return }
     Write-Host 'The TV screen is kept free while the TV is on. Use the icon near the clock to change that. You can minimize this window.'
     [TvGuard]::Run($s.display, $tv, $p.ProcessId, (Join-Path $base 'SmartTV.ps1'))

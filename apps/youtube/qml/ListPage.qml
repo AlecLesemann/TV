@@ -9,24 +9,26 @@ FocusScope {
     required property var item
     property var videos: []
     property string next
-    property bool loading: false
+    property bool loading: true           // at first, so that "nothing here" does not flash up and take the focus
+    property bool _asked: false
     property bool ended: false
     property string problem
     readonly property string playlistId: item.kind === "channel" ? Tube.uploads(item.id) : item.id
 
     function more() {
-        if (loading || ended) return
-        loading = true
+        if (_asked || ended) return
+        _asked = loading = true
         problem = ""
         Tube.playlist(playlistId, next, (v, e, token) => {
             if (!root) return
-            loading = false
-            if (e) { problem = e.reason === "playlistNotFound" ? "There are no videos here." : e.message; return }
+            _asked = false
+            if (e) { problem = e.reason === "playlistNotFound" ? "There are no videos here." : e.message; loading = false; return }
             const known = {}
             for (const x of videos) known[x.id] = true
             videos = videos.concat(v.filter(x => !known[x.id]))
             next = token
             ended = !token
+            loading = false
         })
     }
     Component.onCompleted: more()
@@ -44,6 +46,8 @@ FocusScope {
         id: grid
         anchors { fill: parent; topMargin: 180; leftMargin: Theme.marginX - 14; rightMargin: Theme.marginX - 14 }
         focus: true
+        visible: count > 0
+        onVisibleChanged: if (visible && root.activeFocus) forceActiveFocus()
         cellWidth: Math.floor(width / 4)
         cellHeight: (cellWidth - 28) * 9 / 16 + 20 + Theme.caption * 2.6 + 34
         model: KeyedModel { items: root.videos }

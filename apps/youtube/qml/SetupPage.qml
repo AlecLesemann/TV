@@ -7,9 +7,11 @@ FocusScope {
     id: root
     signal leave()
     property string typedId
+    property string problem
+    function save(id, secret) { typedId = ""; if (Tube.setClient(id, secret) === false) problem = "Those values are not a Google client ID and secret. Please check them." }
     Keys.onBackPressed: leave()
 
-    SetupLink { id: link; active: true; onReceived: (id, secret) => Tube.setClient(id, secret) }
+    SetupLink { id: link; active: true; onReceived: (id, secret) => root.save(id, secret) }
     Backdrop { anchors.fill: parent; tint: "#7a2430"; dimming: 0.3 }
     Column {
         anchors.centerIn: parent
@@ -19,18 +21,19 @@ FocusScope {
         TvText { width: parent.width; wrapMode: Text.WordWrap; muted: true; lineHeight: 1.3
             text: "YouTube gives each app its own key. You make yours once, for free, at console.cloud.google.com:\n"
                 + "1.  Create a project and turn on “YouTube Data API v3”.\n"
-                + "2.  Set up the consent screen. If it offers to publish the app, do: otherwise the sign-in ends after 7 days.\n"
+                + "2.  Set up the consent screen. If it shows the status “Testing”, publish the app: otherwise the sign-in may end after 7 days.\n"
                 + "3.  Create an OAuth client of type “TVs and Limited Input devices” and download its file." }
         TvText { visible: link.address !== ""; muted: true; text: "Then, on a phone or computer on the same network, open" }
         TvText { visible: link.address !== ""; kind: "heading"; color: Theme.accent; text: link.address }
         TvText { visible: link.address === ""; muted: true; text: "This TV is not connected to a network that a phone could reach." }
+        TvText { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; color: Theme.danger; text: root.problem }
         TvButton { focus: true; icon: "keyboard"; text: "Type it here instead"; onActivated: entry.edit("Client ID", "", {hint: "Ends in .apps.googleusercontent.com", done: "Next", minLength: 10}) }
     }
     TextEntry {
         id: entry
         onAccepted: text => {
             if (!root.typedId) { root.typedId = text.trim(); edit("Client secret", "", {done: "Save", minLength: 6}) }
-            else Tube.setClient(root.typedId, text.trim())
+            else root.save(root.typedId, text.trim())
         }
         onDismissed: root.typedId = ""
     }

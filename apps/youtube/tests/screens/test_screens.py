@@ -30,7 +30,7 @@ def launched(): return t.wait(lambda: t.apps.launched, "a launch") and t.apps.la
 t.start("youtube", {}); expect("Type it here"); t.shot("yt-1-setup")
 t.keys("ok"); time.sleep(.5); t.shot("yt-2-typing"); t.keys("back"); expect("Type it here")
 t.app.kill(); t.app.wait()
-json.dump({"id": "x.apps.googleusercontent.com", "secret": "s"}, open(t.dir + "/state/youtube-client.json", "w"))
+json.dump({"id": "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com", "secret": "not-a-real-secret-0123456789"}, open(t.dir + "/state/youtube-client.json", "w"))
 t.start("youtube", {}); expect("New code"); t.shot("yt-3-signin", 1.5)
 fake_youtube.Fake.approved = True
 t.wait(lambda: "TubeCard" in focus(), "home", 10); t.shot("yt-4-home", 1.5)
@@ -40,7 +40,7 @@ t.keys("ok"); assert launched() == ("youtube-player", {}), "player"; time.sleep(
 event(type="left"); assert launched() == ("youtube", {}), "return"; time.sleep(.3)
 expect(first.split("|")[1][:12])
 t.keys("left left left"); expect("Home"); t.shot("yt-7-rail"); t.keys("down ok"); t.wait(lambda: "TubeCard" in focus(), "subscriptions"); t.shot("yt-8-subscriptions", 1.5)
-t.keys("ok"); time.sleep(1.5); t.shot("yt-9-channel"); t.keys("down down down right"); t.shot("yt-10-channel-down"); t.keys("back"); t.wait(lambda: "Channel" in focus(), "channel card")
+t.keys("ok"); t.wait(lambda: "TubeCard" in focus() and "ago" in focus(), "a video of the channel"); t.shot("yt-9-channel"); top = focus(); t.keys("down down down right"); assert focus() != top; t.shot("yt-10-channel-down"); t.keys("back"); t.wait(lambda: "Channel" in focus(), "channel card")
 t.keys("back down ok"); time.sleep(1.5); t.shot("yt-11-library")
 t.keys("back down ok"); expect("Premium"); t.shot("yt-12-account")
 t.keys("back up up up up ok"); time.sleep(.5); t.keys("c a t"); time.sleep(.2); t.keys("down down down down down down down"); expect("Search"); t.keys("ok"); t.wait(lambda: "TubeCard" in focus(), "results"); t.shot("yt-13-search", 1.5)

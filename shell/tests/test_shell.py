@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """End-to-end tests of the shell with real key events. Run: test_shell.py [name ...]; needs what harness.py lists."""
-import concurrent.futures, os, random, signal, subprocess, sys, time, traceback
+import concurrent.futures, http.server, json, os, random, signal, subprocess, sys, threading, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import Tv
 
@@ -131,6 +131,27 @@ def setup_offline(tv):
 def screensaver(tv):
     tv.emit("Power1", "IdleChanged", True); tv.shot("saver", 2.2); tv.keys("ok", .5); tv.shot("saver-gone"); tv.expect("Resume"); assert not tv.calls("Apps1", "Launch")
 
+class Forecast(http.server.BaseHTTPRequestHandler):
+    """Stands in for Open-Meteo."""
+    asked = []
+    def log_message(self, *a): pass
+    def do_GET(self):
+        Forecast.asked.append(self.path); self.send_response(200); self.end_headers()
+        self.wfile.write(json.dumps(dict(current=dict(temperature_2m=-2.6, weather_code=71, is_day=0), daily=dict(temperature_2m_max=[1.2], temperature_2m_min=[-7.8]))).encode())
+def forecast():
+    s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Forecast); threading.Thread(target=s.serve_forever, daemon=True).start(); return s.server_port
+
+def weather(tv):
+    """Nothing is asked before a town is chosen, and then once for several screensavers."""
+    tv.emit("Power1", "IdleChanged", True); time.sleep(1); tv.keys("ok", .5); assert not Forecast.asked
+    tv.emit("Settings1", "Changed", "weather.place", json.dumps(["Kelowna", 49.88, -119.49])); time.sleep(.5)
+    for _ in range(2): tv.emit("Power1", "IdleChanged", False); tv.emit("Power1", "IdleChanged", True); tv.shot("saver-weather", 2.5); tv.keys("ok", .6)
+    assert len(Forecast.asked) == 1 and "latitude=49.88&longitude=-119.49&" in Forecast.asked[0], Forecast.asked
+
+def sleep_after_video(tv):
+    tv.shell1("ShowOverlay", "quick-settings"); time.sleep(.5); tv.keys("down down down down ok", .3)
+    tv.expect("Off"); tv.shot("sleep-choices"); tv.keys("down down down down down down ok", .4); tv.expect_call("Power1", "SleepAfterVideo", True); tv.shot("sleep-chosen")
+
 def restart(tv):
     """The shell comes back after being killed, without asking who is watching; services may vanish and return."""
     tv.keys("back", .3); tv.shell.send_signal(signal.SIGKILL); tv.shell.wait(); tv.start_shell(); tv.expect("Resume")
@@ -153,12 +174,12 @@ def monkey(tv):
     before = tv.focus(); tv.keys("back back back back", .4); tv.keys("down", .4); tv.keys("up", .4); assert tv.focus() != ("", "", ""), before; tv.shot("monkey")
 
 MOCK = dict(install=["--profiles", "2"], profiles=["--profiles", "3"], restart=["--profiles", "2"], setup=["--fresh"], setup_wired=["--fresh", "--wired"], setup_offline=["--fresh", "--wired"], empty=["--empty"])
-TESTS = [rows, topbar, launch, media, browser, install, move, search, quick, profiles, setup, setup_wired, setup_offline, screensaver, restart, empty, monkey]
+TESTS = [rows, topbar, launch, media, browser, install, move, search, quick, profiles, setup, setup_wired, setup_offline, screensaver, weather, sleep_after_video, restart, empty, monkey]
 
 def run(test):
     start = time.time(); tv = None
     try:
-        tv = Tv(mock=[*MOCK.get(test.__name__, []), "--art", os.environ.get("ART", "/tmp/art")])
+        tv = Tv(mock=[*MOCK.get(test.__name__, []), "--art", os.environ.get("ART", "/tmp/art")], args=[f"--weather-api=http://127.0.0.1:{forecast()}"] if test is weather else [])
         test(tv)
         bad = tv.warnings()
         # Opening a menu and closing it before it has loaded abandons the load, which Qt reports.

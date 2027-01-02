@@ -1,0 +1,18 @@
+[package]
+name = "tvos-remoted"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+common.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+zbus.workspace = true
+
+futures-util = { version = "0.3", default-features = false }
+getrandom = "0.2"
+hmac = "0.12"
+sha2 = "0.10"
+qrcodegen = "1.8"

@@ -112,6 +112,14 @@ class Player(unittest.TestCase):
         t.keys("ok"); self.leaves()
         t.start("player", {"media": "f:none"}); time.sleep(2); t.keys("back"); self.leaves()
 
+    def test_5_asleep_after_the_episode(self):
+        e1, e2 = t.items("season:1:Bars")
+        import dbus
+        power = dbus.Interface(t.bus.get_object("org.tvos.Power1", "/org/tvos/Power1"), "org.tvos.Power1")
+        self.open(e1); t.wait(bars, "the picture"); power.SleepAfterVideo(True)
+        t.keys("ff ff ff ff ff ff ff", 0.08); self.leaves(); power.SetSleepTimer(0)
+        self.assertEqual(t.media("Recent", 1)[0]["id"], e1["id"])
+
     def test_5_next_episode(self):
         e1, e2 = t.items("season:1:Bars")
         self.open(e1); t.wait(bars, "the picture")

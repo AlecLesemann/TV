@@ -126,6 +126,11 @@ m.EmitSignal("x.y", "Z", "s", dbus.Array(["a"], signature="v"))"""
     mock("org.freedesktop.login1", "/org/freedesktop/login1").EmitSignal("org.freedesktop.login1.Manager", "PrepareForSleep", "b", [False])
     check("TV on after waking", bool(wait(lambda: "boolean true" in sysseen().split("member=PrepareForSleep")[-1])))
     W.PowerOff(); W.Restart(); check("power off and restart", bool(wait(lambda: "member=PowerOff" in sysseen() and "member=Reboot" in sysseen())))
+    timer = lambda: int(dbus.Interface(W.proxy_object, "org.freedesktop.DBus.Properties").Get("org.tvos.Power1", "SleepTimer"))
+    check("a video's end means nothing by itself", bool(W.VideoEnded()), False); slept = sysseen().count("member=Suspend\n")
+    W.SleepAfterVideo(True); check("waiting for the video", timer(), -1); W.SetSleepTimer(30); check("the timer replaces it", (timer(), bool(W.VideoEnded())), (30, False))
+    W.SleepAfterVideo(True); check("the video ends", (bool(W.VideoEnded()), timer(), bool(W.VideoEnded())), (True, 0, False))
+    check("then the TV sleeps", bool(wait(lambda: sysseen().count("member=Suspend\n") == slept + 1, 8)))
     print("     ", json.loads(Y.Info())); print("     ", json.loads(X.Usage()), json.loads(X.Drives()))
 
     # A compositor restart must be survived and the scale applied again

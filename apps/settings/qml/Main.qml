@@ -11,6 +11,7 @@ TvWindow {
         {id: "display", name: "Picture", icon: "monitor"},
         {id: "sound", name: "Sound", icon: "speaker-high"},
         {id: "remote", name: "Remote and keys", icon: "game-controller"},
+        {id: "phone", name: "Phone remote", icon: "device-mobile"},
         {id: "apps", name: "Apps", icon: "squares-four"},
         {id: "storage", name: "Storage", icon: "hard-drives"},
         {id: "profiles", name: "Profiles", icon: "users"},
@@ -23,7 +24,7 @@ TvWindow {
         {id: "about", name: "About", icon: "info"},
     ]
     readonly property var files: ({
-        network: "NetworkPage", bluetooth: "BluetoothPage", display: "DisplayPage", sound: "SoundPage", remote: "RemotePage", apps: "AppsPage",
+        network: "NetworkPage", bluetooth: "BluetoothPage", display: "DisplayPage", sound: "SoundPage", remote: "RemotePage", phone: "PhonePage", apps: "AppsPage",
         storage: "StoragePage", profiles: "ProfilesPage", parental: "ParentalPage", accessibility: "AccessibilityPage", subtitles: "SubtitlesPage",
         power: "PowerPage", time: "TimePage", update: "UpdatePage", about: "AboutPage"})
     property string shownPage: ""

@@ -21,6 +21,8 @@ pub struct Power {
     inhibitors: Arc<Mutex<HashMap<u32, (String, String)>>>,
     next_cookie: Arc<Mutex<u32>>,
     timer: Arc<Mutex<Option<tokio::task::JoinHandle<()>>>>,
+    /// What the timer is set to: minutes, 0 for off, -1 for when the video ends.
+    timer_setting: Arc<Mutex<i32>>,
     idle: Arc<AtomicBool>,
     /// Asleep without hardware suspend: the screen is off until a key is pressed.
     dark: Arc<AtomicBool>,
@@ -35,6 +37,7 @@ impl Power {
             inhibitors: Default::default(),
             next_cookie: Arc::new(Mutex::new(1)),
             timer: Default::default(),
+            timer_setting: Default::default(),
             idle: Default::default(),
             dark: Default::default(),
             rewatch: Default::default(),
@@ -152,6 +155,26 @@ impl Power {
         }
     }
 
+    /// Stops a running sleep timer and notes what replaces it.
+    async fn reset_timer(&self, setting: i32) {
+        if let Some(t) = self.timer.lock().unwrap().take() {
+            t.abort();
+        }
+        self.note_timer(setting).await;
+    }
+
+    async fn note_timer(&self, setting: i32) {
+        *self.timer_setting.lock().unwrap() = setting;
+        if let Ok(i) = self.ctx.session.object_server().interface::<_, Power>("/org/tvos/Power1").await {
+            let _ = i.get().await.sleep_timer_changed(i.signal_emitter()).await;
+        }
+    }
+
+    async fn toast(&self, text: &str) {
+        let toast = (text, r#"{"icon":"sleep","timeout_ms":10000}"#);
+        let _ = self.ctx.session.call_method(Some("org.tvos.Shell1"), "/org/tvos/Shell1", Some("org.tvos.Shell1"), "Toast", &toast).await;
+    }
+
     fn drop_inhibitors(&self, f: impl Fn(u32, &str) -> bool) {
         let mut i = self.inhibitors.lock().unwrap();
         let before = i.len();
@@ -254,25 +277,50 @@ impl Power {
         if minutes > 24 * 60 {
             return Err(Error::InvalidArgument("at most 24 hours".into()));
         }
-        if let Some(t) = self.timer.lock().unwrap().take() {
-            t.abort();
-        }
+        self.reset_timer(minutes as i32).await;
         if minutes == 0 {
             return Ok(());
         }
         let me = self.clone();
         let task = tokio::spawn(async move {
             tokio::time::sleep(Duration::from_secs((minutes as u64 - 1) * 60)).await;
-            let toast = ("Going to sleep in one minute", r#"{"icon":"sleep","timeout_ms":10000}"#);
-            let _ = me.ctx.session.call_method(Some("org.tvos.Shell1"), "/org/tvos/Shell1", Some("org.tvos.Shell1"), "Toast", &toast).await;
+            me.toast("Going to sleep in one minute").await;
             tokio::time::sleep(Duration::from_secs(60)).await;
             me.timer.lock().unwrap().take();
+            me.note_timer(0).await;
             if let Err(e) = me.sleep().await {
                 eprintln!("sleep timer: {e}");
             }
         });
         *self.timer.lock().unwrap() = Some(task);
         Ok(())
+    }
+
+    async fn sleep_after_video(&self, on: bool) {
+        self.reset_timer(if on { -1 } else { 0 }).await;
+    }
+
+    async fn video_ended(&self) -> bool {
+        if *self.timer_setting.lock().unwrap() != -1 {
+            return false;
+        }
+        self.reset_timer(0).await;
+        let me = self.clone();
+        let task = tokio::spawn(async move {
+            me.toast("The video has ended. Going to sleep").await;
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            me.timer.lock().unwrap().take();
+            if let Err(e) = me.sleep().await {
+                eprintln!("sleep after the video: {e}");
+            }
+        });
+        *self.timer.lock().unwrap() = Some(task);
+        true
+    }
+
+    #[zbus(property)]
+    fn sleep_timer(&self) -> i32 {
+        *self.timer_setting.lock().unwrap()
     }
 
     async fn inhibit(&self, who: &str, reason: &str, #[zbus(header)] h: Header<'_>) -> Result<u32> {

@@ -10,6 +10,16 @@
     <method name="SetSleepTimer">
       <arg name="minutes" type="u" direction="in"/>
     </method>
+    <!-- Sleep once when the film, episode or video that is playing ends. Replaces the timer, and the other way round. -->
+    <method name="SleepAfterVideo">
+      <arg name="on" type="b" direction="in"/>
+    </method>
+    <!-- Called by players. True: the TV goes to sleep in a moment, so do not start the next one. -->
+    <method name="VideoEnded">
+      <arg name="sleeping" type="b" direction="out"/>
+    </method>
+    <!-- Minutes as chosen, 0 for off, -1 for when the video ends. -->
+    <property name="SleepTimer" type="i" access="read"/>
     <!-- Blocks screensaver and sleep until released or the caller leaves the bus. -->
     <method name="Inhibit">
       <arg name="who" type="s" direction="in"/>

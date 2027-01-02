@@ -43,6 +43,7 @@ systemd (system)                          systemd --user, Linux user "tv" (uid 1
   tvos-installerd root  org.tvos.Installer1 tvos-settingsd    org.tvos.Settings1, Profiles1, Display1, Storage1, System1,
   tvos-session   PAM login on tty1                             Audio1, Network1, Bluetooth1, Power1
   NetworkManager, bluez, logind, udisks2    tvos-mediad       org.tvos.Media1
+                                            tvos-remoted      org.tvos.Remote1 (phones as remotes, TCP port 8790)
                                             tvos-shell        org.tvos.Shell1 (home, overlays)
                                             app-<id>.service  one unit per running app
 ```
@@ -61,7 +62,7 @@ Each area edits only its own directories. Shared files (marked *) take small, ad
 | UI | `ui/` (QML modules `TV.UI`, `TV.System`), `shell/` | Theme, focus components, home, search, quick settings, overlays, profile picker, on-screen keyboard |
 | Apps | `services/appd/`, `apps/catalog/` | Catalogue, install/uninstall/update, browser runtime, web-app key handling |
 | Media | `services/mediad/`, `apps/player/`, `apps/media/` | Library, player, photos, USB, Plex/Jellyfin, history |
-| Input and settings | `services/inputd/`, `services/settingsd/`, `apps/settings/` | Remotes, gamepads, IR, CEC, all settings pages and their backends |
+| Input and settings | `services/inputd/`, `services/remoted/`, `services/settingsd/`, `apps/settings/` | Remotes, gamepads, IR, CEC, all settings pages and their backends |
 | Image and QA | `image/`, `installer/`, `services/updated/`, `services/installerd/`, `tests/`, `tools/` | ISO, installer, updates, boot, VM tests, performance |
 | Shared * | `interfaces/`, `docs/`, `services/common/`, `services/Cargo.toml`, `CMakeLists.txt`, `image/packages.list` | |
 
@@ -147,6 +148,13 @@ global: an app that cannot go further back should exit.
 
 Keymaps: a manifest's `keymap` names how canonical keys are translated while that app is in front (`native` = none,
 `web` = Back becomes Escape, `game` = the app reads gamepads itself and only their Home button is taken). appd calls `Input1.SetKeymap` when the foreground app changes.
+
+Phone remote (`tvos-remoted`): a paired phone opens a page on the TV, whose keys go through `Input1.Press` and whose text
+is typed by `wtype`. The port is open only while pairing or while a paired phone may connect, over IPv4, for private
+addresses. The page is plain HTTP, as no browser trusts a TV's own certificate, so nothing on the network may be secret:
+the code on the screen (80 random bits, one use, five minutes) never leaves the two devices, each command is encrypted,
+authenticated and numbered, and `Host` must be an address. That holds against listening, guessing, replaying and
+websites. It does not hold against someone inside the home network who can alter traffic while the page loads.
 
 Focus rules for all UI: exactly one visibly focused item at all times; focus never lands on a hidden or disabled item;
 returning to a screen restores its last focus; everything is reachable with the D-pad, OK and Back; mouse hover moves

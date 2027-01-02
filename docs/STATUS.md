@@ -9,8 +9,10 @@ Only list something as working here once it has been run.
 | Settings services (settingsd) | Tested with real sway, PipeWire, NetworkManager and a simulated Wi-Fi network, and in the complete image. Bluetooth only against a stand-in |
 | Settings app | All 15 sections opened and driven with remote keys against the services above; the resolution question with its countdown in a VM |
 | Global keys | Tested in a VM from an emulated remote through the kernel and sway to tvosctl: Home, quick settings, search, power, volume, mute |
+| Phone remote (remoted) | Tested with the real service, settings app and sway, and Chromium as the phone: scanning the code off the screen, wrong code, keys, holding, typing with corrections, restart, switching off, removing. inputd's part and the system unit not yet run in the image. No real phone has been tried, and Safari not at all |
 | Permissions (polkit), USB drive plug and eject, restart, power off, factory reset | Tested in the complete image in a VM |
 | Sleep and wake | Tested in the complete image with suspend-to-idle, twice in a row: picture, keys and network return. The VM's firmware cannot wake from deep sleep, which the OptiPlex will use, and waking with a remote is not tested |
+| Sleep when the video ends | Tested with the real settings service and the player. Works in the YouTube app (not tested there) and the library's player; other apps do not report the end of a video |
 | Automatic updates (`updates.automatic`) | Tested against a stand-in updater, and with the real one in the image |
 
 ## Image, installer and updates (image, installer, services/installerd, services/updated)
@@ -89,6 +91,7 @@ Run with `shell/tests/test_shell.py` (real keys in headless sway, stand-in servi
 | Item | State |
 |---|---|
 | Home rows, app launch, install, reorder, search, quick settings, profiles and PIN, power menu, screensaver, shell restart | Tested with stand-in services |
+| Weather on the screensaver | Tested against a stand-in; Open-Meteo could not be reached from the build machine |
 | First-start setup: Wi-Fi, wired, offline, apps, browser terms | Tested with stand-in services. The test sound's playback has not been heard |
 | Shell with the real settings and media services | Tried by hand once; the app service was a stand-in |
 | Service logos on tiles | Seen with the real files |

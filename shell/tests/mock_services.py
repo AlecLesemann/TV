@@ -149,7 +149,7 @@ handlers = {
     "Bluetooth1": dict(Devices=lambda: J([dict(id="1", name="Remote", kind="remote", paired=True, connected=True)])),
     "Installer1": dict(Install=install_os, Disks=lambda: J([dict(id="a", model="Samsung SSD 870", size=500107862016, removable=False, contents="Windows", is_boot_medium=False),
                        dict(id="b", model="WDC WD10EZEX", size=1000204886016, removable=False, contents="Empty", is_boot_medium=False), dict(id="usb", model="USB stick", size=16e9, removable=True, contents="", is_boot_medium=True)])),
-    "Power1": dict(Sleep=lambda: None, Restart=lambda: None, PowerOff=lambda: None, SetSleepTimer=lambda m: None),
+    "Power1": dict(Sleep=lambda: None, Restart=lambda: None, PowerOff=lambda: None, SetSleepTimer=lambda m: None, SleepAfterVideo=lambda on: None),
 }
 props = {"Apps1": dict(Foreground=lambda: GLib.Variant("s", state["foreground"])), "Profiles1": dict(Active=lambda: GLib.Variant("s", state["active"])),
          "Audio1": dict(Volume=lambda: GLib.Variant("u", state["volume"]), Muted=lambda: GLib.Variant("b", state["muted"]))}

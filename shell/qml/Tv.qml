@@ -260,10 +260,12 @@ QtObject {
     function setSleepTimer(minutes) {
         powerService.call("SetSleepTimer", [minutes], (r, e) => { if (e) _powerError(e); else sleepTimer = minutes })
     }
+    function sleepAfterVideo() { powerService.call("SleepAfterVideo", [true], (r, e) => { if (e) _powerError(e); else sleepTimer = -1 }) }
     function _powerError(e) { if (e) toast(e.message || "That didn't work.", "warning") }
     property DBusService powerService: DBusService {
         service: "Power1"
         onSignalReceived: (name, args) => { if (name === "IdleChanged") tv.idle = args[0] }
+        onPropsChanged: if (props.SleepTimer !== undefined) tv.sleepTimer = props.SleepTimer
         onAvailableChanged: tv.idle = false
     }
 }

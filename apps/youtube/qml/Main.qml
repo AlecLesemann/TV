@@ -114,13 +114,19 @@ TvWindow {
 
     // ---- The player ----
 
+    DBusService { id: power; service: "Power1" }
+    function playNext() { if (index < queue.length - 1) play(queue, index + 1); else back() }
+
     PlayerLink {
         id: link
         onReceived: e => {
             if (e.type === "progress" && root.current && e.id === root.current.id) { if (!root.current.live) Tube.remember(root.current, e.position, e.duration, e.ended === true) }
-            else if (e.type === "ended" || e.type === "next") {
-                if (root.index < root.queue.length - 1) root.play(root.queue, root.index + 1)
-                else root.back()
+            else if (e.type === "ended") {
+                // The viewer may have chosen to let the TV sleep now.
+                const index = root.index
+                power.call("VideoEnded", [], (sleeping, error) => { if (root.watching && root.index === index) { if (!error && sleeping) root.back(); else root.playNext() } })
+            } else if (e.type === "next") {
+                root.playNext()
             } else if (e.type === "captions") root.captions = e.on
             else if (e.type === "left") root.back()
             else if (e.type === "more") { if (root.current && e.id === root.current.id) root.sendMore() }

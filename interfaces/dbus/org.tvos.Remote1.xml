@@ -1,0 +1,27 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+  "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<!-- Phones as remotes (tvos-remoted). Bus: session. The port is open only while pairing, or while a paired phone may connect. -->
+<node name="/org/tvos/Remote1">
+  <interface name="org.tvos.Remote1">
+    <!-- JSON object: {"enabled":bool,"pairing":bool,"phones":[{"id","name","added"}]}. -->
+    <method name="Status">
+      <arg name="status" type="s" direction="out"/>
+    </method>
+    <!-- false also cancels pairing. Phones stay paired. -->
+    <method name="SetEnabled">
+      <arg name="on" type="b" direction="in"/>
+    </method>
+    <!-- JSON object: {"url","code","qr":["0101...", one string per row],"seconds"}. The code works once. Switches phones on. -->
+    <method name="StartPairing">
+      <arg name="pairing" type="s" direction="out"/>
+    </method>
+    <method name="StopPairing"/>
+    <method name="Forget">
+      <arg name="id" type="s" direction="in"/>
+    </method>
+    <signal name="Changed"/>
+    <signal name="Paired">
+      <arg name="name" type="s"/>
+    </signal>
+  </interface>
+</node>

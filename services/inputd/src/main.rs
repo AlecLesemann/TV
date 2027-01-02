@@ -60,6 +60,7 @@ enum Command {
     SetMapping(String, BTreeMap<String, String>, oneshot::Sender<Result<()>>),
     Learn(String, oneshot::Sender<Result<()>>),
     Configure(Value, oneshot::Sender<Result<()>>),
+    Press(u16),
 }
 
 struct Bus {
@@ -109,6 +110,11 @@ impl Bus {
     async fn configure(&self, config: &str) -> Result<()> {
         let v = serde_json::from_str(config).map_err(|e| Error::InvalidArgument(e.to_string()))?;
         self.ask(|r| Command::Configure(v, r)).await?
+    }
+
+    async fn press(&self, name: &str) -> Result<()> {
+        let code = keys::by_name(name).filter(|c| *c != 0).ok_or_else(|| Error::InvalidArgument(format!("unknown key {name}")))?;
+        self.tx.send(Command::Press(code)).map_err(failed)
     }
 
     async fn tv_power(&self, on: bool) -> Result<()> {
@@ -397,6 +403,13 @@ async fn main() -> anyhow::Result<()> {
                         d.learning = Some((id, Instant::now() + LEARN_TIME));
                         d.update_grabs();
                     }
+                }
+                Command::Press(code) => {
+                    // A remote with one button that means this key, so that the keymap applies.
+                    let (map, now) = (HashMap::from([(0, code)]), std::time::Instant::now());
+                    let mut out = d.engine.key(u64::MAX, Kind::Remote, &map, engine::Source::Key, 0, true, now);
+                    out.extend(d.engine.key(u64::MAX, Kind::Remote, &map, engine::Source::Key, 0, false, now));
+                    d.emit(out);
                 }
                 Command::Configure(v, r) => {
                     let mut result = Ok(());

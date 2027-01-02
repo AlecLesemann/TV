@@ -15,6 +15,7 @@ QtObject {
     property DBusService display: DBusService { service: "Display1" }
     property DBusService input: DBusService { service: "Input1" }
     property DBusService power: DBusService { service: "Power1" }
+    property DBusService remote: DBusService { service: "Remote1" }
     property DBusService storage: DBusService { service: "Storage1" }
     property DBusService system: DBusService { service: "System1" }
     property DBusService apps: DBusService { service: "Apps1" }

@@ -92,6 +92,16 @@
       "art"
     ]
   },
+  "weather.place": {
+    "type": "array",
+    "default": [],
+    "scope": "system"
+  },
+  "weather.fahrenheit": {
+    "type": "boolean",
+    "default": false,
+    "scope": "system"
+  },
   "accessibility.text_scale": {
     "type": "number",
     "default": 1.0,

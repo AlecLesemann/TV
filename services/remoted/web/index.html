@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0d14">
+<title>TV remote</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<p id="note" role="status" hidden></p>
+
+<main id="pair" hidden>
+  <h1>Connect to the TV</h1>
+  <p>On the TV, open Settings, then Phone remote, then Connect a phone. Scan the code there with this phone's camera, or type it here.</p>
+  <form id="pairing">
+    <label for="code">Code on the TV</label>
+    <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="XXXX XXXX XXXX XXXX">
+    <label for="name">Name of this phone</label>
+    <input id="name" autocomplete="off" maxlength="40">
+    <button class="wide">Connect</button>
+  </form>
+</main>
+
+<main id="remote" hidden>
+  <div class="row">
+    <button data-key="power" aria-label="Power"><svg viewBox="0 0 24 24"><path d="M12 3v9M6.5 7a8 8 0 1 0 11 0"/></svg></button>
+    <button data-key="quick_settings" aria-label="Quick settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+    <button data-key="search" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></button>
+    <button id="typing" aria-label="Keyboard" aria-expanded="false"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/></svg></button>
+  </div>
+
+  <section id="keyboard" hidden>
+    <label for="text">Types on the TV, where the cursor is</label>
+    <input id="text" autocomplete="off" autocapitalize="off" enterkeyhint="done" spellcheck="false" maxlength="400">
+    <div class="row">
+      <button id="erase">Delete</button>
+      <button id="hide">Hide text</button>
+      <button id="done">Done</button>
+    </div>
+  </section>
+
+  <div id="pad">
+    <button data-key="up" data-repeat aria-label="Up"><svg viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></svg></button>
+    <button data-key="left" data-repeat aria-label="Left"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
+    <button data-key="ok" data-hold="menu">OK</button>
+    <button data-key="right" data-repeat aria-label="Right"><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>
+    <button data-key="down" data-repeat aria-label="Down"><svg viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></svg></button>
+  </div>
+
+  <div class="row">
+    <button data-key="back">Back</button>
+    <button data-key="home">Home</button>
+    <button data-key="menu">Menu</button>
+  </div>
+  <div class="row">
+    <button data-key="rewind" data-repeat aria-label="Rewind"><svg viewBox="0 0 24 24"><path d="M11 6v12l-8-6zM20 6v12l-8-6z"/></svg></button>
+    <button data-key="play_pause" aria-label="Play or pause"><svg viewBox="0 0 24 24"><path d="M4 6v12l9-6zM16 6v12M20 6v12"/></svg></button>
+    <button data-key="fast_forward" data-repeat aria-label="Fast forward"><svg viewBox="0 0 24 24"><path d="M13 6v12l8-6zM4 6v12l8-6z"/></svg></button>
+  </div>
+  <div class="row">
+    <button data-key="volume_down" data-repeat aria-label="Volume down"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 12h4"/></svg></button>
+    <button data-key="mute" aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4"/></svg></button>
+    <button data-key="volume_up" data-repeat aria-label="Volume up"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 12h4M19 10v4"/></svg></button>
+  </div>
+</main>
+<script src="crypto.js"></script>
+<script src="remote.js"></script>
+</body>
+</html>

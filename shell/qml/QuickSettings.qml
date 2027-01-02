@@ -9,8 +9,8 @@ FocusScope {
     signal profiles()
 
     function openSettings(page) { root.done(); Tv.open("settings", page ? {page: page} : {}) }
-    readonly property var timers: [0, 15, 30, 60, 90, 120]
-    function timerText(m) { return m === 0 ? "Off" : m < 60 ? m + " minutes" : m === 60 ? "1 hour" : m / 60 + " hours" }
+    readonly property var timers: [0, 15, 30, 60, 90, 120, -1]
+    function timerText(m) { return m === 0 ? "Off" : m < 0 ? "When the video ends" : m < 60 ? m + " minutes" : m === 60 ? "1 hour" : m / 60 + " hours" }
     readonly property var sink: Tv.sinks.find(s => s.default) || null
     readonly property int linked: Tv.bluetooth.filter(d => d.connected).length
 
@@ -82,5 +82,5 @@ FocusScope {
         }
     }
     Dialog { id: outputs; onChosen: index => Tv.setSink(Tv.sinks[index].id) }
-    Dialog { id: sleeper; onChosen: index => Tv.setSleepTimer(root.timers[index]) }
+    Dialog { id: sleeper; onChosen: index => root.timers[index] < 0 ? Tv.sleepAfterVideo() : Tv.setSleepTimer(root.timers[index]) }
 }

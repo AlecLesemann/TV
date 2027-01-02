@@ -156,7 +156,7 @@ TvWindow {
         onEnded: {
             root.report("finished")
             if (root.isMusic) { if (root.hasNext) root.next(); else root.leave() }
-            else if (!video.upNext()) root.leave()
+            else power.call("VideoEnded", [], (sleeping, e) => { if (!e && sleeping || !video.upNext()) root.leave() })
         }
         onFailed: message => {
             // One bad song must not stop the album.

@@ -24,6 +24,10 @@
     <method name="Configure">
       <arg name="config" type="s" direction="in"/>
     </method>
+    <!-- Presses and releases a canonical key, as a remote would. For tvos-remoted. -->
+    <method name="Press">
+      <arg name="name" type="s" direction="in"/>
+    </method>
     <!-- Turn the television on or to standby over HDMI-CEC. NotSupported without a CEC adapter. -->
     <method name="TvPower">
       <arg name="on" type="b" direction="in"/>

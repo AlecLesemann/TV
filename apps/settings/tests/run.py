@@ -1,7 +1,7 @@
 """Drives the settings app with key presses in a headless sway, against the real settingsd.
 NetworkManager, BlueZ, logind, appd, updated, inputd and the shell are mocks (python3-dbusmock).
 Usage: run.py SETTINGS_APP SETTINGSD OUT_DIR [shots | flows]"""
-import json, os, subprocess, sys, tempfile, time
+import http.server, json, os, subprocess, sys, tempfile, threading, time
 import dbus
 
 APP, DAEMON, OUT = sys.argv[1:4]; PART = sys.argv[4] if len(sys.argv) > 4 else ""
@@ -51,10 +51,10 @@ def text(s): subprocess.run(["wtype", s], check=True); time.sleep(.2)
 def shot(n, settle=.7): time.sleep(settle); subprocess.run(["grim", f"{OUT}/{n}.png"], check=True)
 def warnings(): return [l for l in log("app").splitlines() if l.strip() and "propagateSizeHints" not in l and "MESA" not in l and "libEGL" not in l]
 app = None
-def start(page=None):
+def start(page=None, *more):
     global app
     if app: app.kill(); app.wait()
-    app = run(APP, *(["--options", json.dumps({"page": page})] if page else []), log="app"); time.sleep(1.6)
+    app = run(APP, *(["--options", json.dumps({"page": page})] if page else []), *more, log="app"); time.sleep(1.6)
 
 try:
     for t in ("bluez5", "logind", "networkmanager"): run("python3", "-m", "dbusmock", "--system", "--template", t, log=t)
@@ -75,7 +75,7 @@ try:
 
     if PART != "flows":
         start()
-        for i, n in enumerate("network bluetooth picture sound remote apps storage profiles parental accessibility subtitles power time update about".split()):
+        for i, n in enumerate("network bluetooth picture sound remote phone apps storage profiles parental accessibility subtitles power time update about".split()):
             shot(f"{i:02}-{n}"); keys("down")
         for page in ("bluetooth", "sound", "remote", "about"): start(page); shot(f"in-{page}")
         S.Set("accessibility.high_contrast", "true"); S.Set("accessibility.text_scale", "1.5"); start("accessibility"); shot("contrast-large"); start("parental"); shot("contrast-parental")
@@ -103,6 +103,13 @@ try:
         kid = [p for p in people() if p.get("kids")][0]["id"]; P.Activate(kid, ""); start(); shot("gate"); text("0000"); time.sleep(.8); shot("gate-wrong"); check("child is kept out", app.poll(), None)
         text("1234"); time.sleep(1); shot("gate-open"); keys("down"); start(); keys("back"); time.sleep(.6); check("Back at the PIN leaves settings", app.poll(), 0)
         P.Activate("default", "1234"); start("power"); keys("down ok down*2 ok"); check("sleep after", bool(wait(lambda: get("power.sleep_after_minutes") == 30)))
+        class Towns(http.server.BaseHTTPRequestHandler):       # stands in for Open-Meteo
+            def log_message(self, *a): pass
+            def do_GET(self): self.send_response(200); self.end_headers(); self.wfile.write(json.dumps(dict(results=[dict(name="Trail", admin1="British Columbia", country="Canada", latitude=49.1, longitude=-117.7)]) if "name=Trail" in self.path else {}).encode())
+        towns = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Towns); threading.Thread(target=towns.serve_forever, daemon=True).start()
+        start("power", f"--weather-api=http://127.0.0.1:{towns.server_port}"); keys("down*6 ok"); time.sleep(.3); text("Xy"); keys("Tab"); time.sleep(.6); shot("no-town"); check("no town, no weather", get("weather.place"), [])
+        keys("ok"); time.sleep(.3); keys("ok"); time.sleep(.3); text("Trail"); keys("Tab"); time.sleep(.6); shot("towns"); keys("ok"); check("town chosen", bool(wait(lambda: get("weather.place") == ["Trail", 49.1, -117.7]))); shot("weather")
+        keys("up*4 ok"); time.sleep(.3); keys("down*7 ok"); check("sleep after the video", bool(wait(lambda: int(dbus.Interface(api("Power1").proxy_object, "org.freedesktop.DBus.Properties").Get("org.tvos.Power1", "SleepTimer")) == -1))); shot("after-video"); api("Power1").SetSleepTimer(0)
         start("storage"); time.sleep(.5); keys("ok"); check("cache cleared", bool(wait(lambda: "freed" in log("Shell1")))); start("about"); keys("down*10 ok"); time.sleep(.3); shot("reset-pin"); text("1234"); time.sleep(.6); shot("reset-ask"); keys("ok"); time.sleep(.3)
         check("reset starts on Cancel", os.path.exists(T + "/state/.factory-reset"), False); keys("back back"); time.sleep(.6); check("Back leaves the app", app.poll(), 0)
     w = warnings(); check("no warnings", w[:12], [])

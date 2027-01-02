@@ -11,6 +11,8 @@ Item {
     function start() { if (Settings.values["screensaver.enabled"] !== false) _on = true }
     function dismiss() { _on = false }
 
+    Weather { id: weather; active: root._on }
+
     Loader {
         active: root._on
         sourceComponent: TvWindow {
@@ -69,6 +71,14 @@ Item {
                     Behavior on opacity { NumberAnimation { duration: 1500 } }
                     TvText { text: Clock.time; font.pixelSize: face.small ? 72 : 190; font.weight: Font.Bold; font.letterSpacing: face.small ? -2 : -8 }
                     TvText { text: Clock.date; kind: "heading"; muted: true; font.weight: Font.Medium }
+                    Item { width: 1; height: 14; visible: outside.visible }
+                    Row {
+                        id: outside
+                        visible: weather.text !== ""
+                        spacing: 16
+                        Icon { name: weather.icon; size: 44; color: Theme.textMuted; anchors.verticalCenter: parent.verticalCenter }
+                        TvText { text: weather.text; kind: "heading"; muted: true; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
+                    }
                 }
             }
         }

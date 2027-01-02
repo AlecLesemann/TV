@@ -1,5 +1,6 @@
 #pragma once
 #include "httpserver.h"
+#include "store.h"
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkInterface>
@@ -57,7 +58,7 @@ private:
         if (r.method == "GET") return HttpServer::file(s, QStringLiteral(":/qt/qml/TV/YouTube/player/setup.html"), "text/html; charset=utf-8");
         const QJsonObject o = QJsonDocument::fromJson(r.body).object();
         const QString id = o.value(QLatin1String("id")).toString().trimmed(), secret = o.value(QLatin1String("secret")).toString().trimmed();
-        const bool good = r.method == "POST" && id.endsWith(QLatin1String(".apps.googleusercontent.com")) && !secret.isEmpty();
+        const bool good = r.method == "POST" && Store::goodClient(id, secret);
         HttpServer::reply(s, good ? 200 : 400, "text/plain", {});
         if (good) emit received(id, secret);
     }

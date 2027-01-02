@@ -56,6 +56,9 @@ FocusScope {
         header: Item { height: 20 }
         footer: Item { height: 60 }
         onCurrentIndexChanged: if (currentIndex > count - 12) root.more()
+        // A new item is not given the focus by itself.
+        onActiveFocusChanged: if (activeFocus && currentItem) currentItem.forceActiveFocus()
+        onCurrentItemChanged: if (activeFocus && currentItem) currentItem.forceActiveFocus()
         delegate: FocusScope {
             id: cell
             required property int index

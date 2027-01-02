@@ -57,6 +57,7 @@ TvWindow {
         if (!watching) showPlayer()
     }
     function showPlayer() {
+        closePlayer.stop()
         apps.json("Get", ["youtube-player"], (app, e) => {
             // A browser left on another page, after signing in, has to come back to ours.
             const elsewhere = !e && app.state === "running" && !link.connected
@@ -67,7 +68,9 @@ TvWindow {
             })
         })
     }
-    function returned() { watching = false; Tube.saveNow() }
+    function returned() { watching = false; Tube.saveNow(); closePlayer.restart() }
+    // The browser waits, frozen, so that the next video starts at once. After a minute its memory is worth more.
+    Timer { id: closePlayer; interval: 60000; onTriggered: if (!root.watching) apps.call("Close", ["youtube-player"]) }
     function menu(item, list) {
         const seen = Tube.watched(item.id), o = [{text: seen && !seen.ended ? "Resume" : "Play", icon: "play", run: () => open(item, list)}]
         if (seen) o.push({text: "Play from the start", icon: "arrow-counter-clockwise", run: () => { const v = list.filter(i => i.kind === "video"); play(v, Math.max(0, v.findIndex(i => i.id === item.id)), true) }})

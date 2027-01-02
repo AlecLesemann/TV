@@ -19,7 +19,7 @@ FocusScope {
         TvText { width: parent.width; wrapMode: Text.WordWrap; muted: true; lineHeight: 1.3
             text: "YouTube gives each app its own key. You make yours once, for free, at console.cloud.google.com:\n"
                 + "1.  Create a project and turn on “YouTube Data API v3”.\n"
-                + "2.  Set up the consent screen as External, then publish it, or the sign-in ends after 7 days.\n"
+                + "2.  Set up the consent screen. If it offers to publish the app, do: otherwise the sign-in ends after 7 days.\n"
                 + "3.  Create an OAuth client of type “TVs and Limited Input devices” and download its file." }
         TvText { visible: link.address !== ""; muted: true; text: "Then, on a phone or computer on the same network, open" }
         TvText { visible: link.address !== ""; kind: "heading"; color: Theme.accent; text: link.address }

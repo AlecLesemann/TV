@@ -16,12 +16,12 @@ RowsPage {
         problem = ""
         loading = true
         let left = 2
-        const done = name => (v, e) => { if (!root) return; if (e) problem = e.message; else _found[name] = v; if (--left === 0) loading = false; compose() }
+        const done = name => (v, e) => { if (!root) return; if (e) problem = e.message; else _found[name] = v; compose(); if (--left === 0) loading = false }
         Tube.playlists(done("playlists"))
         Tube.liked(done("liked"))
     }
     Component.onCompleted: load()
     onRetry: load()
-    Connections { target: Tube; function onHistoryChanged() { if (!root.app.watching) root.compose() } }
+    Connections { target: Tube; function onHistoryChanged() { if (!root.app.watching && !root.loading) root.compose() } }
     Connections { target: root.app; function onWatchingChanged() { if (!root.app.watching) root.compose() } }
 }

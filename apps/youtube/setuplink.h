@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QNetworkInterface>
 #include <QRandomGenerator>
+#include <QtQml/qqmlregistration.h>
 
 // While `active`, a form on the home network for giving the TV its Google API client, which nobody should have to type
 // with a remote. The address has a random part that only someone looking at the TV knows.

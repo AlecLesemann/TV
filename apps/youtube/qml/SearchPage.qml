@@ -93,9 +93,9 @@ FocusScope {
     }
     GridView {
         id: grid
-        anchors { left: left.right; leftMargin: 64; right: parent.right; rightMargin: Theme.marginX - 14; top: parent.top; bottom: parent.bottom }
+        anchors { left: left.right; leftMargin: 50; right: parent.right; rightMargin: Theme.marginX - 14; top: parent.top; bottom: parent.bottom }
         cellWidth: Math.floor(width / 3)
-        cellHeight: (cellWidth - 28) * 9 / 16 + 20 + Theme.caption * 2.6 + 34
+        cellHeight: (cellWidth - 40) * 9 / 16 + 20 + Theme.caption * 2.6 + 34
         clip: true
         model: KeyedModel { items: root.results }
         header: Item { height: Theme.marginY }
@@ -106,6 +106,9 @@ FocusScope {
         highlightMoveDuration: Theme.normal
         boundsBehavior: Flickable.StopAtBounds
         Keys.onLeftPressed: event => { if (currentIndex % 3 === 0) keys.forceActiveFocus(); else event.accepted = false }
+        // A new item is not given the focus by itself.
+        onActiveFocusChanged: if (activeFocus && currentItem) currentItem.forceActiveFocus()
+        onCurrentItemChanged: if (activeFocus && currentItem) currentItem.forceActiveFocus()
         delegate: FocusScope {
             id: cell
             required property int index
@@ -113,8 +116,8 @@ FocusScope {
             width: grid.cellWidth; height: grid.cellHeight
             z: GridView.isCurrentItem ? 1 : 0
             TubeCard {
-                x: 14
-                width: parent.width - 28
+                x: 20
+                width: parent.width - 40
                 focus: true
                 item: cell.modelData
                 shape: "wide"

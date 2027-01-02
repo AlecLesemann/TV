@@ -14,17 +14,20 @@ RowsPage {
         add("liked", "Videos you liked", _found.liked)
         rows = next
     }
+    // Rows appear together: one that came later would push the focused one down. After a while, show what there is.
+    Timer { id: late; interval: 4000; onTriggered: root.compose() }
     function load() {
         problem = ""
         loading = true
+        late.restart()
         let left = 3
-        const done = name => (v, e) => { if (!root) return; if (e) problem = e.message; else _found[name] = v; if (--left === 0) loading = false; compose() }
+        const done = name => (v, e) => { if (!root) return; if (e) problem = e.message; else _found[name] = v; if (--left === 0) { late.stop(); compose(); loading = false } else if (!late.running) compose() }
         Tube.newest(done("newest"))
         Tube.popular(done("popular"))
         Tube.liked(done("liked"))
     }
     Component.onCompleted: load()
     onRetry: load()
-    Connections { target: Tube; function onHistoryChanged() { if (!root.app.watching) root.compose() } }
+    Connections { target: Tube; function onHistoryChanged() { if (!root.app.watching && !root.loading) root.compose() } }
     Connections { target: root.app; function onWatchingChanged() { if (!root.app.watching) root.compose() } }
 }

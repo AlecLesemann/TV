@@ -21,6 +21,7 @@ FocusScope {
         anchors { fill: parent; topMargin: Theme.marginY }
         focus: true
         visible: root.rows.length > 0
+        onVisibleChanged: if (visible && root.activeFocus) forceActiveFocus()
         model: KeyedModel { items: root.rows }
         spacing: 40
         cacheBuffer: 1200

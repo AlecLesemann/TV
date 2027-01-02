@@ -34,14 +34,14 @@ FocusScope {
     Keys.onRightPressed: if (root.open) page.forceActiveFocus()
     Keys.onBackPressed: event => {
         if (!root.open) rail.forceActiveFocus()
-        else if (section !== "home") section = "home"
+        else if (section !== "home") { section = "home"; buttons.itemAt(1).forceActiveFocus() }
         else event.accepted = false
     }
 
     Rectangle {
         anchors { top: parent.top; bottom: parent.bottom; left: parent.left }
         width: root.open ? 400 : 128
-        color: Theme.alpha(Theme.bg, root.open ? 0.96 : 0.6)
+        color: Theme.alpha(Theme.bg, root.open ? 1 : 0.6)
         FocusScope {
             id: rail
             anchors.fill: parent

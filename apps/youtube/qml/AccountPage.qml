@@ -27,7 +27,7 @@ FocusScope {
             focus: true
             spacing: 12
             model: [
-                {icon: "crown", title: "YouTube Premium: sign in to the player", text: "Videos play in Google Chrome, which needs its own sign-in to know about Premium. Do this once. When you see your account on YouTube, press Home, then open YouTube again.", run: () => root.app.signInToPlayer()},
+                {icon: "crown", title: "YouTube Premium: sign in to the player", text: "Videos play in Google Chrome, which needs its own sign-in to know about Premium. Do this once: you come back here afterwards.", run: () => root.app.signInToPlayer()},
                 {icon: "trash", title: "Clear this TV's watch history", text: "Your history on YouTube itself does not change.", run: () => sure.ask("Clear the watch history?", "“Continue watching” is emptied too.", [{text: "Clear", danger: true, run: () => Tube.clearHistory()}, {text: "Cancel", run: () => {}}], 1)},
                 {icon: "sign-out", title: "Sign out", text: "The player keeps its own sign-in until you sign out on YouTube's website there.", run: () => sure.ask("Sign out of YouTube?", "", [{text: "Sign out", danger: true, run: () => Tube.signOut()}, {text: "Cancel", run: () => {}}], 1)},
                 {icon: "key", title: "Change the Google API client", text: "For when you made a new one in Google Cloud. This also signs you out.", run: () => sure.ask("Remove the API client?", "You will need its ID and secret again.", [{text: "Remove", danger: true, run: () => Tube.forgetClient()}, {text: "Cancel", run: () => {}}], 1)}

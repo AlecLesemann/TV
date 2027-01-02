@@ -5,13 +5,15 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QObject>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QVariant>
 #include <QtQml/qqmlregistration.h>
 
 // Small JSON files, readable by this user only. `profile` is the active TV profile, so sign-ins stay apart.
 //   Store.read("account") -> object        Store.write("account", object)        an empty object deletes the file
-// "client" is the Google API client and is shared by all profiles. An image may bring one in /usr/share/tvos.
+// "client" is the Google API client and is shared by all profiles. It can also come from the file named by
+// TVOS_YOUTUBE_CLIENT or from /usr/share/tvos, as {id, secret} or exactly as Google Cloud gives it.
 class Store : public QObject
 {
     Q_OBJECT
@@ -24,13 +26,19 @@ public:
 
     Q_INVOKABLE QVariantMap read(const QString &name) const
     {
-        QFile f(path(name));
-        if (!f.open(QIODevice::ReadOnly) && name == QLatin1String("client")) {
-            f.setFileName(env(QStringLiteral("TVOS_DATA_DIR"), QStringLiteral("/usr/share/tvos")) + QStringLiteral("/youtube-client.json"));
-            if (!f.open(QIODevice::ReadOnly))
-                return {};
+        QVariantMap found = load(path(name));
+        if (name == QLatin1String("client")) {
+            if (found.isEmpty()) found = load(env(QStringLiteral("TVOS_YOUTUBE_CLIENT"), {}));
+            if (found.isEmpty()) found = load(env(QStringLiteral("TVOS_DATA_DIR"), QStringLiteral("/usr/share/tvos")) + QStringLiteral("/youtube-client.json"));
         }
-        return f.isOpen() ? QJsonDocument::fromJson(f.readAll()).object().toVariantMap() : QVariantMap();
+        return found;
+    }
+    // Whether Google could have made these. Refuses text that only holds the place of a secret, such as PASTE-THE-SECRET-HERE.
+    Q_INVOKABLE static bool goodClient(const QString &id, const QString &secret)
+    {
+        static const QRegularExpression ids(QStringLiteral("^[A-Za-z0-9_-]+\\.apps\\.googleusercontent\\.com$")), secrets(QStringLiteral("^[A-Za-z0-9_-]{10,200}$"));
+        static const QRegularExpression placeholder(QStringLiteral("^(paste|your)|secret-here$"), QRegularExpression::CaseInsensitiveOption);
+        return ids.match(id).hasMatch() && secrets.match(secret).hasMatch() && !placeholder.match(secret).hasMatch();
     }
     Q_INVOKABLE bool write(const QString &name, const QVariantMap &value) const
     {
@@ -55,6 +63,11 @@ signals:
     void profileChanged();
 
 private:
+    static QVariantMap load(const QString &file)
+    {
+        QFile f(file);
+        return !file.isEmpty() && f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).object().toVariantMap() : QVariantMap();
+    }
     QString path(const QString &name) const
     {
         const QString state = env(QStringLiteral("TVOS_STATE_DIR"), QStringLiteral("/var/lib/tvos"));

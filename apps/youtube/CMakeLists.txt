@@ -19,3 +19,4 @@ qt_add_qml_module(tvos-youtube
 target_link_libraries(tvos-youtube PRIVATE tvos-ui Qt6::Network)
 install(TARGETS tvos-youtube DESTINATION ${TVOS_LIBEXEC})
 install(FILES manifest.json icon.svg banner.svg DESTINATION ${TVOS_DATA}/apps/youtube)
+add_subdirectory(tests/data)

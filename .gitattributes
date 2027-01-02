@@ -1,1 +1,2 @@
 docs/STATUS.md merge=union
+vm/*.cmd -text

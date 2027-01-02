@@ -127,7 +127,7 @@ TvWindow {
             else if (e.type === "previous") { if (root.index > 0) root.play(root.queue, root.index - 1) }
             else if (e.type === "open") { const r = root.below[e.row]; if (r && r.items[e.index] && root.current && e.id === root.current.id) root.play(r.items, e.index) }
             else if (e.type === "channel") { const v = root.current; root.back(); if (v && v.channelId) screen.item.push(listPage, {item: {id: v.channelId, kind: "channel", title: v.channel, image: ""}}) }
-            else if (e.type === "quality") console.info("youtube player: " + e.quality + " on a screen of " + e.screen)
+            else if (e.type === "quality") console.info("youtube player: " + e.quality + " on a screen of " + e.screen + ", time zone " + e.zone)
             else if (e.type === "menu") console.info("youtube player, quality menu: " + e.step + "; buttons: " + e.buttons)
             else if (e.type === "stalled" || e.type === "playing") {
                 const r = e.requests || []; delete e.requests
@@ -135,6 +135,7 @@ TvWindow {
                 if (r.length) console.info("youtube player, failed requests: " + r.join(", "))
             }
             else if (e.type === "website") root.openWebsite(e.id)
+            else if (e.type === "signin") root.signInToPlayer()
         }
     }
     function back() { send({type: "stop"}); apps.call("Launch", ["youtube", {}], () => root.returned()) }

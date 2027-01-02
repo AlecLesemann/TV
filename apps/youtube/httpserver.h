@@ -10,7 +10,7 @@ class HttpServer : public QTcpServer
 {
     Q_OBJECT
 public:
-    struct Request { QByteArray method, path, host, origin, body; };
+    struct Request { QByteArray method, path, host, origin, site, body; };
     using Handler = std::function<void(const Request &, QTcpSocket *)>;
 
     explicit HttpServer(Handler handler, QObject *parent = nullptr);

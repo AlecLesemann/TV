@@ -26,13 +26,14 @@ void HttpServer::read(QTcpSocket *s)
     const QList<QByteArray> lines = data.first(end).split('\n');
     const QList<QByteArray> first = lines[0].trimmed().split(' ');
     if (first.size() != 3) { s->abort(); return; }
-    Request r{first[0], first[1], {}, {}, {}};
+    Request r{first[0], first[1], {}, {}, {}, {}};
     qsizetype length = 0;
     for (const QByteArray &line : lines.mid(1)) {
         const qsizetype colon = line.indexOf(':');
         const QByteArray name = line.first(qMax<qsizetype>(0, colon)).trimmed().toLower(), value = line.mid(colon + 1).trimmed();
         if (name == "host") r.host = value.toLower();
         else if (name == "origin") r.origin = value.toLower();
+        else if (name == "sec-fetch-site") r.site = value.toLower();
         else if (name == "content-length") length = value.toLongLong();
     }
     if (length < 0 || length > 32 * 1024) { s->abort(); return; }

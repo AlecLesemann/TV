@@ -17,6 +17,12 @@ pub struct WebApp<'a> {
     pub lang: &'a str,
 }
 
+/// The TV's time zone by name, or nothing. /etc/localtime leads to the TV's own state, which an app cannot see: without
+/// this, browsers believe that they are in UTC and show wrong times, and YouTube is reported to cut videos short for them.
+fn time_zone(link: &Path) -> Option<String> {
+    Some(std::fs::canonicalize(link).ok()?.strip_prefix("/usr/share/zoneinfo").ok()?.to_string_lossy().into_owned())
+}
+
 pub fn web(a: &WebApp) -> Vec<String> {
     let mut v: Vec<String> = vec![];
     let mut add = |args: &[&str]| v.extend(args.iter().map(|s| s.to_string()));
@@ -42,8 +48,26 @@ pub fn web(a: &WebApp) -> Vec<String> {
     for (k, val) in [("PATH", "/usr/bin"), ("HOME", &data), ("LANG", a.lang), ("XDG_RUNTIME_DIR", &run), ("WAYLAND_DISPLAY", "wayland-0"), ("XDG_SESSION_TYPE", "wayland"), ("LIBVA_DRIVERS_PATH", "/usr/lib/tvos/dri:/usr/lib/x86_64-linux-gnu/dri"), ("TVOS_RUNTIMES", &runtimes)] {
         add(&["--setenv", k, val]);
     }
+    if let Some(zone) = time_zone(Path::new("/etc/localtime")) { add(&["--setenv", "TZ", &zone]); }
     if let Ok(flags) = std::env::var("TVOS_BROWSER_FLAGS") { add(&["--setenv", "TVOS_BROWSER_FLAGS", &flags]); }
     add(&["--", &p(&a.libexec.join("runtime-web")), "--app-id", a.id, "--url", a.url, "--data-dir", &data]);
     if !a.user_agent.is_empty() { add(&["--user-agent", a.user_agent]); }
     v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn time_zone_through_two_links() {
+        let dir = std::env::temp_dir().join(format!("appd-zone-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (state, etc) = (dir.join("state"), dir.join("etc"));
+        std::os::unix::fs::symlink("/usr/share/zoneinfo/America/Vancouver", &state).unwrap();
+        std::os::unix::fs::symlink(&state, &etc).unwrap();
+        let (found, none) = (time_zone(&etc), time_zone(&dir.join("nothing")));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(found.as_deref(), Some("America/Vancouver"));
+        assert_eq!(none, None);
+    }
 }

@@ -54,7 +54,7 @@ async function play(v, start = v.start || 0, { again = false, keep = false } = {
     events: {
       onReady: (e) => { if (video !== mine) return; ready = true; clearTimeout(failTimer); e.target.setPlaybackRate(speed); e.target.playVideo(); draw(); },
       onStateChange: (e) => video === mine && state(e.data),
-      onPlaybackQualityChange: (e) => { if (video !== mine) return; quality = e.data; post({ type: "quality", id: v.id, quality, screen: `${Math.round(innerWidth * devicePixelRatio)}x${Math.round(innerHeight * devicePixelRatio)}` }); draw(); },
+      onPlaybackQualityChange: (e) => { if (video !== mine) return; quality = e.data; post({ type: "quality", id: v.id, quality, screen: `${Math.round(innerWidth * devicePixelRatio)}x${Math.round(innerHeight * devicePixelRatio)}`, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }); draw(); },
       onError: (e) => video === mine && (e.data === 5 ? broke(mine) : failed(e.data)),
     },
   });
@@ -234,9 +234,9 @@ function failed(code) {
     return message("The video stopped loading", "The TV gets too little data from YouTube for this quality, or none at all. A lower quality often helps.", [
       ["Try again", () => play(v, from)], ["Choose the quality", () => play(v, from).then(() => { const t = setInterval(() => { if (video !== v || ready) { clearInterval(t); if (video === v) setTimeout(menu, 500); } }, 100); setTimeout(() => clearInterval(t), 20000); })], ...more, ["Go back", leave]]);
   }
-  if (code === 5) return message("The video stopped with an error", "The TV's browser could not go on playing it, also after loading it again. YouTube calls this error 5.", [["Try again", () => play(v, from5)],
-    ...(had && /audio/i.test(had.error) && !quiet ? [["Play without sound", () => { quiet = true; play(v, from5); }]] : []), ...more, ["Go back", leave]]);
   const website = ["Open on YouTube's website", () => { post({ type: "website", id: v.id }); }];
+  if (code === 5) return message("YouTube stopped this video", "It stopped again after loading it a second time (error 5). Signing in to the player may help, and so may YouTube's own website.", [["Try again", () => play(v, from5)],
+    ["Sign in to the player", () => { video = { ...v, start: from5 }; post({ type: "signin" }); }], website, ...(had && /audio/i.test(had.error) && !quiet ? [["Play without sound", () => { quiet = true; play(v, from5); }]] : []), ...more, ["Go back", leave]]);
   if (code === 101 || code === 150) return message("The owner only allows this on YouTube itself", "You can open it on YouTube's website.", [website, ...more, ["Go back", leave]]);
   if (code === 100) return message("This video isn't available", "It was removed or is private.", [...more, ["Go back", leave]]);
   message("This video can't be played here", `YouTube answered with error ${code}.`, [["Try again", () => play(v)], website, ...more, ["Go back", leave]]);
@@ -336,11 +336,11 @@ const commands = new EventSource("/commands");
 let lost = 0, told = false;
 commands.onopen = () => { clearTimeout(lost); lost = 0; };
 // A page that was loaded again: after a crash it goes on with the video, after signing in it returns to the app.
-const before = sessionStorage.getItem("video"), signing = sessionStorage.getItem("signing");
+const before = sessionStorage.getItem("video"), signing = sessionStorage.getItem("signing"), after = sessionStorage.getItem("after");
 sessionStorage.clear();
 if (location.hash === "#signed-in") {
   history.replaceState(null, "", "/");
-  message("The player is signed in", "Videos now play with this YouTube account. If it has Premium, they play without adverts.", [["Done", leave]]);
+  message("The player is signed in", "Videos now play with this YouTube account. If it has Premium, they play without adverts.", [...(after ? [["Go on with the video", () => play(JSON.parse(after))]] : []), ["Done", leave]]);
 } else commands.addEventListener("open", () => setTimeout(() => { if (told) return; if (before && !signing) { const v = JSON.parse(before); captions = v.captions; play(v, v.start, { again: true }); } else leave(); }, signing ? 300 : 3000), { once: true }); // from the connection on: a slow PC needs seconds to get there
 addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 // Without the app there is nothing to go back to: close.
@@ -352,9 +352,11 @@ commands.onmessage = (e) => {
   else if (c.type === "more") { if (video && c.id === video.id) more(c); }
   else if (c.type === "stop") { stop(); video = null; }
   else if (c.type === "signin") {
+    const next = video && JSON.stringify(video); // signing in because this video stopped
     stop();
     video = null;
     sessionStorage.setItem("signing", "1");
+    if (next) sessionStorage.setItem("after", next);
     window.postMessage({ tv: "signin" }, location.origin); // own.js brings us back here afterwards
     setTimeout(() => { location.href = c.url; }, 200);
   }

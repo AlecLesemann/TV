@@ -35,10 +35,20 @@
       const b = [...document.querySelectorAll("button.ytmA11yStylesHiddenButton")].find((e) => !/\d/.test(e.getAttribute("aria-label") || "0"));
       if (!b) return;
       const label = b.getAttribute("aria-label");
-      if (/^show/i.test(label) || (!/^hide/i.test(label) && !(gear() && seen(gear())))) b.click();
+      if (/^show/i.test(label) || (!/^hide/i.test(label) && !(gear() && seen(gear())))) { b.click(); shown = true; }
+      // Shown this way they stay, so put them away again, once the video plays and no menu is open.
+      clearTimeout(away);
+      if (shown) away = setTimeout(hide, 4000);
+    };
+    let shown = false, away = 0;
+    const hide = () => {
+      const b = document.querySelector("button.ytmA11yStylesHiddenButton[aria-label^=Hide]"), v = document.querySelector("video");
+      if (b && v && (on || v.paused)) return void (away = setTimeout(hide, 2000));
+      shown = false;
+      if (b) b.click();
     };
     const shut = () => {
-      const sheet = document.querySelector("bottom-sheet-container .ytWebScrimHiddenButton");
+      const sheet = document.querySelector("bottom-sheet-container:not([hidden]) .ytWebScrimHiddenButton");
       if (sheet) sheet.click(); else if (items().length && gear()) gear().click();
     };
     let on = false, current = null, old = "", timer = 0, playing = "";

@@ -18,8 +18,8 @@ SettingsPage {
     function nameOf(list, id) { return (list.find(x => x[0] === id) || list[0])[1] }
     function pick(title, key, list) { App.choose(title, list.map(a => ({text: a[1], v: a[0]})), list.findIndex(a => a[0] === Settings.values[key]), (i, o) => { if (o) Settings.set(key, o.v) }) }
     readonly property string night: Settings.values["look.night_design"] || "same"
-    function clock(h) { return Clock.h24 ? h + ":00" : (h % 12 || 12) + (h < 12 ? " AM" : " PM") }
-    function hour(title, key) { App.choose(title, Array.from({length: 24}, (x, h) => ({text: clock(h), h: h})), Settings.values[key], (i, o) => { if (o) Settings.set(key, o.h) }) }
+    function clock(h) { return App.hour(h) }
+    function hour(title, key) { App.pickHour(title, Settings.values[key], h => Settings.set(key, h)) }
 
     Choices {
         options: Theme.designIds.map(d => ({id: d, name: Theme.designs[d].name, design: d}))
@@ -45,6 +45,7 @@ SettingsPage {
         onChosen: id => Settings.set("look.layout", id)
     }
     Line { icon: "squares-four"; title: "App tiles"; value: page.nameOf(page.tiles, Settings.values["look.tiles"]); onActivated: page.pick("App tiles", "look.tiles", page.tiles) }
+    Line { icon: "house-line"; title: "More for the home screen"; description: "Rows, weather, greeting, countdown, note and more"; onActivated: App.stack.push(home); Component { id: home; HomeOptionsPage {} } }
     Heading { text: "Background" }
     Line {
         icon: "image"

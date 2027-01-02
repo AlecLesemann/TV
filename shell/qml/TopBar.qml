@@ -74,7 +74,9 @@ FocusScope {
             TvText { text: Tv.downloadText; muted: true; anchors.verticalCenter: parent.verticalCenter }
         }
         Round { id: search; icon: "magnifying-glass"; label: "Search"; KeyNavigation.left: library.visible ? library : apps; KeyNavigation.right: quick; onActivated: root.overlay("search") }
-        Round { id: quick; icon: "sliders-horizontal"; label: "Quick settings"; onActivated: root.overlay("quick-settings") }
+        Round { id: quick; icon: "sliders-horizontal"; label: "Quick settings"; KeyNavigation.right: surprise.visible ? surprise : sky.visible ? sky : null; onActivated: root.overlay("quick-settings") }
+        Round { id: surprise; visible: Settings.values["home.surprise"] === true && Tv.suggested.length > 1; icon: "shuffle"; label: "Surprise me"; KeyNavigation.right: sky.visible ? sky : null
+                onActivated: { const all = Tv.suggested.filter(i => i.kind !== "photo"); if (all.length) Tv.openMedia(all[Math.floor(Math.random() * all.length)]) } }
         Item { width: 14; height: 1 }
         Icon {
             name: Tv.networkIcon
@@ -83,6 +85,17 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
         }
         Item { width: 14; height: 1 }
+        Focusable {
+            id: sky
+            visible: Settings.values["home.weather"] === true && Weather.now !== ""
+            width: temperature.implicitWidth + 92
+            height: 64
+            Accessible.name: "Weather, " + Weather.now + " " + Weather.words
+            onActivated: root.overlay("forecast")
+            Rectangle { anchors.fill: parent; radius: Theme.pill(height); color: sky.focused ? Theme.focusFill : "transparent"; border.width: sky.focused ? Theme.focusBorder : 0; border.color: Theme.ringColor }
+            Icon { x: 20; anchors.verticalCenter: parent.verticalCenter; name: Weather.icon; size: 36; color: sky.focused ? Theme.focusText : Theme.text }
+            TvText { id: temperature; x: 68; anchors.verticalCenter: parent.verticalCenter; text: Weather.now; color: sky.focused ? Theme.focusText : Theme.text }
+        }
         TvText { text: Clock.time; kind: "heading"; anchors.verticalCenter: parent.verticalCenter }
     }
 }

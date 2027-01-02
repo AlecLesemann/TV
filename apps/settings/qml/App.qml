@@ -51,6 +51,9 @@ QtObject {
             })
         }, cancelled)
     }
+    // Hours of the day, for spans such as quiet hours.
+    function hour(h) { return Clock.h24 ? h + ":00" : (h % 12 || 12) + (h < 12 ? " AM" : " PM") }
+    function pickHour(title, now, then) { choose(title, Array.from({length: 24}, (x, h) => ({text: hour(h), h: h})), now, (i, o) => { if (o) then(o.h) }) }
     function toast(message, icon) { shell.call("Toast", [message, icon ? {icon: icon} : {}]) }
     // Use as a callback when only a failure needs telling.
     function report(result, error) {

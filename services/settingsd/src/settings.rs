@@ -11,8 +11,8 @@ pub struct Settings {
 
 impl Settings {
     fn guard(&self, key: &str) -> Result<()> {
-        // A child must not be able to switch off the lock that keeps them out.
-        if key.starts_with("parental.") { self.profiles.require_unlocked() } else { Ok(()) }
+        // A child must not be able to switch off the lock that keeps them out, or the limits set for them.
+        if key.starts_with("parental.") || ["family.limits", "audio.max_volume"].contains(&key) { self.profiles.require_unlocked() } else { Ok(()) }
     }
 }
 

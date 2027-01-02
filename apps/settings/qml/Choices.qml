@@ -18,7 +18,8 @@ Repeater {
         readonly property var cells: root.options.slice(index * root.columns, (index + 1) * root.columns)
         width: parent ? parent.width : 0
         height: tile.height + 30
-        readonly property real cellWidth: (width - 2 * 20 - (root.columns - 1) * 24) / root.columns
+        readonly property int across: root ? root.columns : 1
+        readonly property real cellWidth: (width - 2 * 20 - (across - 1) * 24) / across
         activeFocusOnTab: true
         Item { id: tile; height: line.cellWidth * 9 / 16 + 20 + Theme.caption * 1.4 }
         Repeater {

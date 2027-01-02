@@ -77,7 +77,10 @@ try:
         start("look"); shot("look"); keys("right ok"); check("design chosen", bool(wait(lambda: get("look.design") == "midnight"))); shot("look-midnight")
         keys("down right ok"); check("design of the next row", bool(wait(lambda: get("look.design") == "retro"))); S.Reset("look.design")
         keys("down*3 right ok"); check("layout chosen", bool(wait(lambda: get("look.layout") != "featured"))); shot("look-layouts"); keys("down*5"); shot("look-end")
-        start("look"); keys("down*6 ok"); shot("backgrounds"); keys("down*3 right ok"); check("scene chosen", bool(wait(lambda: get("background.kind") == "scene" and get("background.scene") == "dunes"))); keys("down"); shot("scenes")
+        start("look"); keys("down*6 ok"); shot("home-options"); keys("down ok"); check("surprise button off", bool(wait(lambda: get("home.surprise") is False))); keys("down ok"); check("greeting on", bool(wait(lambda: get("home.greeting") is True)))
+        keys("down*5 ok"); check("row hidden", bool(wait(lambda: list(get("home.hidden_rows") or []) == ["watching"]))); shot("home-rows")
+        for k in ("home.surprise", "home.greeting", "home.hidden_rows"): S.Reset(k)
+        start("look"); keys("down*7 ok"); shot("backgrounds"); keys("down*3 right ok"); check("scene chosen", bool(wait(lambda: get("background.kind") == "scene" and get("background.scene") == "dunes"))); keys("down"); shot("scenes")
         keys("down*4 ok"); shot("blends"); check("blend chosen", bool(wait(lambda: get("background.kind") == "blend"))); keys("down*2 ok"); shot("colours"); check("colour chosen", bool(wait(lambda: get("background.kind") == "color")))
         start("power"); keys("down*5 ok"); time.sleep(1); shot("savers"); keys("ok"); check("try it now", bool(wait(lambda: "screensaver" in log("Shell1")))); keys("down*2 ok"); check("screensaver chosen", bool(wait(lambda: get("screensaver.style") == "lights"))); keys("down*3"); shot("savers-2"); keys("down*3"); shot("savers-3"); S.Reset("screensaver.style")
         for k in json.loads(S.GetAll("")):

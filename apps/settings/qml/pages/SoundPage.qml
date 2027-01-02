@@ -58,4 +58,11 @@ SettingsPage {
         checked: Settings.values["audio.passthrough"] === true
         onToggled: next => Settings.set("audio.passthrough", next)
     }
+    Heading { text: "Not too loud" }
+    Line { icon: "speaker-low"; kind: "slider"; title: "Loudest volume"; from: 10; to: 100; step: 5; number: Settings.values["audio.max_volume"]; onMoved: next => App.askAdult(() => Settings.set("audio.max_volume", next, e => { if (e) App.report(null, e) })) }
+    Line { icon: "moon"; kind: "toggle"; title: "Quiet hours"; description: "A lower limit from " + App.hour(Settings.values["audio.quiet_from"]) + " until " + App.hour(Settings.values["audio.quiet_until"]); checked: Settings.values["audio.quiet_hours"] === true; onToggled: next => Settings.set("audio.quiet_hours", next) }
+    Line { visible: Settings.values["audio.quiet_hours"] === true; icon: "speaker-none"; kind: "slider"; title: "Loudest in quiet hours"; from: 5; to: 100; step: 5; number: Settings.values["audio.quiet_volume"]; onMoved: next => Settings.set("audio.quiet_volume", next) }
+    Line { visible: Settings.values["audio.quiet_hours"] === true; icon: "clock"; title: "Starts"; value: App.hour(Settings.values["audio.quiet_from"]); onActivated: App.pickHour("Quiet hours start", Settings.values["audio.quiet_from"], h => Settings.set("audio.quiet_from", h)) }
+    Line { visible: Settings.values["audio.quiet_hours"] === true; icon: "clock"; title: "Ends"; value: App.hour(Settings.values["audio.quiet_until"]); onActivated: App.pickHour("Quiet hours end", Settings.values["audio.quiet_until"], h => Settings.set("audio.quiet_until", h)) }
+    Line { icon: "cursor-click"; kind: "toggle"; title: "Button sounds"; description: "A soft tick for every button, on the TV's own screens"; checked: Settings.values["audio.button_sounds"] === true; onToggled: next => Settings.set("audio.button_sounds", next) }
 }

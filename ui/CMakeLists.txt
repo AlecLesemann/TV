@@ -20,7 +20,7 @@ qt_add_qml_module(tvos-system
     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml/TV/System
     SOURCES system/dbusservice.cpp system/dbusservice.h system/settingsdefaults.h
         system/keyedmodel.cpp system/keyedmodel.h
-        system/timezones.h system/soundcheck.h
+        system/timezones.h system/soundcheck.h system/keysound.h
     QML_FILES system/Clock.qml system/Settings.qml
 )
 qt_add_resources(tvos-system tvos_dbus PREFIX /tvos/dbus BASE ${CMAKE_SOURCE_DIR}/interfaces/dbus FILES ${_dbus_xml})

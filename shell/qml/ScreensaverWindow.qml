@@ -7,12 +7,12 @@ import TV.UI
 Item {
     id: root
     property bool _on: false
+    property bool _blank: false            // the picture is off while the sound plays on
     readonly property bool showing: _on
     function preview() { _on = true }            // from Settings, also when the screensaver is off
-    function start() { if (Settings.values["screensaver.enabled"] !== false) _on = true }
-    function dismiss() { _on = false }
-
-    Weather { id: weather; active: root._on }
+    function start() { if (_blank) return; if (Settings.values["screensaver.enabled"] !== false) _on = true }
+    function blank() { _blank = _on = true }
+    function dismiss() { _on = _blank = false }
 
     Loader {
         active: root._on
@@ -42,6 +42,7 @@ Item {
                 }
                 Saver {
                     id: saver
+                    visible: !root._blank
                     anchors.fill: parent
                     anchors.margins: window.inset < 1 ? -60 : 0
                     style: window.style
@@ -60,7 +61,7 @@ Item {
                     id: face
                     readonly property bool small: !saver.plain && window.style !== "art"
                     readonly property bool atRight: saver.now !== "potd" && Math.floor(window.tick / 9) % 2 === 1      // the other corner every three minutes
-                    visible: saver.plain || window.style === "art" || !saver.ownClock && Settings.values["screensaver.clock"] !== false
+                    visible: !root._blank && (saver.plain || window.style === "art" || !saver.ownClock && Settings.values["screensaver.clock"] !== false)
                     readonly property var spots: [[0.12, 0.2], [0.55, 0.6], [0.2, 0.62], [0.58, 0.18], [0.34, 0.4]]
                     x: small ? (atRight ? parent.width - width - Theme.marginX : Theme.marginX) : parent.width * spots[window.tick % 5][0]
                     y: small ? parent.height - height - Theme.marginY : parent.height * spots[window.tick % 5][1]
@@ -76,10 +77,10 @@ Item {
                     Item { width: 1; height: 14; visible: outside.visible }
                     Row {
                         id: outside
-                        visible: weather.text !== ""
+                        visible: Weather.text !== ""
                         spacing: 16
-                        Icon { name: weather.icon; size: 44; color: saver.soft; anchors.verticalCenter: parent.verticalCenter }
-                        TvText { text: weather.text; kind: "heading"; color: saver.soft; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
+                        Icon { name: Weather.icon; size: 44; color: saver.soft; anchors.verticalCenter: parent.verticalCenter }
+                        TvText { text: Weather.text; kind: "heading"; color: saver.soft; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
                     }
                 }
                 Rectangle { anchors.fill: parent; anchors.margins: -60; color: "#000000"; visible: Settings.values["screensaver.dim_at_night"] === true && Theme.within(Clock.hour, 21, 7); opacity: 0.6 }

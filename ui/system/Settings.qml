@@ -32,6 +32,8 @@ QtObject {
         })
     }
 
+    property KeySound keySound: KeySound { enabled: root.values["audio.button_sounds"] === true }
+
     property DBusService service: DBusService {
         service: "Settings1"
         onAvailableChanged: if (available) root.reload()

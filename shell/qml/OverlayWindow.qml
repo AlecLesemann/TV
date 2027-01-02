@@ -9,6 +9,7 @@ Item {
     property string name: ""
     property string shownName: ""       // stays while the layer fades out
     signal profilesRequested()
+    signal pictureOff()
 
     function show(which) { shownName = which; name = which }
     function hide() { name = "" }
@@ -39,7 +40,7 @@ Item {
                 Loader {
                     anchors.fill: parent
                     focus: true
-                    sourceComponent: root.shownName === "search" ? searchView : root.shownName === "power" ? powerView : quickView
+                    sourceComponent: root.shownName === "search" ? searchView : root.shownName === "power" ? powerView : root.shownName === "forecast" ? forecast : quickView
                     onLoaded: item.forceActiveFocus()
                 }
                 Keys.onPressed: event => {
@@ -53,6 +54,7 @@ Item {
     onNameChanged: if (name === "") lingering.restart()
 
     Component { id: searchView; SearchView { onDone: root.hide() } }
+    Component { id: forecast; ForecastView { onDone: root.hide() } }
     Component { id: powerView; PowerView { onDone: root.hide() } }
-    Component { id: quickView; QuickSettings { onDone: root.hide(); onPower: root.show("power"); onProfiles: root.profilesRequested() } }
+    Component { id: quickView; QuickSettings { onPictureOff: root.pictureOff(); onDone: root.hide(); onPower: root.show("power"); onProfiles: root.profilesRequested() } }
 }

@@ -17,12 +17,12 @@ FocusScope {
         const rows = [["watching", watching], ["recent", recentRow], ["opened", opened], ["suggested", suggestedRow], ["discover", discover]]
         const skip = JSON.parse(hidden)
         const rest = rows.filter(r => skip.indexOf(r[0]) < 0).map(r => r[1])
-        if (layout === "apps") return [top, appRow].concat(rest)
-        if (layout === "wall") return [top, wall].concat(rest)
-        if (layout === "clock") return [top, face, appRow].concat(rest)
-        return rest[0] === watching ? [top, hero, watching, appRow].concat(rest.slice(1)) : [top, hero, appRow].concat(rest)
+        if (layout === "apps") return [top, info, appRow].concat(rest)
+        if (layout === "wall") return [top, info, wall].concat(rest)
+        if (layout === "clock") return [top, info, face, appRow].concat(rest)
+        return rest[0] === watching ? [top, info, hero, watching, appRow].concat(rest.slice(1)) : [top, info, hero, appRow].concat(rest)
     }
-    readonly property var sections: order.filter(s => s !== face)      // the ones that take the focus
+    readonly property var sections: order.filter(s => s !== face && s !== info)      // the ones that take the focus
     readonly property Item first: sections[1]                          // where the page opens
     property int current: 0                       // index into `sections`
     function at(s) { return sections.indexOf(s) }
@@ -94,13 +94,18 @@ FocusScope {
                 onOverlay: name => shell.show(name)
                 onActiveFocusChanged: if (activeFocus) root.current = 0
             }
+            HomeInfo {
+                id: info
+                y: root.yOf(this)
+                width: parent.width
+            }
             Hero {
                 id: hero
                 y: root.yOf(this)
                 visible: root.has(this)
                 enabled: visible
                 width: parent.width
-                height: 500 + Math.max(0, Theme.textScale - 1) * 260
+                height: 500 - (info.height ? info.height - 6 : 0) + Math.max(0, Theme.textScale - 1) * 260
                 flow: root.flow
                 onActiveFocusChanged: if (activeFocus) { root.current = 1; show() }
                 onFeatureChanged: if (root.first === hero && (activeFocus || root.current < 2)) show()

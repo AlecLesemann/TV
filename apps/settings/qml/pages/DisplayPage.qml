@@ -80,4 +80,10 @@ SettingsPage {
         value: page.out ? page.out.name : ""
     }
     Heading { note: true; text: "Older DisplayPort to HDMI adapters show 4K at only 30 pictures a second. Automatic then uses 1080p at 60, which looks smoother." }
+    Heading { text: "Easy on the eyes" }
+    Line { icon: "sun-horizon"; kind: "toggle"; title: "Night light"; description: "Warmer colours, from " + App.hour(Settings.values["comfort.night_from"]) + " until " + App.hour(Settings.values["comfort.night_until"]); checked: Settings.values["comfort.night_light"] === true; onToggled: next => Settings.set("comfort.night_light", next) }
+    Line { visible: Settings.values["comfort.night_light"] === true; icon: "thermometer-hot"; kind: "slider"; title: "Warmth"; from: 10; to: 100; step: 10; number: Settings.values["comfort.night_strength"]; onMoved: next => Settings.set("comfort.night_strength", next) }
+    Line { visible: Settings.values["comfort.night_light"] === true; icon: "clock"; title: "Starts"; value: App.hour(Settings.values["comfort.night_from"]); onActivated: App.pickHour("Night light starts", Settings.values["comfort.night_from"], h => Settings.set("comfort.night_from", h)) }
+    Line { visible: Settings.values["comfort.night_light"] === true; icon: "clock"; title: "Ends"; value: App.hour(Settings.values["comfort.night_until"]); onActivated: App.pickHour("Night light ends", Settings.values["comfort.night_until"], h => Settings.set("comfort.night_until", h)) }
+    Line { icon: "circle-half"; kind: "slider"; title: "Dim the picture"; description: "Darker than the screen's own setting allows. Also in Quick settings."; from: 0; to: 80; step: 10; number: Settings.values["comfort.dim"]; onMoved: next => Settings.set("comfort.dim", next) }
 }

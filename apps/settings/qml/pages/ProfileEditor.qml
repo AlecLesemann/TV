@@ -1,5 +1,6 @@
 import QtQuick
 import TV.UI
+import TV.System
 import TV.SettingsApp
 
 SettingsPage {
@@ -12,6 +13,15 @@ SettingsPage {
     readonly property var ratings: [["", "No limit"], ["G", "G: everyone"], ["PG", "PG: with guidance"], ["14A", "14A: 14 and older"], ["18A", "18A: 18 and older"]]
     title: person.name || ""
 
+    // Time limits are kept by profile: [id, minutes a day, bedtime, hour it ends].
+    readonly property var limits: (Settings.values["family.limits"] || []).find(l => l[0] === profileId) || [profileId, 0, -1, 7]
+    function times(m) { return !m ? "No limit" : m < 60 ? m + " minutes" : m / 60 + (m === 60 ? " hour" : " hours").replace(".5", "½") }
+    function limit(i, value, until) {
+        const l = limits.slice()
+        l[i] = value
+        if (until !== undefined) l[3] = until
+        App.askAdult(() => Settings.set("family.limits", (Settings.values["family.limits"] || []).filter(x => x[0] !== profileId).concat([l]), e => { if (e) App.report(null, e) }))
+    }
     function change(fields) { App.profileService.call("Update", [profileId, fields], App.report) }
     function newPin(old) {
         let first = ""
@@ -87,6 +97,25 @@ SettingsPage {
         description: "For your own films, where a rating is known. Streaming services have their own controls."
         value: (page.ratings.find(r => r[0] === (page.person.max_rating || "")) || ["", page.person.max_rating])[1]
         onActivated: App.choose("Highest age rating", page.ratings.map(r => ({text: r[1], rating: r[0]})), page.ratings.findIndex(r => r[0] === (page.person.max_rating || "")), (i, o) => { if (o) page.change({max_rating: o.rating}) })
+    }
+    Line {
+        visible: page.person.kids === true
+        icon: "hourglass"
+        title: "TV time per day"
+        description: "Counts while an app is open"
+        value: page.times(page.limits[1])
+        onActivated: { const all = [0, 30, 60, 90, 120, 180, 240]; App.choose("TV time per day", all.map(m => ({text: page.times(m), m: m})), all.indexOf(page.limits[1]), (i, o) => { if (o) page.limit(1, o.m) }) }
+    }
+    Line {
+        visible: page.person.kids === true
+        icon: "moon"
+        title: "Bedtime"
+        value: page.limits[2] < 0 ? "None" : App.hour(page.limits[2]) + " until " + App.hour(page.limits[3])
+        onActivated: App.choose("Bedtime", [{text: "None", h: -1}].concat([17, 18, 19, 20, 21, 22, 23].map(h => ({text: App.hour(h), h: h}))), -1, (i, o) => {
+            if (!o) return
+            if (o.h < 0) { page.limit(2, -1); return }
+            App.choose("Until", [5, 6, 7, 8, 9, 10].map(h => ({text: App.hour(h), h: h})), 2, (j, u) => { if (u) page.limit(2, o.h, u.h) })
+        })
     }
     Line {
         icon: "trash"

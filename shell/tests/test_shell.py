@@ -81,7 +81,7 @@ def quick(tv):
     tv.keys("right right left", .15); assert [c[2] for c in tv.calls("Audio1", "SetVolume")] == [45, 50, 45]; tv.keys("ok"); tv.expect_call("Audio1", "ToggleMute")
     tv.keys("down ok", .3); tv.expect("TV (HDMI)"); tv.keys("down ok", .3); tv.expect_call("Audio1", "SetDefault", "analog"); tv.expect("Sound output, Headphones")
     tv.keys("down down down ok", .3); tv.expect("Off"); tv.keys("down down ok", .3); tv.expect_call("Power1", "SetSleepTimer", 30); tv.expect("Sleep timer, 30 minutes")
-    tv.keys("down down", .2); tv.expect("Profiles"); tv.keys("right right", .2); tv.expect("Power"); tv.keys("up", .2); tv.expect("All settings"); tv.keys("down", .2); tv.expect("Power")
+    tv.keys("down down down down down", .2); tv.expect("Profiles"); tv.keys("right right", .2); tv.expect("Power"); tv.keys("up", .2); tv.expect("All settings"); tv.keys("down", .2); tv.expect("Power")
     tv.keys("ok", .5); assert tv.overlay() == "power"; tv.expect("Sleep"); tv.keys("right right", .1); tv.expect("Restart"); tv.keys("ok"); tv.expect_call("Power1", "Restart"); assert tv.overlay() == ""
     tv.shell1("ShowOverlay", "quick-settings"); time.sleep(.4); tv.keys("down down ok", .3); tv.expect_call("Apps1", "Launch", "settings", '{"page":"network"}'); time.sleep(1.2)
     tv.shell1("ShowOverlay", "power"); time.sleep(.4); tv.shell1("ShowOverlay", "power"); time.sleep(.4); assert tv.overlay() == ""
@@ -144,7 +144,7 @@ class Forecast(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         Forecast.asked.append(self.path); self.send_response(200); self.end_headers()
-        self.wfile.write(json.dumps(dict(current=dict(temperature_2m=-2.6, weather_code=71, is_day=0), daily=dict(temperature_2m_max=[1.2], temperature_2m_min=[-7.8]))).encode())
+        self.wfile.write(json.dumps(dict(current=dict(temperature_2m=-2.6, weather_code=71, is_day=0), daily=dict(time=["2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07"], temperature_2m_max=[1.2, 3, 4, 0, -2, 5], temperature_2m_min=[-7.8, -4, -1, -5, -9, 0], weather_code=[71, 3, 61, 0, 2, 45], precipitation_probability_max=[80, 20, 90, 0, 5, 10], sunrise=["2027-01-02T07:59"] * 6, sunset=["2027-01-02T16:10"] * 6))).encode())
 def forecast():
     s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Forecast); threading.Thread(target=s.serve_forever, daemon=True).start(); return s.server_port
 
@@ -174,6 +174,18 @@ def backgrounds(tv):
                         ("city", "night"), ("city", "sunset"), ("hills", "day"), ("hills", "sunrise"), ("waves", "day"), ("waves", "sunset")]:
         setting(tv, "background.scene", scene); setting(tv, "background.time", when); tv.shot(f"bg-{scene}-{when}", .7)
     setting(tv, "background.kind", "blend"); tv.shot("bg-blend"); setting(tv, "background.kind", "color"); tv.shot("bg-color")
+def home_extras(tv):
+    """What the viewer can add to the home screen, the layers over it, and the app that opens first."""
+    setting(tv, "home.greeting", True); setting(tv, "home.note", "Pizza tonight at six"); setting(tv, "home.countdown", ["Emma's birthday", "2020-05-09", True]); setting(tv, "home.second_clock", "Asia/Tokyo")
+    setting(tv, "weather.place", ["Kelowna", 49.88, -119.49]); tv.shot("extras", 1.5); tv.keys("up right right right right right right right", .2); tv.shot("extras-weather"); assert tv.focus()[2].startswith("Weather, -3"), tv.focus()
+    tv.keys("ok", .8); tv.shot("forecast"); tv.keys("ok", .6); assert tv.overlay() == ""; tv.keys("left", .2); tv.expect("Surprise me"); tv.keys("ok", .5); tv.expect_call("Apps1", "Launch", "player"); tv.emit("Apps1", "ForegroundChanged", ""); tv.keys("back", .3)
+    setting(tv, "comfort.night_from", 0); setting(tv, "comfort.night_until", 23); setting(tv, "comfort.night_light", True); tv.shot("night-light", 1.5); setting(tv, "comfort.dim", 60); tv.shot("dimmed", 1.5)
+    setting(tv, "comfort.night_light", False); setting(tv, "comfort.dim", 0)
+    tv.shell1("ShowOverlay", "picture-off"); tv.shot("picture-off"); assert tv.focus()[0] == "Screensaver"; tv.keys("ok", .5); tv.keys("up", .3); assert tv.focus()[0] == "TV"
+def family(tv):
+    tv.emit("Profiles1", "ActiveChanged", "p2"); time.sleep(1.5); setting(tv, "family.limits", [["p2", 60, -1, 7]]); time.sleep(.5)
+    setting(tv, "family.used", [["p2", time.strftime("%Y-%m-%d"), 60]]); tv.shot("time-up", 1.5); tv.expect("30 more minutes"); tv.keys("ok", .5); tv.type("1234"); time.sleep(1)
+    assert tv.focus()[0] == "TV", tv.focus(); last = [c for c in tv.calls("Settings1", "Set") if c[2] == "family.used"][-1]; assert json.loads(last[3])[0][2] == 30, last
 def sleep_after_video(tv):
     tv.shell1("ShowOverlay", "quick-settings"); time.sleep(.5); tv.keys("down down down down ok", .3)
     tv.expect("Off"); tv.shot("sleep-choices"); tv.keys("down down down down down down ok", .4); tv.expect_call("Power1", "SleepAfterVideo", True); tv.shot("sleep-chosen")
@@ -199,13 +211,13 @@ def monkey(tv):
     tv.shell1("HideOverlay"); tv.bus("org.tvos.Apps1", "/org/tvos/Apps1", "org.tvos.Apps1.GoHome"); time.sleep(1)
     before = tv.focus(); tv.keys("back back back back", .4); tv.keys("down", .4); tv.keys("up", .4); assert tv.focus() != ("", "", ""), before; tv.shot("monkey")
 
-MOCK = dict(install=["--profiles", "2"], profiles=["--profiles", "3"], restart=["--profiles", "2"], setup=["--fresh"], setup_wired=["--fresh", "--wired"], setup_offline=["--fresh", "--wired"], empty=["--empty"])
-TESTS = [rows, topbar, launch, media, browser, install, move, designs, backgrounds, search, quick, profiles, setup, setup_wired, setup_offline, screensaver, savers, weather, sleep_after_video, restart, empty, monkey]
+MOCK = dict(family=["--profiles", "3"], install=["--profiles", "2"], profiles=["--profiles", "3"], restart=["--profiles", "2"], setup=["--fresh"], setup_wired=["--fresh", "--wired"], setup_offline=["--fresh", "--wired"], empty=["--empty"])
+TESTS = [rows, topbar, launch, media, browser, install, move, designs, backgrounds, search, quick, profiles, setup, setup_wired, setup_offline, screensaver, savers, weather, home_extras, family, sleep_after_video, restart, empty, monkey]
 
 def run(test):
     start = time.time(); tv = None
     try:
-        tv = Tv(mock=[*MOCK.get(test.__name__, []), "--art", os.environ.get("ART", "/tmp/art")], args=[f"--weather-api=http://127.0.0.1:{forecast()}"] if test is weather else [])
+        tv = Tv(mock=[*MOCK.get(test.__name__, []), "--art", os.environ.get("ART", "/tmp/art")], args=[f"--weather-api=http://127.0.0.1:{forecast()}"] if test in (weather, home_extras) else [])
         test(tv)
         bad = tv.warnings()
         # Opening a menu and closing it before it has loaded abandons the load, which Qt reports.

@@ -133,6 +133,18 @@ impl Audio {
             }
         });
         let me = self.clone();
+        tokio::spawn(async move {
+            loop {
+                me.obey_limit().await;
+                tokio::time::sleep(Duration::from_secs(30)).await;
+            }
+        });
+        let me = self.clone();
+        on_change(&self.ctx, &["audio.max_volume", "audio.quiet_"], move |_, _| {
+            let me = me.clone();
+            async move { me.obey_limit().await }
+        });
+        let me = self.clone();
         on_change(&self.ctx, &["audio.output", "audio.surround", "audio.passthrough", "audio.volume"], move |k, v| {
             let me = me.clone();
             async move {
@@ -149,6 +161,20 @@ impl Audio {
         });
     }
 
+    /// The loudest volume allowed now: the household's limit, and a lower one during quiet hours.
+    fn limit(&self) -> u32 {
+        let max = self.ctx.get_u32("audio.max_volume").clamp(10, 100);
+        let quiet = self.ctx.get_bool("audio.quiet_hours") && within(local_hour(), self.ctx.get_u32("audio.quiet_from"), self.ctx.get_u32("audio.quiet_until"));
+        if quiet { max.min(self.ctx.get_u32("audio.quiet_volume")) } else { max }
+    }
+
+    async fn obey_limit(&self) {
+        let loud = self.state.lock().unwrap().volume > self.limit();
+        if loud {
+            self.change(|_| {}).await;
+        }
+    }
+
     async fn apply_volume(&self) {
         let (sink, volume, muted) = {
             let s = self.state.lock().unwrap();
@@ -162,6 +188,7 @@ impl Audio {
         let (volume, muted) = {
             let mut s = self.state.lock().unwrap();
             f(&mut s);
+            s.volume = s.volume.min(self.limit());
             (s.volume, s.muted)
         };
         self.push.notify_one();
@@ -246,6 +273,25 @@ impl Audio {
                 eprintln!("audio passthrough: {e}");
             }
         }
+    }
+}
+
+/// Whether an hour lies in a span that may cross midnight.
+fn within(hour: u32, from: u32, until: u32) -> bool {
+    if from <= until { (from..until).contains(&hour) } else { hour >= from || hour < until }
+}
+
+fn local_hour() -> u32 {
+    unsafe extern "C" {
+        fn tzset();
+    }
+    // SAFETY: both calls only read the time zone files and write to `t`. tzset notices when the zone was changed.
+    unsafe {
+        let now = libc::time(std::ptr::null_mut());
+        let mut t: libc::tm = std::mem::zeroed();
+        tzset();
+        libc::localtime_r(&now, &mut t);
+        t.tm_hour as u32
     }
 }
 
@@ -352,6 +398,13 @@ mod tests {
                                        "profiles": ["output:hdmi-stereo", "output:hdmi-surround", "pro-audio"]},
                      "hdmi-output-1": {"description": "HDMI / DisplayPort 2", "type": "HDMI", "priority": 5800, "availability": "not available", "properties": {},
                                        "profiles": ["output:hdmi-stereo-extra1"]}}}])
+    }
+
+    #[test]
+    fn quiet_hours_cross_midnight() {
+        assert_eq!([21, 22, 23, 0, 6, 7].map(|h| within(h, 22, 7)), [false, true, true, true, true, false]);
+        assert_eq!([12, 13, 15].map(|h| within(h, 13, 15)), [false, true, false]);
+        assert!(!within(5, 5, 5));
     }
 
     #[test]

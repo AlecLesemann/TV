@@ -40,7 +40,7 @@ TvWindow {
         anchors.fill: parent
         z: 1200
         active: false
-        sourceComponent: ProfilePicker { onDone: { picker.active = false; stack.forceActiveFocus() } }
+        sourceComponent: ProfilePicker { onDone: { picker.active = false; stack.forceActiveFocus(); window.openFirst() } }
         onLoaded: { item.open() }
     }
     Loader {
@@ -56,9 +56,21 @@ TvWindow {
     function greet() {
         if (started || !Settings.loaded || Tv.profiles.length === 0) return
         started = true
-        if (shell.service.firstStart() && !setupNeeded && (Tv.profiles.length > 1 || Tv.profiles[0].has_pin))
+        const fresh = shell.service.firstStart()
+        starting = fresh
+        if (fresh && !setupNeeded && (Tv.profiles.length > 1 || Tv.profiles[0].has_pin))
             picker.active = true
+        else if (!setupNeeded) openFirst()
     }
+    // The app this profile wants to see at once. Only right after the TV has started, and not after going home.
+    property bool starting: true
+    function openFirst() {
+        const id = Settings.values["home.start_app"], a = id && Tv.app(id)
+        if (!starting || id && Tv.apps.length === 0) return
+        starting = false
+        if (a && a.installed && Tv.foreground === "") Tv.open(id)
+    }
+    Connections { target: Tv; enabled: window.starting && window.started && !picker.active; function onAppsChanged() { window.openFirst() } }
     Connections { target: Settings; function onLoadedChanged() { window.greet() } }
 
     function go(page, properties) {

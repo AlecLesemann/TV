@@ -9,26 +9,8 @@ SettingsPage {
     readonly property var actions: [["menu", "Ask what to do"], ["sleep", "Sleep"], ["off", "Turn off"]]
     readonly property int timer: App.power.props.SleepTimer || 0
     readonly property var place: Settings.values["weather.place"] || []
-    // Tests point this at a stand-in.
-    readonly property string weatherApi: (Application.arguments.find(a => a.startsWith("--weather-api=")) || "=https://geocoding-api.open-meteo.com").replace(/^[^=]*=/, "")
-    function findTown() {
-        App.edit("Your town", "", {hint: "For the weather", done: "Search", minLength: 2, maxLength: 60, capitalise: true}, text => {
-            const x = new XMLHttpRequest()
-            busy = true
-            x.onreadystatechange = () => {
-                if (x.readyState !== XMLHttpRequest.DONE) return
-                busy = false
-                let found = null
-                try { if (x.status === 200) found = JSON.parse(x.responseText).results || [] } catch (e) {}
-                if (!found) App.ask("The town search didn't answer", "Check the TV's internet connection and try again.", ["OK"])
-                else if (!found.length) App.ask("No town found", "Check the spelling, or try a larger town nearby. Leave out the province or country.", ["OK"])
-                else App.choose("Which one?", found.map(f => ({text: [f.name, f.admin1, f.country].filter(Boolean).join(", "), place: [f.name, f.latitude, f.longitude]})), -1,
-                                (i, o) => { if (o) Settings.set("weather.place", o.place) })
-            }
-            x.open("GET", weatherApi + "/v1/search?count=8&language=en&format=json&name=" + encodeURIComponent(text.trim()))
-            x.send()
-        })
-    }
+    Towns { id: towns; onBusyChanged: page.busy = busy }
+    function findTown() { towns.find() }
     function minutes(n) { return n === 0 ? "Never" : n < 60 ? n + " minutes" : n === 60 ? "1 hour" : n / 60 + " hours" }
     function pick(title, key, values, text) { App.choose(title, values.map(v => ({text: text(v), v: v})), values.indexOf(Settings.values[key]), (i, o) => { if (o) Settings.set(key, o.v) }) }
 

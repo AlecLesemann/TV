@@ -398,5 +398,121 @@
     "type": "array",
     "default": [],
     "scope": "profile"
+  },
+  "audio.max_volume": {
+    "type": "integer",
+    "default": 100,
+    "scope": "system",
+    "min": 10,
+    "max": 100
+  },
+  "audio.quiet_hours": {
+    "type": "boolean",
+    "default": false,
+    "scope": "system"
+  },
+  "audio.quiet_from": {
+    "type": "integer",
+    "default": 22,
+    "scope": "system",
+    "min": 0,
+    "max": 23
+  },
+  "audio.quiet_until": {
+    "type": "integer",
+    "default": 7,
+    "scope": "system",
+    "min": 0,
+    "max": 23
+  },
+  "audio.quiet_volume": {
+    "type": "integer",
+    "default": 30,
+    "scope": "system",
+    "min": 5,
+    "max": 100
+  },
+  "audio.button_sounds": {
+    "type": "boolean",
+    "default": false,
+    "scope": "profile"
+  },
+  "comfort.night_light": {
+    "type": "boolean",
+    "default": false,
+    "scope": "system"
+  },
+  "comfort.night_from": {
+    "type": "integer",
+    "default": 20,
+    "scope": "system",
+    "min": 0,
+    "max": 23
+  },
+  "comfort.night_until": {
+    "type": "integer",
+    "default": 7,
+    "scope": "system",
+    "min": 0,
+    "max": 23
+  },
+  "comfort.night_strength": {
+    "type": "integer",
+    "default": 50,
+    "scope": "system",
+    "min": 10,
+    "max": 100
+  },
+  "comfort.dim": {
+    "type": "integer",
+    "default": 0,
+    "scope": "system",
+    "min": 0,
+    "max": 80
+  },
+  "home.weather": {
+    "type": "boolean",
+    "default": true,
+    "scope": "profile"
+  },
+  "home.surprise": {
+    "type": "boolean",
+    "default": true,
+    "scope": "profile"
+  },
+  "home.greeting": {
+    "type": "boolean",
+    "default": false,
+    "scope": "profile"
+  },
+  "home.note": {
+    "type": "string",
+    "default": "",
+    "scope": "profile"
+  },
+  "home.countdown": {
+    "type": "array",
+    "default": [],
+    "scope": "profile"
+  },
+  "home.second_clock": {
+    "type": "string",
+    "default": "",
+    "scope": "profile"
+  },
+  "home.start_app": {
+    "type": "string",
+    "default": "",
+    "scope": "profile"
+  },
+  "family.limits": {
+    "type": "array",
+    "default": [],
+    "scope": "system"
+  },
+  "family.used": {
+    "type": "array",
+    "default": [],
+    "scope": "system"
   }
 }

@@ -4,7 +4,7 @@ foreach(f ${_shell_qml})
     get_filename_component(_name ${f} NAME)
     set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${_name})
 endforeach()
-set_source_files_properties(qml/Tv.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Tv.qml qml/Weather.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_executable(tvos-shell main.cpp)
 qt_add_qml_module(tvos-shell

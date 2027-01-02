@@ -1,2 +1,3 @@
 docs/STATUS.md merge=union
 vm/*.cmd -text
+vm/vmware/* -text

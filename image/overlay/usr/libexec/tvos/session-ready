@@ -1,5 +1,12 @@
 #!/bin/sh
 # Called by sway when it is ready: hands its environment to the user services and (re)starts them.
 dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \
-  QT_QPA_PLATFORM QT_WAYLAND_DISABLE_WINDOWDECORATION MOZ_ENABLE_WAYLAND XCURSOR_SIZE QSG_RHI_BACKEND LIBGL_ALWAYS_SOFTWARE
+  QT_QPA_PLATFORM QT_WAYLAND_DISABLE_WINDOWDECORATION MOZ_ENABLE_WAYLAND XCURSOR_SIZE QSG_RHI_BACKEND LIBGL_ALWAYS_SOFTWARE TVOS_BROWSER_FLAGS
+rm -f /tmp/tvos-trying-gpu
+# Tells the PC what draws the picture: "vmrun readVariable TV.vmx guestVar tvos.renderer" there shows SVGA3D or llvmpipe.
+if [ "$(systemd-detect-virt --vm)" = vmware ]; then
+  (r=$(eglinfo -B -p gbm 2>/dev/null | sed -n 's/^OpenGL.* renderer: //p' | head -1)
+   . /usr/lib/os-release
+   vmware-rpctool "info-set guestinfo.tvos.renderer ${r:-unknown}, compositor ${WLR_RENDERER:-auto}, version $VERSION_ID") >/dev/null 2>&1 &
+fi
 exec systemctl --user restart tvos-session.target

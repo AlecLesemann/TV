@@ -56,11 +56,14 @@ private:
         if (QFile routes(QStringLiteral("/proc/net/route")); routes.open(QIODevice::ReadOnly))
             for (const QByteArray &line : routes.readAll().split('\n'))
                 if (const QList<QByteArray> f = line.split('\t'); main.isEmpty() && f.size() > 2 && f[1] == "00000000") main = QString::fromLatin1(f[0]);
+        // VirtualBox's NAT address cannot be reached from outside, so it comes last even when it leads to the internet.
+        const auto rank = [](const QHostAddress &ip, bool leads) { return ip == QHostAddress(QStringLiteral("10.0.2.15")) ? 1 : leads ? 3 : 2; };
+        int best = 0;
         QString found;
         for (const QNetworkInterface &i : QNetworkInterface::allInterfaces()) {
             if (!(i.flags() & QNetworkInterface::IsUp) || (i.flags() & QNetworkInterface::IsLoopBack)) continue;
             for (const QNetworkAddressEntry &a : i.addressEntries())
-                if (a.ip().protocol() == QAbstractSocket::IPv4Protocol && !a.ip().isLinkLocal() && (found.isEmpty() || i.name() == main)) found = a.ip().toString();
+                if (a.ip().protocol() == QAbstractSocket::IPv4Protocol && !a.ip().isLinkLocal() && rank(a.ip(), i.name() == main) > best) { best = rank(a.ip(), i.name() == main); found = a.ip().toString(); }
         }
         if (found == m_ip) return;
         m_ip = found;

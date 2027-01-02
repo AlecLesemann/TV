@@ -112,6 +112,7 @@ Run with `apps/tools/tests/logic.mjs` (sums, node) and `apps/tools/tests/run.py`
 |---|---|
 | All 23 tools | Opened and used with keys |
 | Rates (frankfurter.dev), stations (radio-browser.info), Wiktionary, news feeds | Against stand-ins that answer as their documentation says; the real sites could not be reached |
+| In the complete image in a VM | Opens; a timer rings with sound over the home screen and stops with OK. A screenshot lands in Photos |
 | Radio and sleep sounds | The players start with the right sound; ffplay played a local stream and the filters make sound. Not heard on a TV |
 
 ## Home screen and shared interface (shell, ui)

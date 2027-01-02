@@ -1,14 +1,4 @@
 {
-  "youtube": {
-    "logo": {
-      "color": "#0f0f0f",
-      "sources": [
-        {
-          "url": "https://www.gstatic.com/youtube/img/web/maskable/logo_512x512.png"
-        }
-      ]
-    }
-  },
   "netflix": {
     "logo": {
       "color": "#000000",

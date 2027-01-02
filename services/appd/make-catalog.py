@@ -57,9 +57,8 @@ def art(app, width, height):
 UNTESTED = "Not yet tested with a subscription on this TV."
 web = {"kind": "web", "category": "video", "keymap": "web", "preinstalled": True}
 APPS = [
-    dict(web, id="youtube", name="YouTube", url="https://www.youtube.com/", description="Videos, live streams and music from creators around the world.",
-         limitations=["Works without signing in. Sign in for subscriptions and history.", "Purchased films may play in lower quality in a browser."],
-         search_url="https://www.youtube.com/results?search_query={query}", colors=("#c4161c", "#5c0508", "#ffffff")),
+    dict(web, id="youtube-web", name="YouTube website", preinstalled=False, url="https://www.youtube.com/", description="The YouTube website in a browser, for videos that only play there.",
+         limitations=["Works without signing in. Sign in for subscriptions and history.", "Purchased films may play in lower quality in a browser."], colors=("#c4161c", "#5c0508", "#ffffff")),
     dict(web, id="netflix", name="Netflix", url="https://www.netflix.com/", description="Series, films, documentaries and live events.",
          drm="widevine", subscription=True, limitations=["Requires a Netflix subscription.", "Up to 1080p. Netflix does not officially support Linux.", UNTESTED],
          search_url="https://www.netflix.com/search?q={query}", colors=("#2a0a0d", "#0a0203", "#e50914")),
@@ -93,6 +92,7 @@ APPS = [
          limitations=["Streaming apps do not open without it."], colors=("#2b3a55", "#0c111c", "#ffffff")),
 ]
 logos = json.loads((pathlib.Path(__file__).parent / "logos.json").read_text())
+# apps/youtube (native) and apps/catalog/youtube-player are kept by hand.
 for app in APPS:
     d = ROOT / app["id"]
     d.mkdir(parents=True, exist_ok=True)

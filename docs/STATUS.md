@@ -55,6 +55,18 @@ settings service, using Chrome for Testing 159. No GPU, sound, AppArmor or real 
 | Automatic updates | Code only |
 | Any streaming service signed in | Not tested |
 
+## YouTube app (apps/youtube)
+
+Run with the tests in `apps/youtube/tests`. YouTube and Google are stand-ins everywhere: their sites could not be reached.
+
+| Item | State |
+|---|---|
+| Screens: setup, sign-in, home, subscriptions, library, channel, search, account | Driven with remote keys against a stand-in API |
+| Sign-in, token refresh, quota and network errors, history | Tested against a stand-in |
+| Player page: keys, seeking, pointer, errors, signing in, recovery | Tested in Chromium with a stand-in for YouTube's player |
+| The app, appd and real Chrome together | Not tested |
+| Real YouTube playback, a real Google sign-in, Premium without adverts, hardware decoding | Not tested |
+
 ## Home screen and shared interface (shell, ui)
 
 Run with `shell/tests/test_shell.py` (real keys in headless sway, stand-in services) and `shell/tests/perf.py`.

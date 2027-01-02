@@ -8,6 +8,7 @@
   const O = TVOverlay, G = TVGeometry, K = TVKeyboard;
   const TOP = window === window.top;
   const rules = TVRules(location.hostname);
+  const LENT = !TOP && location.ancestorOrigins[0] === TVRules.ownPage; // the video in our own page: see own.js
   const SELECTOR =
     "a[href],button,input:not([type=hidden]),select,textarea,summary,iframe,video[controls],[contenteditable='']," +
     "[contenteditable=true],[role=button],[role=link],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox]," +
@@ -479,9 +480,10 @@
         return;
       }
     }
-    if (name === "menu") {
+    if (name === "menu" || (LENT && name === "back")) {
       take();
       if (e.repeat) return;
+      if (LENT) return void send({ type: "back" });
       setMode(mode === "pointer" ? "focus" : "pointer");
       O.say(mode === "pointer" ? "Pointer on. Press Menu to turn it off." : "Pointer off");
       return;
@@ -557,7 +559,8 @@
   function activateFrame() {
     active = true;
     chrome.runtime.sendMessage({ type: "claim" }).then((pending) => {
-      if (!pending) return;
+      if (LENT && (!pending || pending.mode !== "pointer")) active = false; // a mouse click: our page takes the keys back
+      if (!pending || !active) return;
       if (pending.mode === "pointer") {
         mode = "pointer";
         if (pending.x !== undefined) {
@@ -644,6 +647,11 @@
       if (current === frame) enterFrame(frame, msg.dir); // nothing further that way
     } else if (msg.type === "inactive") {
       active = false;
+      if (mode === "pointer") {
+        mode = "focus";
+        cursor.held.clear();
+        O.hidePointer();
+      }
       O.hideRing();
     }
   });

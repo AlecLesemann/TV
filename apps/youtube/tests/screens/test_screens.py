@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Walks through the YouTube app with remote keys on a headless screen, against stand-ins for YouTube and appd.
+Run in the builder after a build; needs the packages of apps/player/tests/tv.py. Pictures go to $OUT."""
+import json, os, sys, tempfile, time, urllib.request
+ROOT = os.path.abspath(os.path.dirname(os.path.abspath(__file__)) + "/../../../..")
+sys.path[:0] = [ROOT + "/apps/player/tests"]
+import dbus.service, tv, fake_youtube
+
+api = fake_youtube.start()
+os.environ.update(TVOS_YOUTUBE_API=api, TVOS_YOUTUBE_OAUTH=api, TVOS_TRACE="1")
+closed = []
+
+
+class Apps(tv.Apps):
+    @dbus.service.method("org.tvos.Apps1", in_signature="s", out_signature="s")
+    def Get(self, i): return json.dumps({"id": str(i), "state": "stopped", "installed": True})
+    @dbus.service.method("org.tvos.Apps1", in_signature="s")
+    def Close(self, i): closed.append(str(i))
+
+
+tv.Apps = Apps
+media = tempfile.mkdtemp(); t = tv.Tv(media)
+focus = lambda: [l for l in t.log("youtube").splitlines() if "trace focus" in l][-1].split("|", 1)[1]
+def expect(text, secs=6):
+    try: t.wait(lambda: text in focus(), text, secs)
+    except AssertionError: raise AssertionError(f"expected focus on {text!r}; log: " + t.log("youtube")[-1500:]) from None
+def event(**e): urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:47800/event", json.dumps(e).encode(), {"Host": "player.localhost:47800", "Origin": "http://player.localhost:47800"}))
+def launched(): return t.wait(lambda: t.apps.launched, "a launch") and t.apps.launched.pop(0)
+
+t.start("youtube", {}); expect("Type it here"); t.shot("yt-1-setup")
+t.keys("ok"); time.sleep(.5); t.shot("yt-2-typing"); t.keys("back"); expect("Type it here")
+t.app.kill(); t.app.wait()
+json.dump({"id": "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com", "secret": "not-a-real-secret-0123456789"}, open(t.dir + "/state/youtube-client.json", "w"))
+t.start("youtube", {}); expect("New code"); t.shot("yt-3-signin", 1.5)
+fake_youtube.Fake.approved = True
+t.wait(lambda: "TubeCard" in focus(), "home", 10); t.shot("yt-4-home", 1.5)
+t.keys("down right right"); t.shot("yt-5-home-row"); first = focus()
+t.keys("menu"); expect("Play"); t.shot("yt-6-menu"); t.keys("back"); expect(first.split("|")[1][:12])
+t.keys("ok"); assert launched() == ("youtube-player", {}), "player"; time.sleep(.3)
+event(type="left"); assert launched() == ("youtube", {}), "return"; time.sleep(.3)
+expect(first.split("|")[1][:12])
+t.keys("left left left"); expect("Home"); t.shot("yt-7-rail"); t.keys("down ok"); t.wait(lambda: "TubeCard" in focus(), "subscriptions"); t.shot("yt-8-subscriptions", 1.5)
+t.keys("ok"); t.wait(lambda: "TubeCard" in focus() and "ago" in focus(), "a video of the channel"); t.shot("yt-9-channel"); top = focus(); t.keys("down down down right"); assert focus() != top; t.shot("yt-10-channel-down"); t.keys("back"); t.wait(lambda: "Channel" in focus(), "channel card")
+t.keys("back down ok"); time.sleep(1.5); t.shot("yt-11-library")
+t.keys("back down ok"); expect("Premium"); t.shot("yt-12-account")
+t.keys("back up up up up ok"); time.sleep(.5); t.keys("c a t"); time.sleep(.2); t.keys("down down down down down down down"); expect("Search"); t.keys("ok"); t.wait(lambda: "TubeCard" in focus(), "results"); t.shot("yt-13-search", 1.5)
+t.keys("right right"); t.keys("left left left"); t.wait(lambda: "Keyboard" in focus(), "keyboard")
+t.keys("back back"); time.sleep(.3); expect("Home"); t.keys("back"); t.wait(lambda: t.app.poll() is not None, "the app to close"); assert "youtube-player" in closed
+bad = [l for l in t.log("youtube").splitlines() if "trace" not in l and any(w in l for w in ("Error", "not defined", "Unable to assign", "Unknown icon", "Binding loop", "non-existent", "Cannot"))]
+assert not bad, "\n".join(bad[:10])
+print("screens: passed")

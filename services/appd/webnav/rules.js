@@ -26,6 +26,7 @@
     const key = Object.keys(SITES).find((s) => host === s || host.endsWith("." + s));
     return Object.assign({}, DEFAULTS, key ? SITES[key] : {});
   };
+  root.TVRules.ownPage = "http://player.localhost:47800"; // see own.js
   root.TVRules.lightCodecSites = Object.keys(SITES).filter((s) => SITES[s].lightCodecs);
   if (typeof module !== "undefined") module.exports = root.TVRules;
 })(globalThis);

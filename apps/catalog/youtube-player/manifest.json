@@ -1,0 +1,15 @@
+{
+  "kind": "web",
+  "category": "video",
+  "keymap": "web",
+  "preinstalled": true,
+  "removable": false,
+  "hidden": true,
+  "id": "youtube-player",
+  "name": "YouTube player",
+  "url": "http://player.localhost:47800/",
+  "description": "Shows the videos of the YouTube app. Opened by that app only.",
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "color": "#c4161c"
+}

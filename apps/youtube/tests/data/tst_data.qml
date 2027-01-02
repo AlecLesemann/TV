@@ -61,6 +61,36 @@ TestCase {
         calls = []
     }
 
+    // ---- Likes and comments ----
+
+    function comment(id, more) { return {id: id, snippet: Object.assign({authorDisplayName: "@a", textDisplay: "<b>hi</b> & bye", likeCount: 1500, publishedAt: "2026-01-01T00:00:00Z"}, more || {})} }
+    function test_comments() {
+        signIn()
+        api = {commentThreads: q => q.key ? ok({nextPageToken: "n", items: [{snippet: {topLevelComment: comment("c1"), totalReplyCount: 2}}]}) : apiError(403, "insufficientPermissions"), comments: q => ok({items: [comment("r1", {likeCount: 0})]})}
+        let b = box(); Tube.comments("v", "", b.take); compare(got(b)[1].reason, "noKey")
+        verify(!Tube.setKey("short")); verify(!Tube.setKey(goodId)); verify(Tube.setKey(" AIza" + "k".repeat(35) + " ")); compare(Tube.client.id, goodId)
+        b = box(); Tube.comments("v", "", b.take); let a = got(b); compare(a[1], null); compare(a[2], "n")
+        compare(a[0][0].text, "<b>hi</b> & bye"); compare(a[0][0].replies, 2); compare(a[0][0].likes, "2K")
+        b = box(); Tube.replies("c1", "", b.take); a = got(b); compare(a[0][0].id, "r1"); compare(a[0][0].likes, ""); compare(calls[calls.length - 1].query.parentId, "c1")
+        api = {commentThreads: q => apiError(403, "commentsDisabled")}
+        b = box(); Tube.comments("w", "", b.take); verify(/turned off/.test(got(b)[1].message))
+        api = {commentThreads: q => ({status: 400, body: JSON.stringify({error: {message: "API key not valid. Please pass a valid API key.", errors: [{reason: "badRequest"}]}})})}
+        b = box(); Tube.comments("x", "", b.take); compare(got(b)[1].reason, "key")
+    }
+    function test_like() {
+        signIn(); verify(Tube.account.likes)
+        api = {getRating: q => ok({items: [{rating: "like"}]}), rate: q => ({status: 204, body: ""})}
+        let b = box(); Tube.rating("v", b.take); compare(got(b)[0], true)
+        b = box(); Tube.liked(b.take); got(b); b = box(); Tube.rate("v", false, b.take); compare(got(b)[0], null); compare(calls[calls.length - 1].query.rating, "none")
+        const n = count("videos"); b = box(); Tube.liked(b.take); got(b); compare(count("videos"), n + 1)
+        api = {rate: q => apiError(403, "insufficientPermissions")}
+        b = box(); Tube.rate("v", true, b.take); compare(got(b)[0].reason, "insufficientPermissions"); verify(!Tube.account.likes); verify(Tube.signedIn)
+    }
+    function test_sign_in_that_only_looks() {
+        oauth = {token: b => ok({access_token: "a", refresh_token: "r", scope: Tube.scope + ".readonly"})}
+        signIn(); verify(!Tube.account.likes)
+    }
+
     // ---- Client file ----
 
     function test_client_files() {

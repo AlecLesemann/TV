@@ -18,6 +18,7 @@ class SetupLink : public QObject
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged)
+    Q_PROPERTY(bool keyOnly MEMBER m_keyOnly) // ask for the API key and nothing else
     Q_PROPERTY(QString address READ address NOTIFY activeChanged)
 
 public:
@@ -44,7 +45,7 @@ public:
 
 signals:
     void activeChanged();
-    void received(const QString &id, const QString &secret);
+    void received(const QString &id, const QString &secret, const QString &key);
 
 private:
     static constexpr int Port = 47801;
@@ -76,18 +77,19 @@ private:
             if (r.path != "/favicon.ico" && ++m_wrong > 50) setActive(false); // somebody is guessing
             return;
         }
-        if (r.method == "GET") return HttpServer::file(s, QStringLiteral(":/qt/qml/TV/YouTube/player/setup.html"), "text/html; charset=utf-8");
+        if (r.method == "GET") return HttpServer::file(s, QStringLiteral(":/qt/qml/TV/YouTube/player/setup.html"), "text/html; charset=utf-8", {{"@MODE@", m_keyOnly ? "key" : "all"}});
         const QJsonObject o = QJsonDocument::fromJson(r.body).object();
-        const QString id = o.value(QLatin1String("id")).toString().trimmed(), secret = o.value(QLatin1String("secret")).toString().trimmed();
-        const bool good = r.method == "POST" && Store::goodClient(id, secret);
+        const QString id = o.value(QLatin1String("id")).toString().trimmed(), secret = o.value(QLatin1String("secret")).toString().trimmed(), key = o.value(QLatin1String("key")).toString().trimmed();
+        const bool good = r.method == "POST" && (m_keyOnly ? Store::goodKey(key) : Store::goodClient(id, secret) && (key.isEmpty() || Store::goodKey(key)));
         HttpServer::reply(s, good ? 200 : 400, "text/plain", {});
         if (!good) return;
         // Taking the values closes this page of the app and the server with it, so let the answer leave first.
-        const auto tell = [this, told = std::make_shared<bool>(false), id, secret] { if (!std::exchange(*told, true)) emit received(id, secret); };
+        const auto tell = [this, told = std::make_shared<bool>(false), id, secret, key] { if (!std::exchange(*told, true)) emit received(id, secret, key); };
         connect(s, &QTcpSocket::disconnected, this, tell, Qt::QueuedConnection);
         QTimer::singleShot(2000, this, tell);
     }
     HttpServer m_server;
+    bool m_keyOnly = false;
     QByteArray m_code;
     QString m_ip;
     QTimer m_look;

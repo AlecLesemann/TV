@@ -10,11 +10,11 @@ FocusScope {
     property string problem
     // VirtualBox's NAT gives every virtual machine this address, which nothing outside can reach.
     readonly property bool hidden: link.address.startsWith("http://10.0.2.15:")
-    function save(id, secret) { typedId = ""; if (Tube.setClient(id, secret) === false) problem = "Those values are not a Google client ID and secret. Please check them." }
+    function save(id, secret, key) { typedId = ""; if (Tube.setClient(id, secret, key) === false) problem = "Those values are not a Google client ID and secret. Please check them." }
     Keys.onBackPressed: leave()
 
-    SetupLink { id: link; active: true; onReceived: (id, secret) => root.save(id, secret) }
-    Backdrop { anchors.fill: parent; tint: "#7a2430"; dimming: 0.3 }
+    SetupLink { id: link; active: true; onReceived: (id, secret, key) => root.save(id, secret, key) }
+    Ground { anchors.fill: parent; tint: "#7a2430"; dimming: 0.3 }
     Column {
         anchors.centerIn: parent
         width: 1240

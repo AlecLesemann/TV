@@ -12,7 +12,7 @@
 
 // Small JSON files, readable by this user only. `profile` is the active TV profile, so sign-ins stay apart.
 //   Store.read("account") -> object        Store.write("account", object)        an empty object deletes the file
-// "client" is the Google API client and is shared by all profiles. It can also come from the file named by
+// "client" is the Google API client, with an optional API key, and is shared by all profiles. It can also come from the file named by
 // TVOS_YOUTUBE_CLIENT or from /usr/share/tvos, as {id, secret} or exactly as Google Cloud gives it.
 class Store : public QObject
 {
@@ -39,6 +39,11 @@ public:
         static const QRegularExpression ids(QStringLiteral("^[A-Za-z0-9_-]+\\.apps\\.googleusercontent\\.com$")), secrets(QStringLiteral("^[A-Za-z0-9_-]{10,200}$"));
         static const QRegularExpression placeholder(QStringLiteral("^(paste|your)|secret-here$"), QRegularExpression::CaseInsensitiveOption);
         return ids.match(id).hasMatch() && secrets.match(secret).hasMatch() && !placeholder.match(secret).hasMatch();
+    }
+    Q_INVOKABLE static bool goodKey(const QString &key)
+    {
+        static const QRegularExpression keys(QStringLiteral("^[A-Za-z0-9._-]{30,200}$"));
+        return keys.match(key.trimmed()).hasMatch() && !key.contains(QLatin1String("apps.googleusercontent.com"));
     }
     Q_INVOKABLE bool write(const QString &name, const QVariantMap &value) const
     {

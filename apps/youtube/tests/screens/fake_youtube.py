@@ -17,7 +17,7 @@ def picture(n, w=160, h=90):
 
 
 class Fake(http.server.BaseHTTPRequestHandler):
-    calls, approved = [], False
+    calls, approved, liked = [], False, {}
     def log_message(self, *a): pass
     def answer(self, o, status=200, kind="application/json"):
         b = o if isinstance(o, bytes) else json.dumps(o).encode()
@@ -29,10 +29,14 @@ class Fake(http.server.BaseHTTPRequestHandler):
                     thumbnails={"medium": {"url": f"http://127.0.0.1:{self.server.server_port}/picture/{seed}.png"}})
     def video(self, i):
         n = int(re.sub(r"\D", "", i) or 0)
-        return dict(id=i, snippet=self.snippet(f"{WORDS[n % 8]} {n}", n % 6, n, n), contentDetails={"duration": f"PT{n % 3}H{n % 50 + 2}M{n % 60}S" if n % 3 else f"PT{n % 50 + 2}M9S"}, statistics={"viewCount": str(n * 73519)}, status={"embeddable": True})
+        return dict(id=i, snippet=self.snippet(f"{WORDS[n % 8]} {n}", n % 6, n, n), contentDetails={"duration": f"PT{n % 3}H{n % 50 + 2}M{n % 60}S" if n % 3 else f"PT{n % 50 + 2}M9S"}, statistics={"viewCount": str(n * 73519), "commentCount": str(n * 31)}, status={"embeddable": True})
     def do_POST(self):
         body = dict(urllib.parse.parse_qsl(self.rfile.read(int(self.headers["Content-Length"] or 0)).decode()))
         self.calls.append((self.path, body))
+        if self.path.startswith("/videos/rate?"):
+            q = dict(urllib.parse.parse_qsl(self.path.split("?")[1]))
+            if self.headers["Content-Length"] is None: return self.answer({}, 411)
+            Fake.liked = {**Fake.liked, q["id"]: q["rating"]}; self.send_response(204); self.end_headers(); return
         if self.path == "/device/code": return self.answer(dict(device_code="D", user_code="WXYZ-ABCD", verification_url="https://www.google.com/device", expires_in=1800, interval=1))
         if self.path == "/token" and body["grant_type"] != "refresh_token" and not Fake.approved: return self.answer({"error": "authorization_pending"}, 428)
         if self.path == "/token": return self.answer(dict(access_token="A", refresh_token="R", expires_in=3600))
@@ -42,8 +46,14 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if u.path.startswith("/picture/"):
             n = int(re.search(r"\d+", u.path)[0])
             return self.answer(picture(n), kind="image/png")
+        if u.path in ("/commentThreads", "/comments"):
+            if q.get("key", "")[:4] != "AIza": return self.answer({"error": {"errors": [{"reason": "insufficientPermissions"}], "message": "scopes"}}, 403)
+            one = lambda i, text: {"id": f"c{i}", "snippet": {"authorDisplayName": f"@viewer{i}", "authorProfileImageUrl": "", "textDisplay": text, "likeCount": i * 700, "publishedAt": "2026-12-20T10:00:00Z"}}
+            if u.path == "/comments": return self.answer({"items": [one(i, f"Reply {i} to {q['parentId']}") for i in range(3)]})
+            return self.answer({"items": [{"snippet": {"topLevelComment": one(i, f"Comment {i} <b>as written</b>"), "totalReplyCount": i % 4}} for i in range(30)], "nextPageToken": "2"})
         if self.headers["Authorization"] != "Bearer A": return self.answer({"error": {"errors": [{"reason": "authError"}], "message": "no"}}, 401)
         p = u.path.strip("/")
+        if p == "videos/getRating": return self.answer({"items": [{"videoId": q["id"], "rating": Fake.liked.get(q["id"], "none")}]})
         if p == "videos": ids = q["id"].split(",") if "id" in q else [f"v{i}" for i in (range(100, 130) if "chart" in q else range(200, 212))]; return self.answer({"items": [self.video(i) for i in ids]})
         if p == "channels": return self.answer({"items": [{"id": channel(0), "snippet": {"title": "Test Viewer", "thumbnails": {}}}]})
         if p == "subscriptions": return self.answer({"items": [{"snippet": dict(self.snippet(CHANNELS[i], i, i, i), resourceId={"channelId": channel(i)})} for i in range(6)]})

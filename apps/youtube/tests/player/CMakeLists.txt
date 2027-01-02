@@ -10,4 +10,5 @@ qt_add_executable(playerlink-test main.cpp ${app}/httpserver.cpp ${app}/httpserv
 target_include_directories(playerlink-test PRIVATE ${app})
 target_link_libraries(playerlink-test PRIVATE Qt6::Core Qt6::Network Qt6::Qml)
 qt_add_resources(playerlink-test page PREFIX /qt/qml/TV/YouTube BASE ${app} FILES ${app}/player/player.html ${app}/player/player.js)
+qt_add_resources(playerlink-test roboto PREFIX /qt/qml/TV/YouTube BASE ${app} FILES ${app}/fonts/Roboto-Medium.ttf ${app}/fonts/Roboto-Bold.ttf)
 qt_add_resources(playerlink-test fonts PREFIX /qt/qml/TV/UI/fonts BASE ${fonts} FILES ${fonts}/Manrope-SemiBold.ttf ${fonts}/Manrope-Bold.ttf ${fonts}/Phosphor-Fill.ttf)

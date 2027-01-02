@@ -33,23 +33,23 @@ FocusScope {
     }
     Component.onCompleted: more()
 
-    Backdrop { anchors.fill: parent; tint: Theme.colorFor(root.item.title); dimming: 0.45 }
+    Ground { anchors.fill: parent; tint: Theme.colorFor(root.item.title); dimming: 0.45 }
     Row {
         x: Theme.marginX; y: Theme.marginY
         spacing: 28
         opacity: grid.contentY > 20 ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: Theme.normal } }
-        RoundedImage { visible: root.item.kind === "channel"; width: 96; height: 96; radius: 48; source: root.item.image || "" }
-        TvText { anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, 1300); kind: "title"; text: root.item.title }
+        RoundedImage { visible: root.item.kind === "channel"; width: Look.tv ? 120 : 96; height: width; radius: width / 2; source: root.item.image || "" }
+        TvText { anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, 1300); kind: "title"; font.family: Look.font; text: root.item.title }
     }
     GridView {
         id: grid
-        anchors { fill: parent; topMargin: 180; leftMargin: Theme.marginX - 14; rightMargin: Theme.marginX - 14 }
+        anchors { fill: parent; topMargin: Look.tv ? 210 : 180; leftMargin: Theme.marginX - 14; rightMargin: Theme.marginX - 14 }
         focus: true
         visible: count > 0
         onVisibleChanged: if (visible && root.activeFocus) forceActiveFocus()
         cellWidth: Math.floor(width / 4)
-        cellHeight: (cellWidth - 28) * 9 / 16 + 20 + Theme.caption * 2.6 + 34
+        cellHeight: (cellWidth - 28) * 9 / 16 + Look.captions + 34
         model: KeyedModel { items: root.videos }
         cacheBuffer: 800
         preferredHighlightBegin: 20
@@ -69,14 +69,16 @@ FocusScope {
             required property var modelData
             width: grid.cellWidth; height: grid.cellHeight
             z: GridView.isCurrentItem ? 1 : 0
-            TubeCard {
-                x: 14
-                width: parent.width - 28
+            Loader {
+                // Both looks are used in the same way.
+                readonly property real gap: 28
+                x: gap / 2
+                width: parent.width - gap
                 focus: true
-                item: cell.modelData
+                sourceComponent: Look.tv ? tile : card
                 onActiveFocusChanged: if (activeFocus) grid.currentIndex = cell.index
-                onActivated: root.app.open(item, root.videos)
-                onMenuRequested: root.app.menu(item, root.videos)
+                Component { id: tile; TubeTile { focus: true; item: cell.modelData; onActivated: root.app.open(item, root.videos); onMenuRequested: root.app.menu(item, root.videos) } }
+                Component { id: card; TubeCard { focus: true; item: cell.modelData; onActivated: root.app.open(item, root.videos); onMenuRequested: root.app.menu(item, root.videos) } }
             }
         }
     }

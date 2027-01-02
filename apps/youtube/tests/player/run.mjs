@@ -61,7 +61,7 @@ async function key(k) {
   await cdp.detach();
 }
 const active = () => page.evaluate(() => document.activeElement.textContent);
-const video = (id, more) => ({ type: "play", video: { id, title: "A video called " + id, by: "Channel", start: 0, live: false, hasNext: false, channel: "Channel", captions: false, ...more } });
+const video = (id, more) => ({ type: "play", video: { id, title: "A video called " + id, by: "Channel", start: 0, live: false, hasNext: false, channel: "Channel", captions: false, look: process.env.LOOK ?? "tube", likes: true, ...more } });
 const plays = (id) => until(id + " plays", async () => frame().url().includes("/" + id + "?") && !(await v("paused")));
 const shot = async (n) => shots && page.screenshot({ path: `${shots}/${n}.png` });
 let failed = 0, ctx, page;
@@ -94,6 +94,26 @@ await test("Down scrolls to the panel: the video keeps its size, is not covered,
 });
 await test("Left and Right move between buttons", async () => { await key("ArrowRight"); await focused("Next"); await key("ArrowLeft"); await key("ArrowLeft"); await focused("Previous"); });
 await test("Description opens, scrolls, and Back closes only it", async () => { await key("ArrowLeft"); await focused("Description"); await key("Enter"); await key("ArrowDown"); ok(await page.evaluate(() => document.querySelector("#about").scrollTop > 0), "no scrolling"); await shot("description"); await key("Escape"); ok((await has("panel")) && !(await has("about")), "wrong state"); });
+const press = (name) => page.evaluate((n) => document.querySelector(`[aria-label=${n}]`).click(), name);
+const card = () => page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(), l = document.activeElement.parentNode.getBoundingClientRect(); return r.top >= l.top - 1 && (r.bottom <= l.bottom + 1 || r.height > l.height); });
+const said = (parent, page, n, next) => ({ type: "comments", id: "first", parent, page, next, problem: "", items: Array.from({ length: n }, (_, i) => ({ id: `${parent || "t"}${page}${i}`, author: "@viewer" + i, ago: "2 days ago", image: `https://www.youtube.com/picture/${i}`, text: i === 1 ? "A long one. ".repeat(150) : `Comment ${page}${i} <b>as written</b>`, likes: i % 2 ? "1.2K" : "", replies: parent ? 0 : i * 2 })) });
+await test("Like tells the app; a refusal takes it back and says why", async () => {
+  await press("Like"); ok(!(await has("message")), "asks to sign in"); await event("like", (e) => e.on && e.id === "first"); ok(await page.evaluate(() => document.querySelector("[aria-label=Like]").ariaPressed === "true"), "not shown");
+  send({ type: "liked", id: "first", on: false, problem: "Not today." }); await until("notice", async () => (await page.textContent("#by")) === "Not today."); ok(await page.evaluate(() => document.querySelector("[aria-label=Like]").ariaPressed === "false"), "still shown");
+});
+await test("without the permission, Like offers a new sign-in, and Back goes on with the video", async () => {
+  await page.evaluate(() => { video.likes = false; }); await press("Like"); ok(await has("message"), "no offer"); await shot("sign-in-again"); await key("Escape"); ok(!(await has("message")) && (await has("panel")), "left"); await until("play", async () => !(await v("paused"))); await focused("Like"); await page.evaluate(() => { video.likes = true; });
+});
+await test("comments: below the whole video, with more as you go down; OK opens the replies, Back returns to the same one", async () => {
+  events = []; await key("ArrowRight"); await focused("Comments"); await key("Enter"); await event("comments", (e) => e.parent === "" && e.page === ""); send(said("", "", 12, "p2")); await focused("Comment 0 <b>as written</b>"); await sleep(900); ok(await whole(), "shrunk"); await shot("comments");
+  for (let i = 0; i < 8; i++) { await key("ArrowDown"); await sleep(60); ok(await card(), "off screen at " + i); } await event("comments", (e) => e.page === "p2"); send(said("", "p2", 3, "")); await until("more", () => page.evaluate(() => document.querySelectorAll("#threads button").length === 15));
+  for (let i = 0; i < 7; i++) await key("ArrowUp"); await focused("A long one."); events = []; await key("Enter"); await event("comments", (e) => e.parent === "t1"); send(said("t1", "", 2, "")); await until("replies", () => page.evaluate(() => document.querySelectorAll("#replies button").length === 3)); await shot("replies");
+  for (let i = 0; i < 12; i++) await key("ArrowDown"); await focused("A long one."); ok(await page.evaluate(() => document.activeElement === document.querySelector("#replies").lastChild.previousSibling), "not at the end");
+  await key("Escape"); await focused("A long one."); ok(await has("comments"), "closed"); await key("Escape"); ok((await has("panel")) && !(await has("comments")), "wrong state"); await focused("Comments");
+});
+await test("comments that are turned off say so; Back still works", async () => {
+  await page.evaluate(() => { threads.video = ""; }); await press("Comments"); send({ type: "comments", id: "first", parent: "", page: "", items: [], next: "", problem: "Comments are turned off for this video." }); await until("reason", async () => (await page.textContent("#threads")).includes("turned off")); await key("ArrowDown"); await key("Escape"); await focused("Comments"); await key("ArrowRight");
+});
 await test("Down goes through the rows, which remember their place; OK opens a video", async () => {
   await key("ArrowDown"); await focused("Row 0 video 0"); for (let i = 0; i < 6; i++) await key("ArrowRight"); await focused("Row 0 video 6"); await sleep(500); await shot("row");
   ok(await page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }), "focus is off screen");
@@ -115,7 +135,6 @@ await test("Menu lends a pointer to YouTube's own buttons; Back returns the keys
   await key("Escape"); await sleep(500); await key("MediaPlayPause"); await until("pause", () => v("paused")); await sleep(200); await key("Enter"); await until("play", async () => !(await v("paused")));
   ok(!events.some((e) => e.type === "left"), "left the video");
 });
-const press = (name) => page.evaluate((n) => document.querySelector(`[aria-label=${n}]`).click(), name);
 const menuAt = (t) => until("menu at " + t, () => frame().evaluate((t) => document.activeElement.textContent === t && !!document.activeElement.style.outline, t));
 await test("the panel tells the quality, and its button opens YouTube's own list, for the remote's keys", async () => {
   await plays("first"); await event("quality"); await key("ArrowDown"); ok((await page.textContent("[aria-label=Quality]")).includes("Quality 480p"), "label");

@@ -9,8 +9,8 @@ QtObject {
     id: root
     readonly property string api: Store.env("TVOS_YOUTUBE_API", "https://www.googleapis.com/youtube/v3")
     readonly property string oauth: Store.env("TVOS_YOUTUBE_OAUTH", "https://oauth2.googleapis.com")
-    property var client: ({})              // {id, secret}, from Google Cloud
-    property var account: ({})             // {refresh, name, image}
+    property var client: ({})              // {id, secret, key}, from Google Cloud; the API key is optional
+    property var account: ({})             // {refresh, name, image, likes: may this sign-in like videos}
     property var history: []               // newest first, with position and duration in seconds
     property string access
     property real expires: 0
@@ -48,13 +48,19 @@ QtObject {
     // From our own {id, secret}, or the file as Google Cloud gives it. Returns {} for anything that can't be a client.
     function clientOf(o) {
         const c = o.installed || o.web || o, id = String(c.id || c.client_id || "").trim(), secret = String(c.secret || c.client_secret || "").trim()
-        return Store.goodClient(id, secret) ? {id: id, secret: secret} : {}
+        if (!Store.goodClient(id, secret)) return {}
+        return Store.goodKey(o.key || "") ? {id: id, secret: secret, key: o.key.trim()} : {id: id, secret: secret}
     }
-    function setClient(id, secret) {
-        const c = clientOf({id: id, secret: secret})
+    function setClient(id, secret, key) {
+        const c = clientOf({id: id, secret: secret, key: key})
         if (!c.id) return false
         client = c
         return Store.write("client", c)
+    }
+    function setKey(key) {
+        if (!Store.goodKey(key)) return false
+        client = Object.assign({}, client, {key: key.trim()})
+        return Store.write("client", client)
     }
     function forgetClient() { signOut(); client = {}; Store.write("client", {}) }
 
@@ -94,6 +100,8 @@ QtObject {
         if (reason === "access_denied" || reason === "org_internal") return "Google did not allow this sign-in. If your Google Cloud project is for personal use, only the Google account that made the project can sign in here."
         if (reason === "insufficientPermissions") return "This sign-in does not include YouTube. Sign out, then sign in again and allow everything Google asks."
         if (/quotaExceeded|dailyLimit/i.test(reason)) return "Today's limit for this app is used up. It starts again at midnight Pacific time."
+        if (reason === "commentsDisabled") return "Comments are turned off for this video."
+        if (reason === "videoRatingDisabled") return "This video can't be liked."
         if (reason === "accessNotConfigured") return "The YouTube Data API is not turned on in your Google Cloud project."
         return ""
     }
@@ -117,8 +125,22 @@ QtObject {
     }
     function _accept(d) { access = d.access_token; expires = Date.now() + (d.expires_in || 3600) * 1000 }
 
+    // With the sign-in. A token that ended early is replaced once.
+    function _signed(method, url, done, body) {
+        const era = _era
+        const ask = again => token(problem => {
+            if (problem) return done(null, problem)
+            const used = access
+            http(method, url, Object.assign({Authorization: "Bearer " + used}, body ? {"Content-Type": "application/json"} : {}), body || "", (d, e) => {
+                if (!e || e.status !== 401 || again || era !== _era) return done(d, e)
+                if (access === used) access = ""
+                ask(true)
+            })
+        })
+        ask(false)
+    }
     // `minutes`: an answer this old is good enough, which saves quota.
-    function get(path, params, minutes, callback) {
+    function get(path, params, minutes, callback, withKey) {
         const url = api + "/" + path + "?" + form(params)
         const old = _cache[url]
         if (old && Date.now() - old.at < minutes * 60000) return callback(old.data, null)
@@ -134,16 +156,8 @@ QtObject {
             }
             all.forEach(f => _tell(f, d, e))
         }
-        const ask = again => token(problem => {
-            if (problem) return done(null, problem)
-            const used = access
-            http("GET", url, {Authorization: "Bearer " + used}, "", (d, e) => {
-                if (!e || e.status !== 401 || again || era !== _era) return done(d, e)
-                if (access === used) access = ""     // it ended early: get another one, once
-                ask(true)
-            })
-        })
-        ask(false)
+        if (withKey && client.key) http("GET", url + "&key=" + encodeURIComponent(client.key), {}, "", done)
+        else _signed("GET", url, done)
     }
     function _keep(url, data) {
         _cache[url] = {at: Date.now(), data: data}
@@ -158,7 +172,8 @@ QtObject {
     property var _poll: null
     property Timer poller: Timer { onTriggered: root._ask() }
     property int _try: 0
-    readonly property string scope: "https://www.googleapis.com/auth/youtube.readonly"
+    // To look and to like. Google offers TVs only this and "youtube.readonly"; writing comments needs a third one.
+    readonly property string scope: "https://www.googleapis.com/auth/youtube"
     function startSignIn() {
         cancelSignIn()
         const mine = _try
@@ -181,12 +196,12 @@ QtObject {
             if (_poll !== p) return
             if (d && !(d.access_token && d.refresh_token)) { d = null; e = {reason: "unreadable", message: "Google's answer could not be read."} }
             // People can untick it on Google's page.
-            if (d && d.scope && !d.scope.split(" ").includes(scope)) { d = null; e = {reason: "insufficientPermissions", message: explain("insufficientPermissions")} }
+            if (d && d.scope && !d.scope.split(" ").some(x => x === scope || x === scope + ".readonly")) { d = null; e = {reason: "insufficientPermissions", message: explain("insufficientPermissions")} }
             if (d) {
                 cancelSignIn()
                 _reset()
                 _accept(d)
-                account = {refresh: d.refresh_token, name: "", image: ""}
+                account = {refresh: d.refresh_token, name: "", image: "", likes: !d.scope || d.scope.split(" ").includes(scope)}
                 Store.write("account", account)
                 get("channels", {part: "snippet", mine: true}, 0, (c, e) => {
                     const me = c && c.items && c.items[0]
@@ -220,7 +235,7 @@ QtObject {
     function plain(s) { return (s || "").replace(/&#39;/g, "'").replace(/&quot;/g, "\"").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&") }
     function video(v) {
         const s = v.snippet, live = s.liveBroadcastContent
-        return {id: v.id, kind: "video", title: s.title, channel: s.channelTitle, channelId: s.channelId, image: picture(s), published: s.publishedAt, seconds: seconds(v.contentDetails && v.contentDetails.duration),
+        return {id: v.id, kind: "video", title: s.title, channel: s.channelTitle, channelId: s.channelId, image: picture(s), published: s.publishedAt, comments: Number(v.statistics && v.statistics.commentCount) || 0, seconds: seconds(v.contentDetails && v.contentDetails.duration),
                 live: live === "live", upcoming: live === "upcoming", views: Number(v.statistics && v.statistics.viewCount) || 0, embeddable: !v.status || v.status.embeddable !== false}
     }
     // Lengths, view counts and live state come only from here; up to 50 videos cost one unit.
@@ -236,6 +251,40 @@ QtObject {
     function description(id, callback) {
         get("videos", {part: "snippet", id: id}, 60, (d, e) => callback(d && d.items && d.items.length ? d.items[0].snippet.description || "" : "", e))
     }
+    // ---- Likes and comments ----
+
+    function rating(id, callback) {
+        get("videos/getRating", {id: id}, 0, (d, e) => callback(!!(d && d.items && d.items[0] && d.items[0].rating === "like"), e))
+    }
+    function rate(id, like, callback) {
+        const era = _era
+        const url = api + "/videos/rate?" + form({id: id, rating: like ? "like" : "none"})
+        const done = (d, e) => {
+            if (era !== _era) return
+            if (e && e.reason === "insufficientPermissions") { account = Object.assign({}, account, {likes: false}); Store.write("account", account) }
+            if (!e) for (const k of Object.keys(_cache)) if (k.includes("myRating=")) delete _cache[k]
+            callback(e)
+        }
+        // YouTube wants no body. But Qt then sends no length either, which HTTP/1.1 servers may refuse with 411.
+        _signed("POST", url, (d, e) => e && e.status === 411 ? _signed("POST", url, done, "{}") : done(d, e))
+    }
+    // Google's documents promise comments to an API key, or to a permission that TVs can't get. callback(comments, error, next page)
+    function _comments(path, params, page, callback) {
+        const q = Object.assign({part: "snippet", maxResults: 30, textFormat: "plainText"}, params)
+        if (page) q.pageToken = page
+        get(path, q, 10, (d, e) => {
+            if (e && client.key && /api.?key|^key|^ipRefererBlocked$/i.test(e.reason + " " + e.message)) e = {reason: "key", message: "Google does not accept this TV's API key. Change it on your account page in this app."}
+            else if (e && !client.key && e.reason === "insufficientPermissions") e = {reason: "noKey", message: "YouTube shows comments only to apps with an API key. It is free: add one on your account page in this app, under “Comments”."}
+            if (e) return callback([], e, "")
+            callback((d.items || []).map(t => {
+                const c = t.snippet.topLevelComment || t, s = c.snippet
+                return {id: c.id, author: s.authorDisplayName || "", image: s.authorProfileImageUrl || "", text: s.textDisplay || "", likes: s.likeCount ? count(s.likeCount) : "", ago: ago(s.publishedAt), replies: t.snippet.totalReplyCount || 0}
+            }), null, d.nextPageToken || "")
+        }, true)
+    }
+    function comments(video, page, callback) { _comments("commentThreads", {videoId: video, order: "relevance"}, page, callback) }
+    function replies(comment, page, callback) { _comments("comments", {parentId: comment}, page, callback) }
+
     function popular(callback) {
         get("videos", {part: "snippet,contentDetails,statistics,status", chart: "mostPopular", regionCode: region, maxResults: 30}, 60, (d, e) => callback(d ? (d.items || []).map(video) : [], e))
     }

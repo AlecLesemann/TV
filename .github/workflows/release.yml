@@ -49,4 +49,5 @@ jobs:
         run: |
           gh release view "v$VERSION" >/dev/null 2>&1 || gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "SmartTV OS $VERSION" \
             --notes "TVs update to this from Settings once it is published. SmartTV-OS-$VERSION.iso is for installing on a PC or in VirtualBox."
+          gh release edit "v$VERSION" --target "$GITHUB_SHA"    # a draft that was built before: the tag goes to this commit
           gh release upload "v$VERSION" out/release/* "out/SmartTV-OS-$VERSION.iso" --clobber

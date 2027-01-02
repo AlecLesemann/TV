@@ -10,6 +10,7 @@ QtObject {
     readonly property alias connected: soloist.connected
     readonly property alias installing: soloist.installing
     readonly property alias problem: soloist.problem
+    readonly property alias refused: soloist.refused
     property bool known: false             // it has said whether it is signed in
     property bool paired: false
     property string device: name           // as Spotify's apps show it

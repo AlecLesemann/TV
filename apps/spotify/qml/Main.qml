@@ -20,10 +20,10 @@ TvWindow {
         id: link
         // A moment longer than needed, so that the page on the phone hears that it is done.
         active: Spot.ready && (!root.setUp || linger.running)
-        state: ({keys: Spot.hasKeys, signedIn: Spot.signedIn, url: Spot.authorizeUrl, problem: Spot.signInProblem})
+        state: ({keys: Spot.hasKeys, client: !!Spot.keys.client, signedIn: Spot.signedIn, url: Spot.authorizeUrl, problem: Spot.signInProblem})
         onReceived: v => {
             if (v.callback !== undefined) { if (Spot.hasKeys) Spot.finishSignIn(v.callback) }
-            else if (v.client !== undefined) Spot.signInProblem = Spot.setKeys(v.client, v.player)
+            else if (v.player !== undefined) { linger.restart(); Spot.signInProblem = Spot.setKeys(v.client, v.player) }
         }
     }
     Timer { id: linger; interval: 8000 }

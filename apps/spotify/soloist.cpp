@@ -21,13 +21,22 @@ Soloist::Soloist(QObject *parent) : QObject(parent)
     connect(&m_daemon, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) fail(tr("Spotify's player could not be started.")); });
     m_daemon.setProcessChannelMode(QProcess::MergedChannels);
     connect(&m_daemon, &QProcess::readyRead, this, [this] {
-        while (m_daemon.canReadLine()) qInfo("soloist: %s", m_daemon.readLine().trimmed().constData());
+        bool refused = false;
+        while (m_daemon.canReadLine()) {
+            const QByteArray line = m_daemon.readLine().trimmed();
+            qInfo("soloist: %s", line.constData());
+            // "login failed: make sure the API key is valid". It keeps running after that, stays in the list of devices and
+            // never connects.
+            const QByteArray l = line.toLower();
+            refused |= l.contains("login failed") && l.contains("key");
+        }
+        if (refused && m_wanted) refuse();
     });
     connect(&m_setup, &QProcess::finished, this, [this](int code, QProcess::ExitStatus s) {
         if (!m_wanted) return;
         if (s == QProcess::NormalExit && code == 0) run();
         else if (code == Expired && !m_renewed) { m_renewed = true; install(true); }
-        else fail(tr("Spotify's player did not accept its key. Check the key, or make a new one."));
+        else refuse();
     });
     connect(&m_installer, &QProcess::readyReadStandardOutput, this, [this] {
         while (m_installer.canReadLine()) if (m_percent >= 0) { m_percent = m_installer.readLine().split(' ').first().toInt(); emit changed(); } else m_installer.readLine();
@@ -58,7 +67,7 @@ void Soloist::start(const QString &folder, const QString &key, const QString &na
     stop();
     m_folder = folder; m_key = key; m_name = name;
     m_wanted = true; m_renewed = false; m_crashes = 0;
-    m_problem.clear();
+    m_problem.clear(); m_refused = false;
     emit changed();
     if (QFile::exists(program())) saveKey(); else install(true);
 }
@@ -144,6 +153,13 @@ void Soloist::exited(int code, QProcess::ExitStatus status)
     if (code == Expired) { fail(tr("This version of Spotify's player has expired, and there is no newer one yet.")); return; }
     if (++m_crashes > 3) { fail(tr("Spotify's player keeps stopping.")); return; }
     m_again.start(1000 * m_crashes);
+}
+
+void Soloist::refuse()
+{
+    stop();
+    m_refused = true;
+    fail(tr("Spotify refused the key of its player, so this TV can't connect. It must be the key from Spotify's Soloist page. The client secret of your app does not work here."));
 }
 
 void Soloist::fail(const QString &why) { m_problem = why; emit changed(); }

@@ -4,11 +4,12 @@ import base64, hashlib, json, os, socket, struct, sys, threading, time
 if "--version" in sys.argv: print("soloist 1.0-fake"); sys.exit()
 data = os.environ["XDG_DATA_HOME"] + "/soloist"
 if sys.argv[1:] == ["setup-api-key"]:
-    k = sys.stdin.readline().strip(); open(data + "/key", "w").write(k); sys.exit(0 if k.startswith("key-") else 1)
+    k = sys.stdin.readline().strip(); open(data + "/key", "w").write(k); sys.exit()
 assert os.path.exists(data + "/key"), "no key"
 name = sys.argv[sys.argv.index("--device-name") + 1]
 FAKE = os.environ["FAKE_DIR"]              # the test reads and writes files there
 if os.path.exists(FAKE + "/expired"): os.remove(FAKE + "/expired"); sys.exit(10)
+if not open(data + "/key").read().startswith("key-"): print("waiting for login\nlogin failed: make sure the API key is valid", flush=True)
 clients, S = [], dict(status="idle", index=0, queue=[], at=0, when=0, shuffle=False, repeat="off", context="")
 base = os.environ["TVOS_SPOTIFY_API"].rsplit("/", 1)[0]
 

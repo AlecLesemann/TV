@@ -24,10 +24,11 @@ FocusScope {
         Spinner { visible: !Player.problem && Player.installing < 0 }
         Row {
             spacing: 20
-            TvButton { id: again; visible: !!Player.problem; text: "Try again"; primary: true; onActivated: { Player.start(); back.forceActiveFocus() } Keys.onRightPressed: keys.forceActiveFocus() }
-            TvButton { id: keys; visible: !!Player.problem; text: "Change the keys"; onActivated: Spot.forgetKeys(); Keys.onLeftPressed: again.forceActiveFocus(); Keys.onRightPressed: back.forceActiveFocus() }
-            TvButton { id: back; focus: true; icon: "arrow-left"; text: "Not now"; onActivated: root.leave(); Keys.onLeftPressed: if (keys.visible) keys.forceActiveFocus() }
+            TvButton { id: again; visible: !!Player.problem; text: "Try again"; primary: !Player.refused; onActivated: { Player.start(); back.forceActiveFocus() } Keys.onRightPressed: keys.forceActiveFocus() }
+            TvButton { id: keys; visible: !!Player.problem; text: Player.refused ? "Change the player key" : "Change the keys"; primary: Player.refused; onActivated: if (Player.refused) Spot.forgetPlayerKey(); else Spot.forgetKeys(); Keys.onLeftPressed: again.forceActiveFocus(); Keys.onRightPressed: back.forceActiveFocus() }
+            TvButton { id: back; focus: true; icon: "arrow-left"; text: "Not now"; onActivated: root.leave(); Keys.onLeftPressed: if (keys.visible) keys.forceActiveFocus(); Keys.onRightPressed: if (change.visible) change.forceActiveFocus() }
+            TvButton { id: change; visible: !Player.problem && root.waiting; text: "Change the player key"; onActivated: Spot.forgetPlayerKey(); Keys.onLeftPressed: back.forceActiveFocus() }
         }
     }
-    Connections { target: Player; function onProblemChanged() { if (Player.problem) again.forceActiveFocus() } }
+    Connections { target: Player; function onProblemChanged() { if (Player.problem) (Player.refused ? keys : again).forceActiveFocus() } }
 }

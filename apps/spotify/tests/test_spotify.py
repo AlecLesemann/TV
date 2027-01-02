@@ -36,13 +36,19 @@ def until(f, what):
 t.start("spotify", {}); expect("Not now"); t.shot("sp-1-setup")
 assert b"Soloist key" in urllib.request.urlopen(form()).read()
 assert "Client ID" in post({"client": "short", "player": "key-123456789"})["problem"]
-s = post({"client": "0123456789abcdef0123456789abcdef", "player": "key-123456789"}); assert s["keys"] and not s["problem"], s
+secret = "fedcba9876543210fedcba9876543210"                                               # the app's client secret, which people paste by mistake
+s = post({"client": "0123456789abcdef0123456789abcdef", "player": secret}); assert not s["keys"] and "client secret" in s["problem"], s
+s = post({"client": "0123456789abcdef0123456789abcdef", "player": secret}); assert s["keys"] and not s["problem"], s
 q = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(s["url"]).query)); Fake.challenge = q["code_challenge"]
 assert q["redirect_uri"] == "http://127.0.0.1:47802/callback" and q["code_challenge_method"] == "S256"
 assert "older attempt" in post({"callback": "http://127.0.0.1:47802/callback?code=C&state=wrong"})["problem"]
 t.shot("sp-2-signin")
 post({"callback": f"http://127.0.0.1:47802/callback?code=C&state={q['state']}"}); until(lambda: post({})["signedIn"], "the sign-in")
 until(lambda: os.path.exists(runtimes + "/soloist/soloist"), "the player's download")
+# Spotify refuses that key: the TV says so, and only that key is replaced.
+expect("Change the player key"); t.shot("sp-2b-refused", 1); t.keys("ok"); expect("Not now"); t.shot("sp-2c-newkey", 1)
+s = post({}); assert not s["keys"] and s["client"] and s["signedIn"], s
+s = post({"client": "", "player": "key-123456789"}); assert s["keys"] and s["signedIn"] and not s["problem"], s
 state = t.env["TVOS_STATE_DIR"]
 assert stat.S_IMODE(os.stat(state + "/spotify-keys.json").st_mode) == 0o600
 time.sleep(1.5); t.shot("sp-3-pair")

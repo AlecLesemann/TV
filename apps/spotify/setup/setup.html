@@ -1,10 +1,10 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Spotify on your TV</title>
 <style>body{font:17px/1.5 system-ui;max-width:38rem;margin:2rem auto;padding:0 1rem;background:#0a0d14;color:#f3f5fa}input,button,.b{font:inherit;box-sizing:border-box;width:100%;padding:.7rem;margin:.3rem 0 1rem;border-radius:.6rem;border:1px solid #444;background:#141925;color:inherit}button,.b{background:#fff;color:#0a0d14;font-weight:700;display:block;text-align:center;text-decoration:none}a{color:#ff9a5a}code{background:#141925;padding:.1rem .3rem;border-radius:.3rem}section{border-top:1px solid #333;padding-top:.5rem}.done h2::after{content:" ✓";color:#5fd6a2}[hidden]{display:none}</style>
 <h1>Spotify on your TV</h1>
-<section id="s1"><h2>1. Your two keys</h2><div>
-<p>In the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">Spotify dashboard</a>, create an app with this redirect URI: <code>http://127.0.0.1:47802/callback</code>. Copy its Client ID.</p>
-<label>Client ID<input id="client" autocomplete="off" spellcheck="false"></label>
-<p>On the <a href="https://developer.spotify.com/dashboard/soloist" target="_blank" rel="noreferrer">Soloist page</a>, make a key for Spotify's player. The TV downloads that player from Spotify.</p>
+<section id="s1"><h2 id="h1">1. Your two keys</h2><div>
+<p id="c0">In the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">Spotify dashboard</a>, create an app with this redirect URI: <code>http://127.0.0.1:47802/callback</code>. Copy its Client ID.</p>
+<label id="c1">Client ID<input id="client" autocomplete="off" spellcheck="false"></label>
+<p>On the <a href="https://developer.spotify.com/dashboard/soloist" target="_blank" rel="noreferrer">Soloist page</a>, make a key for Spotify's player. The TV downloads that player from Spotify. <b>This is not the client secret</b> that the dashboard shows next to the Client ID. You never need that one.</p>
 <label>Soloist key<input id="player" type="password" autocomplete="off" spellcheck="false"></label>
 <button id="save">Send to the TV</button></div></section>
 <section id="s2" hidden><h2>2. Sign in</h2><div>
@@ -21,9 +21,10 @@ const send = async (o) => {
   if (!r || !r.ok) { if (!over) $("said").textContent = "The TV did not answer. Is Spotify still open on it?"; return null; }
   const s = await r.json();
   $("s1").classList.toggle("done", s.keys); $("s1").querySelector("div").hidden = s.keys;
+  if (!s.keys) { $("c0").hidden = $("c1").hidden = s.client; if (s.client) $("h1").textContent = "The player's key"; }
   $("s2").hidden = !s.keys; if (s.url) $("go").href = s.url;
-  if (s.signedIn) { over = true; $("s2").classList.add("done"); $("s2").querySelector("div").hidden = true; }
-  $("said").textContent = s.signedIn ? "Done. Look at your TV for the last step." : s.problem || "";
+  if (s.keys && s.signedIn) { over = true; $("s2").classList.add("done"); $("s2").querySelector("div").hidden = true; }
+  $("said").textContent = s.keys && s.signedIn ? "Done. Look at your TV for the last step." : s.problem || "";
   return s;
 };
 $("save").onclick = async () => { await send({ client: $("client").value, player: $("player").value }); };

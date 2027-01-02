@@ -85,6 +85,21 @@ try:
         start("power"); keys("down*5 ok"); time.sleep(1); shot("savers"); keys("ok"); check("try it now", bool(wait(lambda: "screensaver" in log("Shell1")))); keys("down*2 ok"); check("screensaver chosen", bool(wait(lambda: get("screensaver.style") == "lights"))); keys("down*3"); shot("savers-2"); keys("down*3"); shot("savers-3"); S.Reset("screensaver.style")
         for k in json.loads(S.GetAll("")):
             if k.startswith(("look.", "background.")): S.Reset(k)
+    if PART in ("", "system"):
+        import http.server, threading
+        class Big(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200); self.end_headers()
+                try:
+                    for _ in range(400): self.wfile.write(b"x" * 65536); time.sleep(.02)
+                except OSError: pass
+            def log_message(self, *a): pass
+        web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Big); threading.Thread(target=web.serve_forever, daemon=True).start()
+        mock(SES, "Media1", [("Sources", "", "s", "ret = %r" % json.dumps([dict(id="usb-1", kind="usb", name="HOLIDAY", available=True)])), ("SaveSettings", "ss", "", "open('%s/saved', 'w').write(args[1])" % T), ("LoadSettings", "s", "s", "ret = open('%s/saved').read()" % T)])
+        S.Set("look.design", '"forest"'); start("about"); keys("down*7 ok"); check("settings saved", bool(wait(lambda: os.path.exists(T + "/saved")))); saved = json.load(open(T + "/saved"))["settings"]
+        check("what is in them", (saved.get("look.design"), "system.setup_complete" in saved), ("forest", False)); shot("about")
+        S.Reset("look.design"); keys("down ok"); time.sleep(.6); keys("down ok"); check("settings restored", bool(wait(lambda: get("look.design") == "forest"))); S.Reset("look.design")
+        start("network", f"--speed-url=http://127.0.0.1:{web.server_port}/"); keys("down*9 ok"); time.sleep(3); shot("speed-running"); time.sleep(6.5); shot("speed"); web.shutdown()
     if PART in ("", "shots"):
         start()
         for i, n in enumerate("network bluetooth picture look sound remote phone apps storage profiles parental accessibility subtitles power time update about".split()):

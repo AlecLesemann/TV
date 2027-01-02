@@ -5,6 +5,8 @@ import TV.SettingsApp
 SettingsPage {
     id: page
     title: "Network"
+    Component.onDestruction: speed.stop()
+    SpeedTest { id: speed; Component.onCompleted: { const a = Qt.application.arguments.find(x => x.startsWith("--speed-url=")); if (a) address = a.slice(12) } }
     property var status: ({state: "offline", kind: "none"})
     property string joining: ""
     property string problem: ""
@@ -72,5 +74,17 @@ SettingsPage {
             value: net.secure && !net.saved ? "Password" : ""
             onActivated: page.pick(net)
         }
+    }
+    Heading { text: "Speed" }
+    Line {
+        icon: "gauge"
+        kind: "plain"
+        title: speed.running ? "Measuring…" : "Test the speed"
+        description: speed.failed ? "That didn't work. Check the connection and try again."
+                   : speed.megabits > 0 && !speed.running ? (speed.megabits >= 40 ? "Enough for 4K." : speed.megabits >= 10 ? "Enough for 1080p." : speed.megabits >= 4 ? "Enough for 720p." : "Too slow for good video.") + " Measured with GitHub, where the TV gets its updates."
+                   : "How fast this TV can download. Takes about 10 seconds and up to several hundred megabytes."
+        value: speed.megabits > 0 ? (speed.megabits < 10 ? speed.megabits.toFixed(1) : Math.round(speed.megabits)) + " Mbit/s" : ""
+        onActivated: if (speed.running) speed.stop(); else App.system.json("Info", [], (i, e) => speed.start(e ? "" : i.version || ""))
+        Rectangle { visible: speed.running; anchors { left: parent.left; bottom: parent.bottom; leftMargin: 24; bottomMargin: 6 } height: 4; radius: 2; width: (parent.width - 48) * speed.progress; color: Theme.accent }
     }
 }

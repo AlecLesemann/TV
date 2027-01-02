@@ -12,7 +12,7 @@ class Tv:
         self.out = os.environ.get("OUT", "/tmp/shots"); os.makedirs(self.out, exist_ok=True)
         self.dir = tempfile.mkdtemp(prefix="tvshell"); os.chmod(self.dir, 0o700)
         self.env = dict(os.environ, XDG_RUNTIME_DIR=self.dir, WLR_BACKENDS="headless", WLR_RENDERER="pixman", WLR_LIBINPUT_NO_DEVICES="1",
-                        LIBGL_ALWAYS_SOFTWARE="1", QT_QPA_PLATFORM="wayland", QT_FORCE_STDERR_LOGGING="1", TVOS_TRACE="1", **(env or {}))
+                        LIBGL_ALWAYS_SOFTWARE="1", QT_QPA_PLATFORM="wayland", QT_FORCE_STDERR_LOGGING="1", TVOS_TRACE="1", TVOS_MEDIA_DIR=self.dir + "/media", **(env or {}))
         self.procs = []
         atexit.register(self.close)
         self.env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={self.dir}/bus"

@@ -18,6 +18,8 @@ use zbus::{interface, zvariant::DynamicType, Connection};
 
 const PATH: &str = "/org/tvos/Media1";
 const IFACE: &str = "org.tvos.Media1";
+/// What a saved copy of the settings is called on a USB drive.
+const SETTINGS_FILE: &str = "SmartTV settings.json";
 /// Videos shorter than this always start at the beginning.
 const RESUME_MIN_DURATION: i64 = 3 * 60_000;
 const RESUME_MIN_POSITION: i64 = 20_000;
@@ -565,6 +567,17 @@ impl Media {
         out(&answer)
     }
     async fn eject(&self, id: &str) -> Result<()> { usb::eject(&self.0, id).await.map_err(failed) }
+    async fn save_settings(&self, id: &str, text: &str) -> Result<()> {
+        if text.len() > 1 << 20 { return Err(Error::InvalidArgument("too long".into())); }
+        usb::save(&self.0, id, SETTINGS_FILE, text).await.map_err(failed)
+    }
+    async fn load_settings(&self, id: &str) -> Result<String> {
+        let dir = self.0.mounts.read().await.get(id).cloned().ok_or_else(|| Error::NotFound("The drive is not connected.".into()))?;
+        let missing = || Error::NotFound("There are no saved settings on this drive.".into());
+        let file = dir.join(SETTINGS_FILE);
+        if std::fs::symlink_metadata(&file).ok().filter(|m| m.is_file() && m.len() <= 1 << 20).is_none() { return Err(missing()); }
+        std::fs::read_to_string(file).map_err(|_| missing())
+    }
     async fn scan(&self, source: &str) -> Result<()> {
         let ids: Vec<String> = self.0.mounts.read().await.keys().filter(|s| source.is_empty() || *s == source).cloned().collect();
         for s in ids { self.0.start_scan(&s); }

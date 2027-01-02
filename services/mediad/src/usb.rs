@@ -36,9 +36,10 @@ fn volumes(all: &Objects) -> Vec<Volume> {
     out
 }
 
-async fn mount(bus: &Connection, object: &str) -> zbus::Result<PathBuf> {
+async fn mount(bus: &Connection, object: &str) -> zbus::Result<PathBuf> { mount_as(bus, object, "ro").await }
+async fn mount_as(bus: &Connection, object: &str, how: &str) -> zbus::Result<PathBuf> {
     let p = Proxy::new(bus, UD, object, "org.freedesktop.UDisks2.Filesystem").await?;
-    let opts: HashMap<&str, Value> = HashMap::from([("options", "ro,noexec,nosuid,nodev".into()), ("auth.no_user_interaction", true.into())]);
+    let opts: HashMap<&str, Value> = HashMap::from([("options", format!("{how},noexec,nosuid,nodev").into()), ("auth.no_user_interaction", true.into())]);
     p.call::<_, _, String>("Mount", &(opts,)).await.map(Into::into)
 }
 
@@ -54,6 +55,37 @@ pub async fn eject(ctx: &Ctx, source: &str) -> zbus::Result<()> {
     let none = || HashMap::<&str, Value>::new();
     if v.mount.is_some() { p.call::<_, _, ()>("Unmount", &(none(),)).await?; }
     Ok(())
+}
+
+/// Writes one file at the top of a drive, which is writable only for that moment.
+pub async fn save(ctx: &Arc<Ctx>, source: &str, name: &str, text: &str) -> anyhow::Result<()> {
+    let bus = Connection::system().await?;
+    let om = ObjectManagerProxy::builder(&bus).destination(UD)?.path("/org/freedesktop/UDisks2")?.build().await?;
+    let v = volumes(&om.get_managed_objects().await?).into_iter().find(|v| v.source == source).ok_or_else(|| anyhow::anyhow!("The drive is not connected."))?;
+    // Keeps follow() from mounting it in between.
+    ctx.ejected.lock().unwrap().insert(source.into());
+    let result = async {
+        let p = Proxy::new(&bus, UD, v.object.clone(), "org.freedesktop.UDisks2.Filesystem").await?;
+        let none = || HashMap::<&str, Value>::new();
+        if v.mount.is_some() { p.call::<_, _, ()>("Unmount", &(none(),)).await.map_err(|_| anyhow::anyhow!("The drive is in use. Stop what plays from it first."))?; }
+        let at = mount_as(&bus, &v.object, "rw").await.map_err(|_| anyhow::anyhow!("The drive can't be written to."))?;
+        let (file, tmp, text) = (at.join(name), at.join(format!("{name}.tmp")), text.to_owned());
+        let written = tokio::task::spawn_blocking(move || {
+            use std::io::Write;
+            let mut f = std::fs::File::create(&tmp)?;
+            f.write_all(text.as_bytes())?;
+            f.sync_all()?;
+            std::fs::rename(&tmp, &file)
+        }).await?;
+        p.call::<_, _, ()>("Unmount", &(none(),)).await?;
+        written.map_err(|e| anyhow::anyhow!("The drive can't be written to: {e}"))
+    }.await;
+    ctx.ejected.lock().unwrap().remove(source);
+    match mount(&bus, &v.object).await {
+        Ok(at) => ctx.set_mount(source, Some(at)).await,
+        Err(e) => eprintln!("usb: cannot mount {}: {e}", v.name),
+    }
+    result
 }
 
 pub async fn watch(ctx: Arc<Ctx>) {

@@ -1,4 +1,5 @@
 import QtQuick
+import TV.System
 import TV.UI
 
 // Overlay windows and the Shell1 service that controls them.
@@ -26,12 +27,33 @@ Item {
     OverlayWindow {
         id: overlay
         onPictureOff: saver.blank()
+        onScreenshot: shutter.restart()
         onNameChanged: service.setOverlay(name)
         onProfilesRequested: { hide(); root.profilesRequested() }
     }
     NoticeWindow { id: notices; suppressVolume: overlay.name === "quick-settings" }
     ScreensaverWindow { id: saver }
+    // After the quick settings have faded out.
+    Timer { id: shutter; interval: Theme.normal + 250; onTriggered: service.screenshot() }
+    Connections {
+        target: service
+        function onScreenshotTaken(ok) { notices.toast(ok ? "Saved with your photos" : "The screenshot didn't work", ok ? "camera" : "warning", 3500); if (ok) media.call("Scan", ["local"]) }
+    }
+    DBusService { id: media; service: "Media1" }
     Veil { }
+    // Once after every update. A TV that is being set up has nothing to compare with.
+    DBusService {
+        id: system
+        property string version
+        service: "System1"
+        onAvailableChanged: if (available) json("Info", [], (i, e) => { if (!e && i.version) { version = i.version; root.compare() } })
+    }
+    Connections { target: Settings; function onLoadedChanged() { root.compare() } }
+    function compare() {
+        if (!Settings.loaded || !system.version || Settings.values["system.seen_version"] === system.version) return
+        Settings.set("system.seen_version", system.version)
+        if (Settings.values["system.setup_complete"] && !Tv.foreground) overlay.show("whats-new")
+    }
     FamilyGuard { }
 
     Connections {

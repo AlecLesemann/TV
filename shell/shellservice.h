@@ -18,6 +18,8 @@ public:
     Q_INVOKABLE void setOverlay(const QString &overlay);
     // True once per login session, so that a restarted shell does not ask who is watching again.
     Q_INVOKABLE bool firstStart() const;
+    // Saves what is on the screen with the TV's photos; screenshotTaken says how that went.
+    Q_INVOKABLE void screenshot();
 
 public slots:
     Q_SCRIPTABLE void ShowOverlay(const QString &name);
@@ -26,6 +28,7 @@ public slots:
 
 signals:
     void overlayChanged();
+    void screenshotTaken(bool ok);
     void showRequested(const QString &name);
     void hideRequested();
     void toastRequested(const QString &message, const QVariantMap &options);

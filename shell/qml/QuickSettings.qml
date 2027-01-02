@@ -8,6 +8,7 @@ FocusScope {
     signal power()
     signal profiles()
     signal pictureOff()
+    signal screenshot()
 
     function openSettings(page) { root.done(); Tv.open("settings", page ? {page: page} : {}) }
     readonly property var timers: [0, 15, 30, 60, 90, 120, -1]
@@ -40,7 +41,7 @@ FocusScope {
             spacing: 6
             KeyNavigation.down: footer
             model: [
-                {id: "volume"}, {id: "output"}, {id: "network"}, {id: "bluetooth"}, {id: "timer"}, {id: "night"}, {id: "dim"}, {id: "blank"}
+                {id: "volume"}, {id: "output"}, {id: "network"}, {id: "bluetooth"}, {id: "timer"}, {id: "night"}, {id: "dim"}, {id: "blank"}, {id: "shot"}
             ].filter(r => r.id !== "output" || Tv.sinks.length > 1)
              .concat(Tv.running.map(a => ({id: "close", app: a})))
              .concat([{id: "settings"}])
@@ -50,11 +51,11 @@ FocusScope {
                 readonly property string row: modelData.id
                 width: list.width
                 onActiveFocusChanged: if (activeFocus) list.currentIndex = index
-                kind: row === "volume" || row === "dim" ? "slider" : row === "night" ? "toggle" : row === "blank" ? "plain" : "link"
+                kind: row === "volume" || row === "dim" ? "slider" : row === "night" ? "toggle" : row === "blank" || row === "shot" ? "plain" : "link"
                 icon: ({volume: Tv.muted || Tv.volume === 0 ? "speaker-slash" : "speaker-high", output: "monitor-play", network: Tv.networkIcon,
-                        bluetooth: "bluetooth", timer: "moon", night: "sun-horizon", dim: "circle-half", blank: "monitor", close: "x-circle", settings: "gear"})[row] || ""
+                        bluetooth: "bluetooth", timer: "moon", night: "sun-horizon", dim: "circle-half", blank: "monitor", shot: "camera", close: "x-circle", settings: "gear"})[row] || ""
                 title: ({volume: Tv.muted ? "Muted" : "Volume", output: "Sound output", network: "Network", bluetooth: "Bluetooth",
-                         timer: "Sleep timer", night: "Night light", dim: "Dim the picture", blank: "Picture off, sound on", settings: "All settings"})[row] || "Close " + modelData.app.name
+                         timer: "Sleep timer", night: "Night light", dim: "Dim the picture", blank: "Picture off, sound on", shot: "Take a screenshot", settings: "All settings"})[row] || "Close " + modelData.app.name
                 value: row === "output" ? (root.sink ? root.sink.name : "") : row === "network" ? Tv.networkText
                      : row === "bluetooth" ? (root.linked ? root.linked + " connected" : "") : row === "timer" ? root.timerText(Tv.sleepTimer) : ""
                 number: row === "dim" ? Settings.values["comfort.dim"] : Tv.volume
@@ -70,6 +71,7 @@ FocusScope {
                     else if (row === "network" || row === "bluetooth") root.openSettings(row)
                     else if (row === "timer") sleeper.choose("Sleep timer", root.timers.map(root.timerText), root.timers.indexOf(Tv.sleepTimer))
                     else if (row === "blank") { root.done(); root.pictureOff() }
+                    else if (row === "shot") { root.done(); root.screenshot() }
                     else if (row === "night" || row === "dim") return
                     else if (row === "close") { Tv.closeApp(modelData.app.id); list.currentIndex = 0 }
                     else root.openSettings("")

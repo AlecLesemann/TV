@@ -81,7 +81,7 @@ def quick(tv):
     tv.keys("right right left", .15); assert [c[2] for c in tv.calls("Audio1", "SetVolume")] == [45, 50, 45]; tv.keys("ok"); tv.expect_call("Audio1", "ToggleMute")
     tv.keys("down ok", .3); tv.expect("TV (HDMI)"); tv.keys("down ok", .3); tv.expect_call("Audio1", "SetDefault", "analog"); tv.expect("Sound output, Headphones")
     tv.keys("down down down ok", .3); tv.expect("Off"); tv.keys("down down ok", .3); tv.expect_call("Power1", "SetSleepTimer", 30); tv.expect("Sleep timer, 30 minutes")
-    tv.keys("down down down down down", .2); tv.expect("Profiles"); tv.keys("right right", .2); tv.expect("Power"); tv.keys("up", .2); tv.expect("All settings"); tv.keys("down", .2); tv.expect("Power")
+    tv.keys("down " * 6, .2); tv.expect("Profiles"); tv.keys("right right", .2); tv.expect("Power"); tv.keys("up", .2); tv.expect("All settings"); tv.keys("down", .2); tv.expect("Power")
     tv.keys("ok", .5); assert tv.overlay() == "power"; tv.expect("Sleep"); tv.keys("right right", .1); tv.expect("Restart"); tv.keys("ok"); tv.expect_call("Power1", "Restart"); assert tv.overlay() == ""
     tv.shell1("ShowOverlay", "quick-settings"); time.sleep(.4); tv.keys("down down ok", .3); tv.expect_call("Apps1", "Launch", "settings", '{"page":"network"}'); time.sleep(1.2)
     tv.shell1("ShowOverlay", "power"); time.sleep(.4); tv.shell1("ShowOverlay", "power"); time.sleep(.4); assert tv.overlay() == ""
@@ -182,6 +182,11 @@ def home_extras(tv):
     setting(tv, "comfort.night_from", 0); setting(tv, "comfort.night_until", 23); setting(tv, "comfort.night_light", True); tv.shot("night-light", 1.5); setting(tv, "comfort.dim", 60); tv.shot("dimmed", 1.5)
     setting(tv, "comfort.night_light", False); setting(tv, "comfort.dim", 0)
     tv.shell1("ShowOverlay", "picture-off"); tv.shot("picture-off"); assert tv.focus()[0] == "Screensaver"; tv.keys("ok", .5); tv.keys("up", .3); assert tv.focus()[0] == "TV"
+def news(tv):
+    """What's new after an update, and a screenshot from quick settings."""
+    tv.shell1("ShowOverlay", "whats-new"); tv.shot("whats-new", 1); tv.expect("OK"); tv.keys("ok", .6); assert tv.overlay() == ""
+    tv.shell1("ShowOverlay", "quick-settings"); time.sleep(.6); tv.keys("down " * 8, .1); tv.expect("Take a screenshot"); tv.keys("ok", 1.8)
+    got = [f for f in os.listdir(tv.env["TVOS_MEDIA_DIR"] + "/Photos") if f.startswith("Screenshot")]; assert len(got) == 1, got; tv.expect_call("Media1", "Scan", "local")
 def family(tv):
     tv.emit("Profiles1", "ActiveChanged", "p2"); time.sleep(1.5); setting(tv, "family.limits", [["p2", 60, -1, 7]]); time.sleep(.5)
     setting(tv, "family.used", [["p2", time.strftime("%Y-%m-%d"), 60]]); tv.shot("time-up", 1.5); tv.expect("30 more minutes"); tv.keys("ok", .5); tv.type("1234"); time.sleep(1)
@@ -212,7 +217,7 @@ def monkey(tv):
     before = tv.focus(); tv.keys("back back back back", .4); tv.keys("down", .4); tv.keys("up", .4); assert tv.focus() != ("", "", ""), before; tv.shot("monkey")
 
 MOCK = dict(family=["--profiles", "3"], install=["--profiles", "2"], profiles=["--profiles", "3"], restart=["--profiles", "2"], setup=["--fresh"], setup_wired=["--fresh", "--wired"], setup_offline=["--fresh", "--wired"], empty=["--empty"])
-TESTS = [rows, topbar, launch, media, browser, install, move, designs, backgrounds, search, quick, profiles, setup, setup_wired, setup_offline, screensaver, savers, weather, home_extras, family, sleep_after_video, restart, empty, monkey]
+TESTS = [rows, topbar, launch, media, browser, install, move, designs, backgrounds, search, quick, profiles, setup, setup_wired, setup_offline, screensaver, savers, weather, home_extras, news, family, sleep_after_video, restart, empty, monkey]
 
 def run(test):
     start = time.time(); tv = None

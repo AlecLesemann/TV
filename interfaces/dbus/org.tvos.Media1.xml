@@ -35,6 +35,15 @@
       <arg name="address" type="s" direction="in"/>
       <arg name="link" type="s" direction="out"/>
     </method>
+    <!-- A copy of the settings in "SmartTV settings.json" on a USB drive. id: a source of kind usb. -->
+    <method name="SaveSettings">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="text" type="s" direction="in"/>
+    </method>
+    <method name="LoadSettings">
+      <arg name="id" type="s" direction="in"/>
+      <arg name="text" type="s" direction="out"/>
+    </method>
     <!-- Unmounts a USB drive so that it can be taken out. -->
     <method name="Eject">
       <arg name="id" type="s" direction="in"/>

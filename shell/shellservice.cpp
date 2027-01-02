@@ -3,7 +3,10 @@
 #include <QDBusConnection>
 #include <QDBusError>
 #include <QDBusMessage>
+#include <QDateTime>
+#include <QDir>
 #include <QFile>
+#include <QProcess>
 #include <QStandardPaths>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -44,12 +47,25 @@ bool ShellService::firstStart() const
 
 void ShellService::ShowOverlay(const QString &name)
 {
-    static const QStringList known{u"quick-settings"_s, u"search"_s, u"power"_s, u"profiles"_s, u"screensaver"_s, u"picture-off"_s, u"forecast"_s};
+    static const QStringList known{u"quick-settings"_s, u"search"_s, u"power"_s, u"profiles"_s, u"screensaver"_s, u"picture-off"_s, u"forecast"_s, u"whats-new"_s};
     if (!known.contains(name)) {
         sendErrorReply(u"org.tvos.Error.InvalidArgument"_s, u"Unknown overlay: "_s + name);
         return;
     }
     emit showRequested(name);
+}
+
+void ShellService::screenshot()
+{
+    const QString state = qEnvironmentVariable("TVOS_STATE_DIR", u"/var/lib/tvos"_s);
+    const QString dir = qEnvironmentVariable("TVOS_MEDIA_DIR", state + u"/media"_s) + u"/Photos"_s;
+    QDir().mkpath(dir);
+    auto *grim = new QProcess(this);
+    connect(grim, &QProcess::finished, this, [=, this](int code) { emit screenshotTaken(code == 0); grim->deleteLater(); });
+    connect(grim, &QProcess::errorOccurred, this, [=, this](QProcess::ProcessError e) {
+        if (e == QProcess::FailedToStart) { emit screenshotTaken(false); grim->deleteLater(); }
+    });
+    grim->start(u"grim"_s, {dir + u"/Screenshot "_s + QDateTime::currentDateTime().toString(u"yyyy-MM-dd HH.mm.ss"_s) + u".png"_s});
 }
 
 void ShellService::HideOverlay()

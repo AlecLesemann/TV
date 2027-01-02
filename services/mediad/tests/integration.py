@@ -287,6 +287,12 @@ class Tests(unittest.TestCase):
         self.assertTrue(udisks.options.startswith("ro,"))
         wait(lambda: "Stick Film" in m.titles("cat:movies"), "the film on the drive")
         film = next(i for i in m.items("cat:movies") if i["title"] == "Stick Film")
+        # The settings go on it, which is then read-only again.
+        m.SaveSettings(s["id"], '{"a": "é"}')
+        self.assertEqual(m.LoadSettings(s["id"]), {"a": "é"})
+        self.assertTrue(udisks.mounted and udisks.options.startswith("ro,")); self.assertTrue(m.source("usb")["available"])
+        os.remove(USB + "/SmartTV settings.json")
+        with self.assertRaises(dbus.DBusException): m.LoadSettings(s["id"])
         # Pulled out without ejecting.
         udisks.present = udisks.mounted = False; udisks.InterfacesRemoved(b, [UD + ".Block"])
         wait(lambda: not m.source("usb"), "the drive to go")

@@ -32,11 +32,13 @@ public:
     bool connected() const { return m_page; }
     QString address() const { return QStringLiteral("http://") + QString::fromLatin1(Host) + QLatin1Char('/'); }
 
-    // Kept until the page is there, so a command may be given before the browser has started.
+    // Kept until the page is there, so a command may be given before the browser has started. A video is kept until the page
+    // has answered: the page that is there may belong to a browser that is just closing.
     Q_INVOKABLE void send(const QVariantMap &command)
     {
         m_last = "data: " + QJsonDocument(QJsonObject::fromVariantMap(command)).toJson(QJsonDocument::Compact) + "\n\n";
-        if (m_page) { m_page->write(m_last); m_last.clear(); }
+        m_unanswered = command.value(QStringLiteral("video")).toMap().value(QStringLiteral("id")).toString();
+        if (m_page) { m_page->write(m_last); if (m_unanswered.isEmpty()) m_last.clear(); }
     }
 
 signals:
@@ -54,7 +56,9 @@ private:
         const QString dir = QStringLiteral(":/qt/qml/TV/YouTube/player/"), fonts = QStringLiteral(":/qt/qml/TV/UI/fonts/");
         if (r.method == "POST" && r.path == "/event") {
             HttpServer::reply(s, 200, "text/plain", {});
-            emit received(QJsonDocument::fromJson(r.body).object().toVariantMap());
+            const QVariantMap event = QJsonDocument::fromJson(r.body).object().toVariantMap();
+            if (!m_unanswered.isEmpty() && event.value(QStringLiteral("id")).toString() == m_unanswered) { m_unanswered.clear(); m_last.clear(); }
+            emit received(event);
         } else if (r.method != "GET") HttpServer::reply(s, 405, "text/plain", {});
         else if (r.path == "/") {
             const QString api = Store::env(QStringLiteral("TVOS_YOUTUBE_PLAYER"), QStringLiteral("https://www.youtube.com/iframe_api"));
@@ -72,12 +76,13 @@ private:
         m_page = s;
         connect(s, &QTcpSocket::disconnected, this, [this, s] { if (m_page == s) { m_page = nullptr; emit connectedChanged(); } });
         s->write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\n\r\nretry: 1000\n\n" + m_last);
-        m_last.clear();
+        if (m_unanswered.isEmpty()) m_last.clear();
         emit connectedChanged();
     }
 
     HttpServer m_server;
     QPointer<QTcpSocket> m_page;
     QByteArray m_last;
+    QString m_unanswered;   // the video
     QTimer m_beat;
 };

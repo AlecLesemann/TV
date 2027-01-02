@@ -1,9 +1,10 @@
-<!doctype html><style>body{margin:0;background:#123;overflow:hidden}video{width:100vw;height:100vh}#skip{position:fixed;left:calc(50% - 150px);top:calc(50% - 60px);width:300px;height:120px;font-size:40px}</style>
-<video muted></video><button id="skip">Skip</button>
+<!doctype html><style>body{margin:0;background:#123;overflow:hidden}video{width:100vw;height:100vh}#bar{position:fixed;left:0;right:0;bottom:0;height:60px;background:#f00;opacity:0}#skip{position:fixed;left:calc(50% - 150px);top:calc(50% - 60px);width:300px;height:120px;font-size:40px}</style>
+<video muted></video><div id="bar"></div><button id="skip">Skip</button>
 <script>
 const v = document.querySelector("video"), q = new URLSearchParams(location.search), id = location.pathname.split("/").pop();
 const up = (m) => parent.postMessage(m, "*");
-let state = -1;
+let state = -1, t = 0;
+window.woke = 0; document.onmousemove = () => { woke++; bar.style.opacity = 1; clearTimeout(t); t = setTimeout(() => { bar.style.opacity = 0; }, 2000); };
 const info = () => up({ info: { state, t: v.currentTime, d: v.duration || 0 } });
 const set = (s) => { state = s; info(); up({ state: s }); };
 window.h264Only = !MediaSource.isTypeSupported('video/webm; codecs="vp9"');

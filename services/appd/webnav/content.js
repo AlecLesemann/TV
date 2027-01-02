@@ -645,6 +645,9 @@
       current = frame;
       move(msg.dir);
       if (current === frame) enterFrame(frame, msg.dir); // nothing further that way
+    } else if (msg.type === "wake" && LENT) {
+      const v = anyVideo();
+      if (v) wakeControls(v); // the player's own bar, for a moment
     } else if (msg.type === "inactive") {
       active = false;
       if (mode === "pointer") {

@@ -233,6 +233,9 @@ QtObject {
             callback(ids.map(i => found[i]).filter(v => v && !v.upcoming), null)
         })
     }
+    function description(id, callback) {
+        get("videos", {part: "snippet", id: id}, 60, (d, e) => callback(d && d.items && d.items.length ? d.items[0].snippet.description || "" : "", e))
+    }
     function popular(callback) {
         get("videos", {part: "snippet,contentDetails,statistics,status", chart: "mostPopular", regionCode: region, maxResults: 30}, 60, (d, e) => callback(d ? (d.items || []).map(video) : [], e))
     }

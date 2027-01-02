@@ -44,14 +44,20 @@ QtObject {
     }
     function _reset() { _era++; access = ""; expires = 0; _cache = {}; _waiting = null }
     function setKeys(client, player) {
-        client = String(client || "").trim(); player = String(player || "").trim()
+        client = String(client || keys.client || "").trim(); player = String(player || "").trim()
         if (!/^[0-9a-zA-Z]{32}$/.test(client)) return "That is not a Spotify Client ID. It has 32 letters and digits."
         if (!/^[\x21-\x7e]{10,4000}$/.test(player)) return "That does not look like a Soloist key."
+        // A client secret looks like this, and a Soloist key is not documented. So it can still be sent, a second time.
+        if (/^[0-9a-f]{32}$/.test(player) && player !== _doubted) { _doubted = player; return "This looks like the client secret of your app, which does not work here. Use the key from the Soloist page. If this is that key, send it again." }
+        _doubted = ""
         keys = {client: client, player: player}
         signInProblem = ""
         _prepare()
         return Store.write("keys", keys) ? "" : "The TV could not save the keys."
     }
+    property string _doubted
+    // Keeps the Client ID and the sign-in.
+    function forgetPlayerKey() { keys = {client: keys.client}; Store.write("keys", keys) }
     function forgetKeys() { signOut(); keys = {}; Store.write("keys", {}) }
 
     // ---- Requests ----

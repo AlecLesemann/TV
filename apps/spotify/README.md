@@ -20,6 +20,9 @@ screen: https://developer.spotify.com/documentation/soloist. Spotify Premium is 
 4. Press "Sign in with Spotify" there. At the end the browser shows an address that does not load: copy it into the page.
 5. In the Spotify app on a phone or computer in the same network, choose the TV once in the list of devices.
 
+The Soloist key is not the client secret that the dashboard shows next to the Client ID. With the secret, the TV appears in
+Spotify's list of devices but never connects; the app then says so and offers to change only that key.
+
 The keys stay on the TV (`spotify-keys.json`, readable by its owner only) and serve every profile. Each profile signs in on
 its own. Never commit a key.
 

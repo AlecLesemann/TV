@@ -15,6 +15,7 @@ class Soloist : public QObject
     Q_PROPERTY(bool connected MEMBER m_connected NOTIFY changed)
     Q_PROPERTY(int installing MEMBER m_percent NOTIFY changed)     // -1 when nothing is downloading
     Q_PROPERTY(QString problem MEMBER m_problem NOTIFY changed)
+    Q_PROPERTY(bool refused MEMBER m_refused NOTIFY changed)       // Spotify does not accept the key
 
 public:
     explicit Soloist(QObject *parent = nullptr);
@@ -36,6 +37,7 @@ private:
     void look();
     void exited(int code, QProcess::ExitStatus status);
     void fail(const QString &why);
+    void refuse();
     QString program() const;
     QString data() const { return m_folder + QStringLiteral("/player/soloist"); }
 
@@ -44,5 +46,5 @@ private:
     QTimer m_look, m_again;
     QString m_folder, m_key, m_name, m_problem;
     int m_percent = -1, m_crashes = 0;
-    bool m_connected = false, m_wanted = false, m_renewed = false;
+    bool m_connected = false, m_wanted = false, m_renewed = false, m_refused = false;
 };

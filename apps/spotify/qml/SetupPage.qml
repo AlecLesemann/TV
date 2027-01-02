@@ -16,12 +16,12 @@ FocusScope {
         anchors.centerIn: parent
         width: 1240
         spacing: 30
-        Row { spacing: 20; Icon { name: "spotify-logo"; size: 64; filled: true; color: Theme.text; anchors.verticalCenter: parent.verticalCenter } TvText { kind: "title"; text: Spot.hasKeys ? "Sign in to Spotify" : "Connect this TV to Spotify" } }
+        Row { spacing: 20; Icon { name: "spotify-logo"; size: 64; filled: true; color: Theme.text; anchors.verticalCenter: parent.verticalCenter } TvText { kind: "title"; text: Spot.hasKeys ? "Sign in to Spotify" : Spot.keys.client ? "Change the player key" : "Connect this TV to Spotify" } }
         TvText { width: parent.width; wrapMode: Text.WordWrap; muted: true; lineHeight: 1.3
-            text: Spot.hasKeys ? "Spotify asks for this once, and again every 6 months." : "You need Spotify Premium and two free keys of your own. The page below explains each step, and takes a few minutes." }
+            text: Spot.hasKeys ? "Spotify asks for this once, and again every 6 months." : Spot.keys.client ? "Open the page below and paste the key from Spotify's Soloist page. Your sign-in stays." : "You need Spotify Premium and two free keys of your own. The page below explains each step, and takes a few minutes." }
         TvText { visible: root.address !== "" && !root.hidden; muted: true; text: "On a computer or phone on the same network as this TV, open" }
         TvText { visible: root.address !== "" && !root.hidden; kind: "title"; color: Theme.accent; text: root.address }
-        TvText { visible: root.address !== "" && !root.hidden; kind: "caption"; dim: true; text: "A computer is easiest, because you have to copy an address at the end." }
+        TvText { visible: root.address !== "" && !root.hidden && (Spot.hasKeys || !Spot.keys.client); kind: "caption"; dim: true; text: "A computer is easiest, because you have to copy an address at the end." }
         TvText { visible: root.address === ""; muted: true; text: "Connect this TV to your network to continue. The address to open then appears here." }
         TvText { visible: root.hidden; width: parent.width; wrapMode: Text.WordWrap; muted: true; lineHeight: 1.3
             text: "This virtual machine is hidden from your network. In VirtualBox, set Settings > Network to “Bridged Adapter”, and this TV's own address appears here." }

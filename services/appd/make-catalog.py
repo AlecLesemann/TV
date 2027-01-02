@@ -18,7 +18,7 @@ font = TTFont(sys.argv[1])
 icons = pathlib.Path(sys.argv[2]) / "icons"
 glyphs, cmap, advance = font.getGlyphSet(), font.getBestCmap(), font["hmtx"]
 
-GLYPHS = {"plex": ("plex", "#ebaf00"), "jellyfin": ("jellyfin", "#00a4dc"), "spotify-web": ("spotify", "#1ed760")}
+GLYPHS = {"plex-htpc": ("plex", "#ebaf00"), "jellyfin": ("jellyfin", "#00a4dc"), "spotify-web": ("spotify", "#1ed760")}
 
 
 def lettering(text, x, y, w, h, fill):
@@ -71,7 +71,7 @@ APPS = [
     dict(web, id="spotify-web", name="Spotify website", category="music", preinstalled=False, url="https://open.spotify.com/", description="The Spotify website in a browser, for accounts without Premium.",
          drm="widevine", limitations=["Requires a Spotify account. Premium removes adverts.", "Uses the Spotify web player.", "Not yet tested with an account on this TV."],
          search_url="https://open.spotify.com/search/{query}", colors=("#1c1c1c", "#000000", "#ffffff")),
-    dict(id="plex", name="Plex", kind="flatpak", ref="tv.plex.PlexHTPC", category="video", description="Your own films, series and music from a Plex server.",
+    dict(id="plex-htpc", name="Plex HTPC", kind="flatpak", ref="tv.plex.PlexHTPC", category="video", description="Plex's own app for computers, as an alternative to the one on this TV.",
          limitations=["Requires a Plex account and a Plex Media Server.", "HDR video is shown in standard dynamic range."], colors=("#1f2326", "#000000", "#ebaf00")),
     dict(id="jellyfin", name="Jellyfin", kind="flatpak", ref="org.jellyfin.JellyfinDesktop", category="video", description="Your own films, series and music from a Jellyfin server.",
          limitations=["Requires a Jellyfin server."], colors=("#1b2333", "#05070d", "#ffffff")),
@@ -80,8 +80,8 @@ APPS = [
          limitations=["Streaming apps do not open without it."], colors=("#2b3a55", "#0c111c", "#ffffff")),
 ]
 logos = json.loads((pathlib.Path(__file__).parent / "logos.json").read_text())
-# Kept by hand: apps/youtube, apps/spotify, apps/catalog/youtube-player, and Netflix, Prime Video, Apple TV and Disney+ with their -web halves
-# (apps/stream).
+# Kept by hand: apps/youtube, apps/spotify, apps/plex, apps/catalog/youtube-player, and Netflix, Prime Video, Apple TV and
+# Disney+ with their -web halves (apps/stream).
 for app in APPS:
     d = ROOT / app["id"]
     d.mkdir(parents=True, exist_ok=True)

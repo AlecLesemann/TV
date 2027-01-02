@@ -38,8 +38,11 @@ TvWindow {
         }
     }
     // `fresh`: chosen by the viewer rather than next in the queue.
+    property bool finished: false          // and told so already
+    function finishAndNext() { report("finished"); finished = true; next() }
     function openId(id, restart, fresh) {
-        report("stopped")
+        if (!finished) report("stopped")
+        finished = false
         const request = ++_request
         opening = true
         media.json("Playback", [id, parentList], (p, error) => {

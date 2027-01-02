@@ -75,6 +75,15 @@ Native browsing with titles from TVmaze (and TMDB with the viewer's key); playin
 `apps/stream/tests`, against stand-ins only. Not tested: TVmaze, TMDB and the four sites themselves, a subscription, and removing and
 adding a native app again (new in appd) on a real image. Sign-ins made in the earlier website apps move to the `-web` apps when appd starts.
 
+## Plex app (apps/plex)
+
+No real Plex server was available: plex.tv and the server are stand-ins that follow Plex's published API.
+
+| Part | State |
+|---|---|
+| First screen without a server, code sign-in, home, libraries, sorting, films, cast, series, search, marking as watched, server lost and back, "Skip intro", "Next episode" | Tested with `apps/plex/tests/test_plex.py`, with the real media service and player |
+| A real Plex server, playing from it, converting, several servers | Not tested |
+
 ## YouTube app (apps/youtube)
 
 Run with the tests in `apps/youtube/tests`. YouTube and Google are stand-ins everywhere: their sites could not be reached.

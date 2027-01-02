@@ -1,5 +1,5 @@
 //! Plex Media Server, and signing in through plex.tv/link.
-use super::{base, json, percent, text, Client, Playback, Subtitle};
+use super::{base, json, percent, text, Client, Details, Marker, Playback, Row, Subtitle};
 use crate::{caps::{Caps, Video}, db::{Item, Page}};
 use anyhow::{bail, Result};
 use serde_json::{json, Value};
@@ -36,8 +36,12 @@ pub async fn pin_poll(c: &Client, id: &str) -> Result<Option<Vec<Value>>> {
     Ok(Some(servers))
 }
 
+/// Some servers send numbers as text.
+fn number(j: &Value) -> Option<i64> { j.as_i64().or_else(|| j.as_str()?.parse().ok()) }
 fn convert(j: &Value) -> Item {
     let kind = match text(j, "type") { "movie" => "movie", "show" => "show", "season" => "season", "episode" => "episode", "album" => "album", "track" => "track", "photo" => "photo", "clip" => "video", _ => "folder" };
+    // Their contents are at other addresses than those of films and shows.
+    let special = match text(j, "type") { "collection" => "k.", "playlist" => "p.", _ => "" };
     let playable = matches!(kind, "movie" | "episode" | "track" | "photo" | "video");
     let key = |k: &str| text(j, k).to_string();
     let first = |ks: &[&str]| ks.iter().map(|k| text(j, k)).find(|s| !s.is_empty()).unwrap_or("").to_string();
@@ -52,18 +56,79 @@ fn convert(j: &Value) -> Item {
         _ => year.map(|y| y.to_string()).unwrap_or_default(),
     };
     Item {
-        id: key("ratingKey"), kind: kind.into(), title: key("title"), subtitle, overview: key("summary"), rating: key("contentRating"),
+        id: if text(j, "ratingKey").is_empty() { String::new() } else { format!("{special}{}", text(j, "ratingKey")) }, kind: kind.into(), title: key("title"), subtitle, overview: key("summary"), rating: key("contentRating"),
         // Episode stills are wide; the show's poster fits lists that mix episodes and films.
-        poster: if kind == "episode" { first(&["thumb", "grandparentThumb"]) } else { first(&["thumb", "parentThumb", "grandparentThumb"]) }, backdrop: first(&["art", "grandparentArt"]),
+        poster: if kind == "episode" { first(&["thumb", "grandparentThumb"]) } else { first(&["thumb", "parentThumb", "grandparentThumb", "composite"]) }, backdrop: first(&["art", "grandparentArt"]),
         parent: match kind { "episode" | "season" | "track" => key("parentRatingKey"), _ => String::new() },
         season: if kind == "season" { index } else if kind == "episode" { parent } else { None }, episode: if kind == "episode" { index } else { None }, show, artist, album, year,
-        height: j["Media"][0]["height"].as_i64(), children: j["leafCount"].as_i64(), duration_ms: j["duration"].as_i64().unwrap_or(0), position_ms: j["viewOffset"].as_i64().unwrap_or(0), last_played: j["lastViewedAt"].as_i64().unwrap_or(0),
-        watched: j["viewCount"].as_i64().unwrap_or(0) > 0 && j["viewOffset"].is_null(), playable, ..Default::default()
+        height: j["Media"][0]["height"].as_i64(), children: number(&j["leafCount"]).or(number(&j["childCount"])), duration_ms: j["duration"].as_i64().unwrap_or(0), position_ms: j["viewOffset"].as_i64().unwrap_or(0), last_played: j["lastViewedAt"].as_i64().unwrap_or(0),
+        // A show counts every episode played, so it is watched only when none is left.
+        watched: if matches!(kind, "show" | "season") { number(&j["leafCount"]).is_some_and(|n| n > 0 && number(&j["viewedLeafCount"]).unwrap_or(0) >= n) } else { j["viewCount"].as_i64().unwrap_or(0) > 0 && j["viewOffset"].is_null() }, playable, ..Default::default()
     }
 }
 fn list(j: &Value) -> Vec<Item> { j["MediaContainer"]["Metadata"].as_array().map(|a| a.iter().map(convert).filter(|i| !i.id.is_empty()).collect()).unwrap_or_default() }
 
+/// Where the contents of an id are. Ids of our own, next to the server's rating keys:
+/// `s.TYPE.SECTION[~SORT][~unwatched]` a library, `c.SECTION` its collections, `k.` a collection, `p.` a playlist,
+/// `a.SECTION.PERSON` what an actor is in, `q.PATH` the rest of a row.
+fn list_path(id: &str) -> Result<String> {
+    let Some((kind, rest)) = id.split_once('.') else { return Ok(format!("/library/metadata/{}/children", percent(id))) };
+    Ok(match kind {
+        "s" => {
+            let mut parts = rest.split('~');
+            let (kind, k) = parts.next().and_then(|s| s.split_once('.')).unwrap_or_default();
+            let options: Vec<&str> = parts.collect();
+            let has = |o: &str| options.contains(&o);
+            let sort = if has("added") { "addedAt:desc" } else if has("released") { "originallyAvailableAt:desc" } else if has("rated") { "audienceRating:desc" } else { "titleSort" };
+            // Albums instead of artists, one step fewer with a remote.
+            let albums = if kind == "artist" { "&type=9" } else { "" };
+            format!("/library/sections/{}/all?sort={sort}{albums}{}", percent(k), match kind { _ if !has("unwatched") => "", "show" => "&unwatchedLeaves=1", _ => "&unwatched=1" })
+        }
+        "c" => format!("/library/sections/{}/collections?sort=titleSort", percent(rest)),
+        "k" => format!("/library/collections/{}/items", percent(rest)),
+        "p" => format!("/playlists/{}/items", percent(rest)),
+        "a" => { let (s, a) = rest.split_once('.').unwrap_or_default(); format!("/library/sections/{}/all?actor={}", percent(s), percent(a)) }
+        "q" if rest.starts_with('/') && !rest.starts_with("//") => rest.into(),
+        _ => bail!("unknown id"),
+    })
+}
+fn rows(j: &Value, with: impl Fn(&Value) -> bool) -> Vec<Row> {
+    j["MediaContainer"]["Hub"].as_array().into_iter().flatten().filter(|h| with(h)).map(|h| {
+        let (key, more) = (text(h, "key"), h["more"] == true || h["more"] == 1);
+        Row {
+            id: text(h, "hubIdentifier").into(), title: text(h, "title").into(), more: if more && key.starts_with('/') { format!("q.{key}") } else { String::new() },
+            items: h["Metadata"].as_array().into_iter().flatten().map(convert).filter(|i| !i.id.is_empty()).collect(),
+        }
+    }).filter(|r| !r.items.is_empty()).collect()
+}
+
 impl Plex {
+    /// Rows for the start of the server (empty id) or of one library, as the server composes them.
+    pub async fn rows(&self, id: &str) -> Result<Vec<Row>> {
+        let path = match id.strip_prefix("s.").and_then(|s| s.split('~').next()?.split_once('.')) { Some((_, k)) => format!("/hubs/sections/{}", percent(k)), None => "/hubs".into() };
+        let mut v = rows(&json(self.req(&path).query(&[("count", "20")])).await?, |_| true);
+        // "On deck" repeats what "Continue watching" has.
+        if v.iter().any(Row::resumes) { v.retain(|r| !r.id.to_lowercase().contains("ondeck")); }
+        Ok(v)
+    }
+    pub async fn details(&self, id: &str) -> Result<Details> {
+        let related = async { json(self.req(&format!("/hubs/metadata/{}/related", percent(id))).query(&[("count", "20")])).await.map(|j| rows(&j, |_| true)).unwrap_or_default() };
+        let (m, related) = tokio::join!(self.raw(id, "?includeOnDeck=1"), related);
+        let m = m?;
+        let tags = |k: &str| -> Vec<String> { m[k].as_array().into_iter().flatten().map(|t| text(t, "tag").to_string()).filter(|t| !t.is_empty()).collect() };
+        let section = number(&m["librarySectionID"]);
+        let item = convert(&m);
+        let cast = m["Role"].as_array().into_iter().flatten().take(20).map(|r| Item {
+            id: match (section, number(&r["id"])) { (Some(s), Some(a)) => format!("a.{s}.{a}"), _ => format!("x.{}", text(r, "tag")) },
+            kind: "person".into(), title: text(r, "tag").into(), subtitle: text(r, "role").into(), poster: text(r, "thumb").into(), ..Default::default() }).collect();
+        let next = Some(&m["OnDeck"]["Metadata"]).map(|n| if n.is_array() { &n[0] } else { n }).filter(|n| n.is_object()).map(convert);
+        Ok(Details { item, tagline: text(&m, "tagline").into(), studio: text(&m, "studio").into(), genres: tags("Genre"), directors: tags("Director"), cast, next, related,
+            critics: m["rating"].as_f64(), audience: m["audienceRating"].as_f64(), seasons: if text(&m, "type") == "show" { number(&m["childCount"]) } else { None } })
+    }
+    pub async fn set_watched(&self, id: &str, on: bool) -> Result<()> {
+        self.req(if on { "/:/scrobble" } else { "/:/unscrobble" }).query(&[("identifier", "com.plexapp.plugins.library"), ("key", id)]).send().await?.error_for_status()?;
+        Ok(())
+    }
     pub async fn connect(config: &Value, c: &Client) -> Result<Self> {
         let token = text(config, "token").to_string();
         let mut urls: Vec<String> = config["connections"].as_array().into_iter().flatten().filter_map(|u| u.as_str()).map(base).collect();
@@ -83,26 +148,21 @@ impl Plex {
                 id: format!("s.{}.{}", text(d, "type"), text(d, "key")), kind: "folder".into(), title: text(d, "title").into(), poster: text(d, "composite").into(), backdrop: text(d, "art").into(), ..Default::default() }).collect();
             return Ok(Page { total: v.len(), items: v.into_iter().skip(offset as usize).take(limit as usize).collect() });
         }
-        let path = match id.strip_prefix("s.").and_then(|s| s.split_once('.')) {
-            // Albums instead of artists, one step fewer with a remote.
-            Some(("artist", k)) => format!("/library/sections/{}/all?type=9", percent(k)),
-            Some((_, k)) => format!("/library/sections/{}/all?sort=titleSort", percent(k)),
-            None => format!("/library/metadata/{}/children", percent(id)),
-        };
+        let path = list_path(id)?;
         let j = json(self.req(&path).query(&[("X-Plex-Container-Start", offset), ("X-Plex-Container-Size", limit)])).await?;
         let items = list(&j);
         let m = &j["MediaContainer"];
         Ok(Page { total: m["totalSize"].as_u64().or(m["size"].as_u64()).map_or(items.len(), |n| n as usize), items })
     }
-    async fn raw(&self, id: &str) -> Result<Value> {
-        let j = json(self.req(&format!("/library/metadata/{}", percent(id)))).await?;
+    async fn raw(&self, id: &str, query: &str) -> Result<Value> {
+        let j = json(self.req(&match id.strip_prefix("k.") { Some(k) => format!("/library/collections/{}", percent(k)), None => format!("/library/metadata/{}{query}", percent(id)) })).await?;
         let m = &j["MediaContainer"]["Metadata"][0];
         if m.is_null() { bail!("not found"); }
         Ok(m.clone())
     }
     pub async fn get(&self, id: &str) -> Result<Item> {
-        if id.starts_with("s.") { return self.browse("", 0, 1000).await?.items.into_iter().find(|i| i.id == id).ok_or_else(|| anyhow::anyhow!("not found")); }
-        Ok(convert(&self.raw(id).await?))
+        if id.starts_with("s.") { return self.browse("", 0, 1000).await?.items.into_iter().find(|i| Some(i.id.as_str()) == id.split('~').next()).ok_or_else(|| anyhow::anyhow!("not found")); }
+        Ok(convert(&self.raw(id, "").await?))
     }
     pub async fn search(&self, q: &str, limit: u32) -> Result<Vec<Item>> {
         let j = json(self.req("/hubs/search").query(&[("query", q), ("limit", &limit.to_string())])).await?;
@@ -111,11 +171,15 @@ impl Plex {
     }
     pub async fn resume(&self) -> Result<Vec<Item>> { Ok(list(&json(self.req("/library/onDeck?X-Plex-Container-Start=0&X-Plex-Container-Size=20")).await?)) }
     pub async fn playback(&self, id: &str, caps: &Caps) -> Result<Playback> {
-        let m = self.raw(id).await?;
+        let m = self.raw(id, "?includeMarkers=1").await?;
         let item = convert(&m);
         let mut headers: std::collections::BTreeMap<String, String> = identity(&self.c).into_iter().map(|(k, v)| (k.to_string(), v)).collect();
         headers.insert("X-Plex-Token".into(), self.token.clone());
         let mut p = Playback { headers, ..Default::default() };
+        p.markers = m["Marker"].as_array().into_iter().flatten().filter_map(|k| {
+            let (start_ms, end_ms) = (number(&k["startTimeOffset"])?, number(&k["endTimeOffset"])?);
+            (matches!(text(k, "type"), "intro" | "credits") && end_ms > start_ms).then(|| Marker { kind: text(k, "type").into(), start_ms, end_ms })
+        }).collect();
         // Of several versions, the best that plays smoothly.
         let video = |v: &Value| {
             let s = v["Part"][0]["Stream"].as_array().into_iter().flatten().find(|s| s["streamType"] == 1).cloned().unwrap_or_default();

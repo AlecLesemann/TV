@@ -1,0 +1,17 @@
+{
+  "id": "plex",
+  "name": "Plex",
+  "description": "Your own films, series and music from a Plex server.",
+  "kind": "native",
+  "exec": ["/usr/libexec/tvos/tvos-plex"],
+  "category": "video",
+  "keymap": "native",
+  "preinstalled": true,
+  "limitations": [
+    "Requires a Plex account and a Plex Media Server on a computer of yours. Both are free.",
+    "HDR video is shown in standard dynamic range."
+  ],
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "color": "#1f2326"
+}

@@ -3,7 +3,7 @@ const url = params.get("url") || "";
 const error = params.get("error") || "";
 const host = url ? new URL(url).hostname.replace(/^www\./, "") : "the service";
 document.getElementById("text").textContent = navigator.onLine && !/INTERNET_DISCONNECTED/.test(error)
-  ? `${host} did not respond. It may be down, or blocked on this network. (${error.replace("net::", "")})`
+  ? `${host} did not respond. It may be down, or blocked on this network.${error ? ` (${error.replace("net::", "")})` : ""}`
   : "This TV is not connected to the internet. Check the network in Settings, then try again.";
 
 const buttons = [document.getElementById("retry"), document.getElementById("home")];

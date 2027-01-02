@@ -29,6 +29,9 @@ Run with `tools/tv vm-test system|install|release|update DIR|fallback` in QEMU w
 | Start time and response on a PC | Not measured. Under emulation a key press took 0.8 s (median), which says nothing about a PC |
 | OptiPlex 3020 or any other real PC, graphics driver, hardware video decoding, sound output, real USB stick | Not tested. The drivers are in the image |
 | Virtual machine on Ubuntu (`vm/install-smarttv.sh`) | Tested on Ubuntu 24.04 with emulation and OpenGL in software: setup, damaged download, second run, permission, fallback without OpenGL, removal. Not tested with KVM, a real graphics chip, sound or other Ubuntu versions |
+| Update from the USB stick or disc, 0.2.0 to 0.2.1, data kept | Tested in QEMU with a disk connected after the start |
+| Try without installing | Tested in QEMU: the home screen and the YouTube app open |
+| VirtualBox on Windows (`vm/Install-TV.cmd`) | The script's steps were checked against stand-ins, and its VirtualBox commands with VirtualBox 7.0 on Linux. Connecting the disk to a running machine and the bridged network not tested |
 | Installing over Windows or an earlier installation | Not tested |
 | Updates from the internet | Not set up: nothing is published yet |
 

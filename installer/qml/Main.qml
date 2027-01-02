@@ -90,7 +90,6 @@ TvWindow {
         text: qsTr("This turns the computer into a TV. Next, you choose the disk to install on. Everything on that disk will be erased.")
         Row {
             spacing: Theme.gap
-            focus: true
             TvButton { id: continueButton; text: qsTr("Continue"); primary: true; focus: true; KeyNavigation.right: tryButton; onActivated: win.loadDisks() }
             TvButton { id: tryButton; text: qsTr("Try without installing"); KeyNavigation.left: continueButton; onActivated: tryIt.ask(qsTr("Try the TV first?"), win.tryText, [qsTr("Cancel"), qsTr("Try it")], 1) }
         }
@@ -102,7 +101,6 @@ TvWindow {
         text: win.tv ? qsTr("This disk has SmartTV OS %1. Updating to %2 keeps your apps, sign-ins and settings.").arg(win.tv.installed_version).arg(win.tv.update_to) : ""
         Row {
             spacing: Theme.gap
-            focus: true
             TvButton { id: updateButton; text: qsTr("Update"); primary: true; focus: true; KeyNavigation.right: eraseButton; onActivated: win.update() }
             TvButton { id: eraseButton; text: qsTr("Erase and install instead"); KeyNavigation.left: updateButton; KeyNavigation.right: tryNow; onActivated: win.loadDisks() }
             TvButton { id: tryNow; text: qsTr("Try without updating"); KeyNavigation.left: eraseButton; onActivated: tryIt.ask(qsTr("Try the TV first?"), win.tryText, [qsTr("Cancel"), qsTr("Try it")], 1) }

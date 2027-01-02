@@ -274,7 +274,7 @@ sessionStorage.clear();
 if (location.hash === "#signed-in") {
   history.replaceState(null, "", "/");
   message("The player is signed in", "Videos now play with this YouTube account. If it has Premium, they play without adverts.", [["Done", leave]]);
-} else setTimeout(() => { if (told) return; if (before && !signing) { const v = JSON.parse(before); captions = v.captions; play(v, v.start, { again: true }); } else leave(); }, signing ? 300 : 3000);
+} else commands.addEventListener("open", () => setTimeout(() => { if (told) return; if (before && !signing) { const v = JSON.parse(before); captions = v.captions; play(v, v.start, { again: true }); } else leave(); }, signing ? 300 : 3000), { once: true }); // from the connection on: a slow PC needs seconds to get there
 addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 // Without the app there is nothing to go back to: close.
 commands.onerror = () => { lost ||= setTimeout(() => window.postMessage({ tv: "exit" }, location.origin), 6000); };

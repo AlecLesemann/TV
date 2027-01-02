@@ -28,7 +28,15 @@ stick, and start. In Rufus, choose "DD image" when it asks. Copying the file ont
 If Windows is on the disk and you want to keep using it, stop here: changing these settings can keep it from starting, and
 installing removes it.
 
-## 3. Install
+## 3. Try it, update or install
+
+The USB stick offers up to three things:
+
+- **Try without installing** runs the TV from the stick and changes nothing on the PC. It forgets everything when turned off.
+- **Update**, when the PC already has an older SmartTV OS. Apps, sign-ins and settings stay. If the new version does not
+  start, the TV returns to the old one by itself.
+- **Erase and install**, described here:
+
 
 1. Plug in the USB stick, turn the PC on and press **F12** repeatedly. Choose the USB stick under UEFI Boot.
 2. When "Install SmartTV OS" appears, press Enter or OK.
@@ -49,6 +57,12 @@ streaming apps, accept the download of Google Chrome when it asks.
 | A system update fails to start | Wait. After three tries it returns to the previous version by itself |
 
 Streaming services limit picture quality in browsers on Linux: expect SD to 1080p depending on the service, not 4K.
+
+# Run SmartTV OS in VirtualBox on Windows
+
+Put the parts of the ISO and `Install-TV.cmd` (made by `tools/tv download`) in one folder and run the script. It sets up the
+TV, or updates it and keeps its data. It also joins the parts into the ISO for a USB stick. The TV gets its own address on
+the home network through a bridged adapter, and a second adapter goes through the PC in case a Wi-Fi adapter refuses that.
 
 # Run SmartTV OS in a virtual machine on Ubuntu
 

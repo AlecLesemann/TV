@@ -36,6 +36,7 @@ public static class TvWin {
   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct DD { public int cb; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Text; public int Flags; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Id; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Key; }
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplayDevices(string dev, uint i, ref DD d, uint flags);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   // The screen plugged into \\.\DISPLAYn: \\?\DISPLAY#TSB2017#7&...
@@ -161,6 +162,7 @@ public static class TvGuard {
 }
 '@
     [void][TvWin]::SetProcessDPIAware()
+    try { [void][TvWin]::SetThreadDpiAwarenessContext([IntPtr]-4) } catch { }      # the real size of a screen that Windows enlarges, such as a 4K TV
 }
 
 function Get-Displays {

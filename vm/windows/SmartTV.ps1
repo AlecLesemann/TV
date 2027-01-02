@@ -227,6 +227,7 @@ function Select-Remote($s) {
     $f.Controls.AddRange(@($h, $l, $b, $ok, $no))
     $f.add_KeyDown({ param($o, $e) $e.Handled = $true; $e.SuppressKeyPress = $true })
     $f.add_Used({ param($id)
+        if (-not $known[$id] -and -not $st.Own[$id]) { foreach ($d in Get-Remotes) { $known[$d.Id] = $d.Text } }      # plugged in just now
         $name = if ($known[$id]) { $known[$id] } else { $id }
         if ($st.Step -eq 1) { if (-not $st.Own[$id]) { $st.Own[$id] = $name; $b.Text = "Your PC's: " + ($st.Own.Values -join ', ') } }
         elseif (-not $st.Own[$id] -and $known[$id]) { $st.Pick = $id; $b.Text = "Your remote: $name"; $ok.Enabled = $true }

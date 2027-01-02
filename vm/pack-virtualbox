@@ -14,7 +14,7 @@ vb createvm --name "$name" --ostype Ubuntu_64 --basefolder "$t/vms" --register
 # 720p keeps software drawing quick. Settings, Display offers larger sizes.
 vb modifyvm "$name" --firmware efi64 --chipset ich9 --memory 4096 --cpus 4 --ioapic on --rtcuseutc on \
   --graphicscontroller vmsvga --vram 128 --accelerate3d off --mouse usbtablet --usbxhci on \
-  --nic1 nat --nictype1 82540EM --natpf1 youtube-setup,tcp,127.0.0.1,47801,,47801 --audio-driver default --audio-enabled on --audio-out on --audio-controller hda --boot1 disk --boot2 none
+  --nic1 nat --nictype1 82540EM --natpf1 youtube-setup,tcp,127.0.0.1,47801,,47801 --audio-driver default --audio-enabled on --audio-out on --audio-controller ac97 --boot1 disk --boot2 none
 vb storagectl "$name" --name SATA --add sata --controller IntelAhci --portcount 1 --hostiocache on
 vb storageattach "$name" --storagectl SATA --port 0 --device 0 --type hdd --medium "$t/SmartTV-OS.vdi"
 vb setextradata "$name" VBoxInternal2/EfiGraphicsResolution 1280x720

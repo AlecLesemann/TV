@@ -292,7 +292,7 @@ function Set-Power {
     $total = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory
     $mem = if ($total -ge 24GB) { 8192 } elseif ($total -ge 12GB) { 4096 } else { 2560 }
     # 256 MB of video memory is the most VirtualBox allows. Its 3D gives the TV a blank picture, so that stays off.
-    VBoxOrStop 'VirtualBox did not accept the settings.' modifyvm $tv --cpus $cpus --memory $mem --graphicscontroller vmsvga --vram 256 --accelerate3d off --usbxhci on --uart1 0x3F8 4 --uartmode1 file $report
+    VBoxOrStop 'VirtualBox did not accept the settings.' modifyvm $tv --cpus $cpus --memory $mem --graphicscontroller vmsvga --vram 256 --accelerate3d off --usbxhci on --uart1 0x3F8 4 --uartmode1 file $report --audio-controller ac97      # with VirtualBox's HD sound card, videos stop at the first frame
     Say "The TV has $cpus processors, $($mem / 1024) GB of memory."
 }
 

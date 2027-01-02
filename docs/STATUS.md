@@ -70,6 +70,15 @@ Spotify and its player are stand-ins: their sites could not be reached.
 | Keys, sign-in, download of the player, pairing, home, search, library, album, playlist, artist, playing, queue, background, renewal after 90 days, sign-in ended by Spotify | Tested with `apps/spotify/tests/test_spotify.py` |
 | A real sign-in, the real player and its sound | Not tested |
 
+## Plex app (apps/plex)
+
+No real Plex server was available: plex.tv and the server are stand-ins that follow Plex's published API.
+
+| Part | State |
+|---|---|
+| First screen without a server, code sign-in, home, libraries, sorting, films, cast, series, search, marking as watched, server lost and back, "Skip intro", "Next episode" | Tested with `apps/plex/tests/test_plex.py`, with the real media service and player |
+| A real Plex server, playing from it, converting, several servers | Not tested |
+
 ## YouTube app (apps/youtube)
 
 Run with the tests in `apps/youtube/tests`. YouTube and Google are stand-ins everywhere: their sites could not be reached.

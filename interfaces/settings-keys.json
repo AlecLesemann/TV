@@ -119,6 +119,11 @@
     "default": [],
     "scope": "profile"
   },
+  "plex.server": {
+    "type": "string",
+    "default": "",
+    "scope": "profile"
+  },
   "subtitles.language": {
     "type": "string",
     "default": "",

@@ -26,6 +26,34 @@ pub struct Playback {
     /// Shown to the viewer when not empty.
     pub warning: String,
     pub converting: bool,
+    /// Parts that a viewer may want to skip.
+    #[serde(skip_serializing_if = "Vec::is_empty")] pub markers: Vec<Marker>,
+}
+#[derive(Serialize, Clone, Debug)]
+pub struct Marker { pub kind: String, pub start_ms: i64, pub end_ms: i64 }
+
+/// One row of a start page. `more` can be browsed for the whole list.
+#[derive(Serialize, Default, Clone, Debug)]
+pub struct Row { pub id: String, pub title: String, #[serde(skip_serializing_if = "String::is_empty")] pub more: String, pub items: Vec<Item> }
+impl Row { pub fn resumes(&self) -> bool { let id = self.id.to_lowercase(); id.contains("continue") || id.contains("inprogress") } }
+
+/// The page of a film or show.
+#[derive(Serialize, Default, Clone, Debug)]
+pub struct Details {
+    pub item: Item,
+    pub tagline: String,
+    pub studio: String,
+    pub genres: Vec<String>,
+    pub directors: Vec<String>,
+    /// Out of ten.
+    #[serde(skip_serializing_if = "Option::is_none")] pub critics: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub audience: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub seasons: Option<i64>,
+    /// Items of kind "person": who, as whom. Browsing one lists what the library has with them.
+    pub cast: Vec<Item>,
+    /// The episode to watch next.
+    #[serde(skip_serializing_if = "Option::is_none")] pub next: Option<Item>,
+    pub related: Vec<Row>,
 }
 
 /// Who we are to a server.
@@ -63,6 +91,14 @@ impl Remote {
     pub async fn resume(&self) -> Result<Vec<Item>> { Ok(self.all(each!(self, x => x.resume().await)?)) }
     pub async fn playback(&self, id: &str, caps: &Caps) -> Result<Playback> { let mut p = each!(self, x => x.playback(id, caps).await)?; p.item = self.global(p.item); Ok(p) }
     pub async fn report(&self, id: &str, position: i64, duration: i64, state: &str) -> Result<()> { each!(self, x => x.report(id, position, duration, state).await) }
+    fn plex(&self) -> Result<&plex::Plex> { match &self.api { Api::Plex(p) => Ok(p), _ => bail!("This server does not offer that.") } }
+    fn all_rows(&self, v: Vec<Row>) -> Vec<Row> { v.into_iter().map(|r| Row { more: if r.more.is_empty() { r.more } else { format!("r:{}:{}", self.source, r.more) }, items: self.all(r.items), ..r }).collect() }
+    pub async fn rows(&self, id: &str) -> Result<Vec<Row>> { Ok(self.all_rows(self.plex()?.rows(id).await?)) }
+    pub async fn details(&self, id: &str) -> Result<Details> {
+        let d = self.plex()?.details(id).await?;
+        Ok(Details { item: self.global(d.item), cast: self.all(d.cast), next: d.next.map(|i| self.global(i)), related: self.all_rows(d.related), ..d })
+    }
+    pub async fn set_watched(&self, id: &str, on: bool) -> Result<()> { self.plex()?.set_watched(id, on).await }
     /// Request for a picture named in `poster` or `backdrop`, which are paths on the server here.
     pub fn picture(&self, path: &str, wide: bool) -> reqwest::RequestBuilder { each!(self, x => x.picture(path, wide)) }
 }

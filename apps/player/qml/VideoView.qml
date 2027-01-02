@@ -19,7 +19,7 @@ FocusScope {
     function reset(start) {
         shown = false; seekOnly = false; target = -1; resumedAt = start
         next.opened = false; next.dismissed = false; smooth.told = false; smooth.base = 0
-        panel.close()
+        panel.close(); skip.dismissed = null
         if (start > 0) { notice.show("Resumed at " + time(start), 4000) }
     }
     function time(s) {
@@ -35,7 +35,7 @@ FocusScope {
     // Subtitles move up while the time line is on screen.
     readonly property bool covered: shown || seekOnly
     onCoveredChanged: player.set("sub-pos", covered ? 84 : 100)
-    function hideNow() { shown = false; seekOnly = false; surface.forceActiveFocus() }
+    function hideNow() { shown = false; seekOnly = false; (skip.shown ? skip : surface).forceActiveFocus() }
     function toggle() { commit(); player.paused = !player.paused; if (player.paused) show(true); else hide.restart() }
     // Holding the key speeds up.
     property int held: 0
@@ -161,7 +161,7 @@ FocusScope {
             spacing: 20
             opacity: root.shown ? 1 : 0
             enabled: root.shown
-            readonly property var all: [previousButton, playButton, nextButton, restartButton, subsButton, audioButton, moreButton]
+            readonly property var all: [previousButton, playButton, nextButton, skipButton, restartButton, subsButton, audioButton, moreButton]
             function step(d) {
                 let i = all.findIndex(b => b.activeFocus) + d
                 while (i >= 0 && i < all.length && !(all[i].visible && all[i].enabled)) i += d
@@ -174,11 +174,45 @@ FocusScope {
             TvButton { id: previousButton; icon: "skip-back"; visible: root.app.queue.length > 1; enabled: root.app.hasPrevious; Accessible.name: "Previous"; onActivated: root.app.previous() }
             TvButton { id: playButton; icon: root.player.paused ? "play" : "pause"; primary: true; Accessible.name: root.player.paused ? "Play" : "Pause"; onActivated: root.toggle() }
             TvButton { id: nextButton; icon: "skip-forward"; visible: root.app.queue.length > 1; enabled: root.app.hasNext; Accessible.name: "Next"; onActivated: root.app.next() }
+            TvButton { id: skipButton; icon: "fast-forward"; text: skip.label; visible: skip.label !== ""; onActivated: skip.go() }
             TvButton { id: restartButton; icon: "arrow-counter-clockwise"; text: "Start over"; onActivated: { root.target = -1; root.player.seek(0); root.player.paused = false } }
             TvButton { id: subsButton; icon: "subtitles"; text: "Subtitles"; onActivated: panel.subtitles() }
             TvButton { id: audioButton; icon: "speaker-high"; text: "Audio"; visible: root.audios.length > 1; onActivated: panel.audio() }
             TvButton { id: moreButton; icon: "dots-three"; Accessible.name: "More"; onActivated: panel.main() }
         }
+    }
+
+    // ---- skipping the intro and the credits, where a server marks them ----
+    // OK skips while the button shows by itself, for the first seconds. Afterwards it is among the other buttons.
+    TvButton {
+        id: skip
+        readonly property var marker: { const ms = root.player.position * 1000; return (root.app.playback && root.app.playback.markers || []).find(m => ms >= m.start_ms && ms < m.end_ms - 1500) || null }
+        readonly property bool last: !!marker && marker.end_ms > root.player.duration * 1000 - 5000
+        readonly property string label: !marker ? "" : marker.kind === "intro" ? "Skip intro" : root.app.hasNext ? "Next episode" : last ? "" : "Skip credits"
+        property var dismissed: null
+        readonly property bool shown: label !== "" && dismissed !== marker && !root.shown && !root.seekOnly && !next.opened
+        function go() {
+            const m = marker
+            dismissed = m
+            if (!m) return
+            if (m.kind === "credits" && root.app.hasNext) root.app.finishAndNext()
+            else { root.target = -1; root.player.seek(m.end_ms / 1000) }
+            root.hideNow()
+        }
+        anchors { right: parent.right; rightMargin: Theme.marginX; bottom: parent.bottom; bottomMargin: Theme.marginY + 40 }
+        icon: "fast-forward"; text: label; primary: true
+        visible: shown; enabled: shown
+        onShownChanged: {
+            if (shown) { wait.restart(); if (surface.activeFocus) forceActiveFocus() }
+            else if (activeFocus) surface.forceActiveFocus()
+        }
+        onActivated: go()
+        Timer { id: wait; interval: 10000; onTriggered: skip.dismissed = skip.marker }
+        Keys.onLeftPressed: event => root.nudge(-1, event.isAutoRepeat)
+        Keys.onRightPressed: event => root.nudge(1, event.isAutoRepeat)
+        Keys.onUpPressed: root.show(true)
+        Keys.onDownPressed: root.show(true)
+        Keys.onBackPressed: dismissed = marker
     }
 
     // ---- what to choose ----

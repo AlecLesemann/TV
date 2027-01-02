@@ -331,6 +331,38 @@ impl Ctx {
         v
     }
 
+    /// Pictures, positions and parental controls for rows. The pictures of all rows are asked for together.
+    async fn finish_rows(self: &Arc<Self>, r: &remote::Shared, mut rows: Vec<remote::Row>) -> Vec<remote::Row> {
+        let p = self.profile.read().await.clone();
+        // What another profile is in the middle of is not this one's business.
+        if !self.owns(&r.source, &p.id) { rows.retain(|r| !r.resumes() && !r.id.to_lowercase().contains("ondeck")); }
+        let counts: Vec<usize> = rows.iter().map(|r| r.items.len()).collect();
+        let mut all: Vec<Item> = rows.iter_mut().flat_map(|r| std::mem::take(&mut r.items)).collect();
+        self.pictures(r, &mut all, false).await;
+        self.personal(&mut all, &r.source, &p.id);
+        let mut all = all.into_iter();
+        for (row, n) in rows.iter_mut().zip(counts) { row.items = all.by_ref().take(n).filter(|i| p.allows(i)).collect(); }
+        rows.retain(|r| !r.items.is_empty());
+        rows
+    }
+    async fn details(self: &Arc<Self>, id: &str) -> Result<remote::Details> {
+        let Some((s, n)) = split_remote(id) else { return Err(Error::InvalidArgument("id".into())) };
+        let (r, p) = (self.remote(s).await?, self.profile.read().await.clone());
+        let mut d = r.details(n).await.map_err(failed)?;
+        if !p.allows(&d.item) { return Err(Error::Denied("This title is not available in this profile.".into())); }
+        let mut main = vec![d.item];
+        main.extend(d.next.take());
+        let cast = d.cast.len();
+        let (_, related, _) = tokio::join!(self.pictures(&r, &mut main, true), self.finish_rows(&r, std::mem::take(&mut d.related)), async { if cast > 0 { self.pictures(&r, &mut d.cast, false).await } });
+        self.personal(&mut main, s, &p.id);
+        let mut main = main.into_iter();
+        d.item = main.next().unwrap();
+        // The server's next episode follows its owner.
+        d.next = main.next().filter(|i| self.owns(s, &p.id) && p.allows(i));
+        d.related = related;
+        Ok(d)
+    }
+
     async fn playback(self: &Arc<Self>, id: &str, parent: &str) -> Result<Playback> {
         let item = self.item(id).await?;
         if !item.playable { return Err(Error::InvalidArgument("This item cannot be played.".into())); }
@@ -556,6 +588,33 @@ impl Media {
         self.0.emit("HistoryChanged", &()).await;
         Ok(())
     }
+    async fn rows(&self, id: &str) -> Result<String> {
+        let (s, n) = split_remote(id).or(id.strip_prefix("src:").map(|s| (s, ""))).ok_or_else(|| Error::InvalidArgument("id".into()))?;
+        let r = self.0.remote(s).await?;
+        let v = r.rows(n).await.map_err(failed)?;
+        out(&self.0.finish_rows(&r, v).await)
+    }
+    async fn details(&self, id: &str) -> Result<String> { out(&self.0.details(id).await?) }
+    async fn set_watched(&self, id: &str, watched: bool) -> Result<()> {
+        let c = &self.0;
+        let profile = c.profile.read().await.id.clone();
+        match split_remote(id).filter(|(s, _)| c.owns(s, &profile)) {
+            Some((s, n)) => { c.remote(s).await?.set_watched(n, watched).await.map_err(failed)?; c.refresh_resume(s).await; }
+            None if watched => { let i = c.item(id).await?; c.db().report(&profile, &i, 0, i.duration_ms, true).map_err(failed)?; }
+            None => c.db().forget(&profile, id).map_err(failed)?,
+        }
+        c.emit("HistoryChanged", &()).await;
+        Ok(())
+    }
+    async fn search_source(&self, source: &str, query: &str, limit: u32) -> Result<String> {
+        let c = &self.0;
+        let (r, p) = (c.remote(source).await?, c.profile.read().await.clone());
+        let mut v = r.search(query.trim(), limit.min(100)).await.map_err(failed)?;
+        v.retain(|i| p.allows(i));
+        c.pictures(&r, &mut v, false).await;
+        c.personal(&mut v, source, &p.id);
+        out(&v)
+    }
     async fn report_progress(&self, id: &str, position_ms: i64, duration_ms: i64, state: &str) -> Result<()> { self.0.report(id, position_ms.max(0), duration_ms.max(0), state).await }
     async fn search(&self, query: &str, limit: u32) -> Result<String> {
         let c = &self.0;
@@ -572,7 +631,7 @@ impl Media {
         v.sort_by(|a, b| b.0.total_cmp(&a.0));
         v.truncate(limit);
         out(&v.into_iter().map(|(score, i)| {
-            let action = if i.playable { json!({"app": "player", "options": {"media": i.id}}) } else { json!({"app": "media", "options": {"media": i.id}}) };
+            let action = if i.playable { json!({"app": "player", "options": {"media": i.id}}) } else { json!({"app": if i.source.starts_with("plex-") { "plex" } else { "media" }, "options": {"media": i.id}}) };
             let mut r = json!({"provider": "media", "id": i.id, "title": i.title, "subtitle": if i.subtitle.is_empty() { label(&i.kind).to_string() } else { i.subtitle }, "score": score, "action": action});
             if !i.poster.is_empty() { r["image"] = i.poster.into(); }
             r

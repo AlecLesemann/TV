@@ -36,7 +36,7 @@ QtObject {
         return upright && /^(plex|jellyfin)-/.test(item.source || "") ? "poster" : "wide"
     }
     function icon(item) {
-        return ({track: "music-note", album: "vinyl-record", photo: "image", folder: "folder", show: "television", season: "television", episode: "television"})[item.kind] || "film-strip"
+        return ({track: "music-note", album: "vinyl-record", photo: "image", folder: "folder", person: "user", show: "television", season: "television", episode: "television"})[item.kind] || "film-strip"
     }
     function sourceIcon(kind) { return ({usb: "usb", smb: "network", nfs: "network", dlna: "broadcast", local: "television"})[kind] || "hard-drives" }
     function kindName(kind) { return ({usb: "USB drive", smb: "Network folder", nfs: "Network folder", dlna: "Media server", plex: "Plex", jellyfin: "Jellyfin", local: "This TV"})[kind] || kind }

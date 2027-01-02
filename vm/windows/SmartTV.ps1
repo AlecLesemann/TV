@@ -287,9 +287,9 @@ function Set-Power {
     $cpus = [Math]::Max(2, [Math]::Min(4, [int][Math]::Floor([Environment]::ProcessorCount / 2)))
     $total = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory
     $mem = if ($total -ge 24GB) { 8192 } elseif ($total -ge 12GB) { 4096 } else { 2560 }
-    # 256 MB of video memory is the most VirtualBox allows.
-    VBoxOrStop 'VirtualBox did not accept the settings.' modifyvm $tv --cpus $cpus --memory $mem --graphicscontroller vmsvga --vram 256 --accelerate3d on --usbxhci on --uart1 0x3F8 4 --uartmode1 file $report
-    Say "The TV has $cpus processors, $($mem / 1024) GB of memory, and the graphics card draws."
+    # 256 MB of video memory is the most VirtualBox allows. Its 3D gives the TV a blank picture, so that stays off.
+    VBoxOrStop 'VirtualBox did not accept the settings.' modifyvm $tv --cpus $cpus --memory $mem --graphicscontroller vmsvga --vram 256 --accelerate3d off --usbxhci on --uart1 0x3F8 4 --uartmode1 file $report
+    Say "The TV has $cpus processors, $($mem / 1024) GB of memory."
 }
 
 function Start-TV {

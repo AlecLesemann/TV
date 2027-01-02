@@ -5,7 +5,8 @@
 case $(systemd-detect-virt --vm) in oracle|vmware) ;; *) exit 0 ;; esac
 i=0; while [ ! -e /dev/dri/card0 ] && [ ! -e /dev/dri/card1 ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
 r=$(timeout 8 eglinfo -B -p gbm 2>/dev/null | sed -n 's/^OpenGL.* renderer: *//p' | head -1)
-case $r in *SVGA3D*) gpu=yes ;; *) gpu=no ;; esac
+# VirtualBox's 3D reports itself as working but shows a blank picture (VirtualBox 7.2 on Windows), so there the processor draws.
+case $(systemd-detect-virt --vm):$r in vmware:*SVGA3D*) gpu=yes ;; *) gpu=no ;; esac
 # The Windows script puts "tvos-1920x1080" in the machine's SKU field.
 size=$(sed -nE 's/^tvos-([0-9]{3,4}x[0-9]{3,4})$/\1/p' /sys/class/dmi/id/product_sku 2>/dev/null)
 printf 'gpu=%s\nsize=%s\n' "$gpu" "$size" > /run/tvos-vm

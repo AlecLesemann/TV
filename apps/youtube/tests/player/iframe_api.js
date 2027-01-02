@@ -14,6 +14,7 @@
         if (m.info) this.info = m.info;
         if (m.ready) o.events.onReady({ target: this });
         if (m.state !== undefined) o.events.onStateChange({ target: this, data: m.state });
+        if (m.quality) o.events.onPlaybackQualityChange({ target: this, data: m.quality });
         if (m.error) o.events.onError({ target: this, data: m.error });
       };
       addEventListener("message", this.on);

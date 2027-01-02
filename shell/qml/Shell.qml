@@ -55,6 +55,7 @@ Item {
         if (Settings.values["system.setup_complete"] && !Tv.foreground) overlay.show("whats-new")
     }
     FamilyGuard { }
+    RingWindow { onRinging: { overlay.hide(); saver.dismiss(); if (Tv.idle) Tv.powerService.call("Wake", []) } }
 
     Connections {
         target: Tv

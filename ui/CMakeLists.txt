@@ -8,11 +8,11 @@ file(GLOB _dbus_xml CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/interfaces/dbus/*.xml)
 # Source properties must be set before the modules that use them.
 file(GLOB _ui_qml RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS tv/*.qml)
 file(GLOB _ui_fonts RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} tv/fonts/*.ttf tv/fonts/*.otf)
-foreach(f ${_ui_qml} ${_ui_fonts} tv/icons.js tv/focus.js system/Clock.qml system/Settings.qml)
+foreach(f ${_ui_qml} ${_ui_fonts} tv/icons.js tv/focus.js system/Clock.qml system/Settings.qml system/Rings.qml)
     string(REGEX REPLACE "^(tv|system)/" "" _alias ${f})
     set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${_alias})
 endforeach()
-set_source_files_properties(system/Clock.qml system/Settings.qml tv/Theme.qml tv/Pointer.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(system/Clock.qml system/Settings.qml system/Rings.qml tv/Theme.qml tv/Pointer.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_library(tvos-system STATIC)
 qt_add_qml_module(tvos-system
@@ -20,8 +20,8 @@ qt_add_qml_module(tvos-system
     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml/TV/System
     SOURCES system/dbusservice.cpp system/dbusservice.h system/settingsdefaults.h
         system/keyedmodel.cpp system/keyedmodel.h
-        system/timezones.h system/soundcheck.h system/keysound.h
-    QML_FILES system/Clock.qml system/Settings.qml
+        system/timezones.h system/soundcheck.h system/keysound.h system/soundplayer.h
+    QML_FILES system/Clock.qml system/Settings.qml system/Rings.qml
 )
 qt_add_resources(tvos-system tvos_dbus PREFIX /tvos/dbus BASE ${CMAKE_SOURCE_DIR}/interfaces/dbus FILES ${_dbus_xml})
 qt_add_resources(tvos-system tvos_keys PREFIX /tvos BASE ${CMAKE_SOURCE_DIR}/interfaces

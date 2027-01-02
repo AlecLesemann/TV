@@ -121,6 +121,10 @@ to it. The settings app only writes settings or calls a typed interface (`Networ
 | `/var/lib/tvos/runtimes/` | appd | Browser |
 | `/var/lib/tvos-system/` | root services | Remote mappings, update state |
 
+Alarms, timers and reminders are one list, `tools.rings`, through the `Rings` singleton of `TV.System`. The Tools app writes
+it and the shell rings. `family.limits` and `family.used` hold a child's time per day; `shell/qml/FamilyGuard.qml` counts.
+`Clock` makes `system.timezone` the local time of every program, so JavaScript dates have the viewer's hours.
+
 `/etc` is read-only at run time. A service that needs persistent configuration must point it into `/var/lib`.
 
 ## 7. Input and focus
@@ -154,7 +158,7 @@ is typed by `wtype`. The port is open only while pairing or while a paired phone
 addresses. The page is plain HTTP, as no browser trusts a TV's own certificate, so nothing on the network may be secret:
 the code on the screen (80 random bits, one use, five minutes) never leaves the two devices, each command is encrypted,
 authenticated and numbered, and `Host` must be an address. That holds against listening, guessing, replaying and
-websites. It does not hold against someone inside the home network who can alter traffic while the page loads.
+websites. Answers that say something about the TV (apps, lists) are encrypted with keys of their own. It does not hold against someone inside the home network who can alter traffic while the page loads.
 
 Focus rules for all UI: exactly one visibly focused item at all times; focus never lands on a hidden or disabled item;
 returning to a screen restores its last focus; everything is reachable with the D-pad, OK and Back; mouse hover moves
@@ -165,6 +169,13 @@ focus instead of adding a second highlight.
 Lay out in a 1920x1080 logical space; 4K uses output scale 2. Keep content inside a 5% overscan margin. Use only
 `Theme` for colours, spacing, type and durations. Body text is at least 24 px. Animate only opacity and transforms.
 Budgets on the target: 60 fps in the shell, shell under 250 MB resident, key press to visible focus under 50 ms.
+
+Designs: `Theme` has a table of designs, chosen with `look.design` (and `look.night_design` for the evening); `aurora` is the
+original and the default. Further `look.*` keys change single things. Never write a colour that only fits a dark design: use
+`Theme`'s names. An app with a look of its own sets `Theme.forced`. Scenes and screensavers are one small shader each in
+`ui/tv/shaders`, drawn at low resolution, because some TVs draw with the processor.
+
+`Shell1.ShowOverlay` knows `quick-settings`, `search`, `power`, `profiles`, `screensaver`, `picture-off`, `forecast` and `whats-new`.
 
 Overlays (volume, quick settings, power, toasts) are layer-shell surfaces of `tvos-shell` and appear above apps.
 

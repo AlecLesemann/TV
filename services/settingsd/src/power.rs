@@ -264,6 +264,14 @@ impl Power {
         self.suspend().await
     }
 
+    async fn wake(&self) -> Result<()> {
+        if self.dark.swap(false, SeqCst) { self.tv_power(true).await; }
+        sway::command("output * power on").await?;
+        self.set_idle(false).await;
+        self.rewatch.notify_one();
+        Ok(())
+    }
+
     async fn restart(&self) -> Result<()> {
         self.login("Reboot").await
     }

@@ -7,6 +7,7 @@ QtObject {
     property date now: new Date()
     readonly property bool h24: Settings.values["system.clock_24h"] === true
     readonly property string zone: Settings.values["system.timezone"] || ""
+    onZoneChanged: if (zone) { TimeZones.use(zone); Date.timeZoneUpdated(); now = new Date() }
     readonly property int hour: Number(TimeZones.format(now, zone, "H"))
     readonly property int minute: Number(TimeZones.format(now, zone, "m"))
     readonly property string time: TimeZones.format(now, zone, h24 ? "HH:mm" : "h:mm AP")

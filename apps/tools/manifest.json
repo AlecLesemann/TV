@@ -1,0 +1,13 @@
+{
+  "id": "tools",
+  "name": "Tools",
+  "description": "Alarms, timers, lists, calculators, currencies, radio, news, sleep sounds and more.",
+  "kind": "native",
+  "exec": ["/usr/libexec/tvos/tvos-tools"],
+  "category": "system",
+  "keymap": "native",
+  "preinstalled": true,
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "color": "#2f6f6a"
+}

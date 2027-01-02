@@ -10,6 +10,10 @@ Only list something as working here once it has been run.
 | Settings app | All 15 sections opened and driven with remote keys against the services above; the resolution question with its countdown in a VM |
 | Global keys | Tested in a VM from an emulated remote through the kernel and sway to tvosctl: Home, quick settings, search, power, volume, mute |
 | Phone remote (remoted) | Tested with the real service, settings app and sway, and Chromium as the phone: scanning the code off the screen, wrong code, keys, holding, typing with corrections, restart, switching off, removing. In the complete image in a VM: pairing, Home, Search and typing; the service runs inside its limits. No real phone has been tried, and Safari not at all |
+| Phone: open apps, YouTube links, photos, lists | Same test as above, with a picture of 1920x1080 sent and shown as the background. No real phone |
+| Loudest volume, quiet hours | Tested with real PipeWire |
+| Settings on a USB drive | Settings app against a stand-in, and mediad against a stand-in udisks2 with a real folder. No real drive |
+| Speed test | Tested against a local server only |
 | Permissions (polkit), USB drive plug and eject, restart, power off, factory reset | Tested in the complete image in a VM |
 | Sleep and wake | Tested in the complete image with suspend-to-idle, twice in a row: picture, keys and network return. The VM's firmware cannot wake from deep sleep, which the OptiPlex will use, and waking with a remote is not tested |
 | Sleep when the video ends | Tested with the real settings service and the player. Works in the YouTube app (not tested there) and the library's player; other apps do not report the end of a video |
@@ -100,6 +104,16 @@ Run with the tests in `apps/youtube/tests`. YouTube and Google are stand-ins eve
 | The app, appd and real Chrome together | Not tested |
 | Real YouTube playback, a real Google sign-in, Premium without adverts, hardware decoding | Not tested |
 
+## Tools app (apps/tools)
+
+Run with `apps/tools/tests/logic.mjs` (sums, node) and `apps/tools/tests/run.py` (every tool with remote keys, real settingsd and remoted).
+
+| Item | State |
+|---|---|
+| All 23 tools | Opened and used with keys |
+| Rates (frankfurter.dev), stations (radio-browser.info), Wiktionary, news feeds | Against stand-ins that answer as their documentation says; the real sites could not be reached |
+| Radio and sleep sounds | The players start with the right sound; ffplay played a local stream and the filters make sound. Not heard on a TV |
+
 ## Home screen and shared interface (shell, ui)
 
 Run with `shell/tests/test_shell.py` (real keys in headless sway, stand-in services) and `shell/tests/perf.py`.
@@ -107,6 +121,11 @@ Run with `shell/tests/test_shell.py` (real keys in headless sway, stand-in servi
 | Item | State |
 |---|---|
 | Home rows, app launch, install, reorder, search, quick settings, profiles and PIN, power menu, screensaver, shell restart | Tested with stand-in services |
+| Designs, home layouts, backgrounds, screensavers | Every one drawn and walked through with keys. In software on one core of the build machine the heaviest screensaver (fire) needs about 95% of a core, most 55 to 80%, the home screen 0% |
+| Picture of the day | Against a stand-in; Wikipedia could not be reached |
+| Forecast, greeting, note, countdown, second clock, "Surprise me", night light, dimmer, picture off, screenshots, "What's new" | Tested with stand-in services |
+| A child's TV time and bedtime | Time's up, the PIN and 30 more minutes tested; the counting minute by minute and bedtime not run through a whole evening |
+| Alarms, timers and reminders over other apps | Tested with stand-in services; the sound itself has not been heard |
 | Weather on the screensaver | Tested against a stand-in; Open-Meteo could not be reached from the build machine |
 | First-start setup: Wi-Fi, wired, offline, apps, browser terms | Tested with stand-in services. The test sound's playback has not been heard |
 | Shell with the real settings and media services | Tried by hand once; the app service was a stand-in |

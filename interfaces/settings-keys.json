@@ -533,5 +533,74 @@
     "type": "string",
     "default": "",
     "scope": "system"
+  },
+  "tools.rings": {
+    "type": "array",
+    "default": [],
+    "scope": "system"
+  },
+  "tools.clocks": {
+    "type": "array",
+    "default": [
+      "Europe/London",
+      "Asia/Tokyo"
+    ],
+    "scope": "profile"
+  },
+  "tools.news": {
+    "type": "array",
+    "default": [
+      [
+        "BBC News",
+        "https://feeds.bbci.co.uk/news/rss.xml"
+      ],
+      [
+        "CBC News",
+        "https://www.cbc.ca/webfeed/rss/rss-topstories"
+      ]
+    ],
+    "scope": "profile"
+  },
+  "tools.stations": {
+    "type": "array",
+    "default": [],
+    "scope": "profile"
+  },
+  "tools.scores": {
+    "type": "array",
+    "default": [
+      [
+        "Home",
+        0
+      ],
+      [
+        "Away",
+        0
+      ]
+    ],
+    "scope": "profile"
+  },
+  "tools.wheel": {
+    "type": "array",
+    "default": [
+      "Yes",
+      "No",
+      "Maybe"
+    ],
+    "scope": "profile"
+  },
+  "tools.currency": {
+    "type": "array",
+    "default": [
+      100,
+      "CAD",
+      "USD"
+    ],
+    "scope": "profile"
+  },
+  "tools.guest_wifi": {
+    "type": "array",
+    "default": [],
+    "scope": "system"
   }
 }

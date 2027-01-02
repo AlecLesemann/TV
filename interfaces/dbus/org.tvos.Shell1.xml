@@ -3,7 +3,7 @@
 <!-- The TV shell (tvos-shell). Bus: session. -->
 <node name="/org/tvos/Shell1">
   <interface name="org.tvos.Shell1">
-    <!-- quick-settings, search, power or profiles. Pressing the same key again hides it. -->
+    <!-- quick-settings, search, power, profiles, screensaver, picture-off, forecast or whats-new. Pressing the same key again hides it. -->
     <method name="ShowOverlay">
       <arg name="name" type="s" direction="in"/>
     </method>

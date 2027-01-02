@@ -16,6 +16,11 @@
       <arg name="pairing" type="s" direction="out"/>
     </method>
     <method name="StopPairing"/>
+    <!-- Any text as a code to scan. JSON: rows of "0" and "1", dark is 1. -->
+    <method name="QrCode">
+      <arg name="text" type="s" direction="in"/>
+      <arg name="rows" type="s" direction="out"/>
+    </method>
     <method name="Forget">
       <arg name="id" type="s" direction="in"/>
     </method>

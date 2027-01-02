@@ -10,7 +10,7 @@ SettingsPage {
     function load() { App.system.json("Info", [], (i, e) => { if (!e) info = i }) }
     function time(s) { return s < 3600 ? Math.floor(s / 60) + " minutes" : s < 86400 ? Math.floor(s / 3600) + " hours" : Math.floor(s / 86400) + " days" }
     // What belongs to this TV or this moment stays out of the copy.
-    readonly property var kept: ["system.setup_complete", "system.seen_version", "family.used", "family.limits"]
+    readonly property var kept: ["system.setup_complete", "system.seen_version", "family.used", "family.limits", "tools.rings", "tools.guest_wifi"]
     function drive(then) {
         App.media.json("Sources", [], (l, e) => {
             const usb = e ? [] : l.filter(s => s.kind === "usb" && s.available)

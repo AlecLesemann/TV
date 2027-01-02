@@ -1,4 +1,5 @@
 #pragma once
+#include <ctime>
 #include <QDateTime>
 #include <QObject>
 #include <QTimeZone>
@@ -50,6 +51,13 @@ public:
             return a.toMap().value(QStringLiteral("offset")).toInt() < b.toMap().value(QStringLiteral("offset")).toInt();
         });
         return out;
+    }
+    // Makes `id` this program's local time, so that JavaScript dates have the viewer's days and hours.
+    Q_INVOKABLE void use(const QString &id) const
+    {
+        if (!QTimeZone(id.toLatin1()).isValid() || qgetenv("TZ") == id.toLatin1()) return;
+        qputenv("TZ", id.toLatin1());
+        tzset();
     }
     // Formats a time in zone `id`, or in local time when the zone is unknown.
     Q_INVOKABLE QString format(const QDateTime &time, const QString &id, const QString &pattern) const

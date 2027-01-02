@@ -18,6 +18,8 @@
     <method name="VideoEnded">
       <arg name="sleeping" type="b" direction="out"/>
     </method>
+    <!-- Lights the screen and ends the screensaver, for an alarm. Does not wake a computer that is suspended. -->
+    <method name="Wake"/>
     <!-- Minutes as chosen, 0 for off, -1 for when the video ends. -->
     <property name="SleepTimer" type="i" access="read"/>
     <!-- Blocks screensaver and sleep until released or the caller leaves the bus. -->

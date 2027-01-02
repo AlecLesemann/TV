@@ -35,6 +35,10 @@ fn address() -> Option<IpAddr> {
     s.local_addr().ok().map(|a| a.ip()).filter(|a| !a.is_unspecified())
 }
 
+fn rows(qr: &qrcodegen::QrCode) -> Vec<String> {
+    (0..qr.size()).map(|y| (0..qr.size()).map(|x| if qr.get_module(x, y) { '1' } else { '0' }).collect()).collect()
+}
+
 #[derive(Clone)]
 struct Remote {
     hub: Arc<Mutex<Hub>>,
@@ -92,9 +96,14 @@ impl Remote {
         let url = format!("http://{ip}:{}/", port());
         // What follows # stays in the phone; browsers never send it.
         let qr = qrcodegen::QrCode::encode_text(&format!("{url}#{code}"), qrcodegen::QrCodeEcc::Medium).map_err(failed)?;
-        let rows: Vec<String> = (0..qr.size()).map(|y| (0..qr.size()).map(|x| if qr.get_module(x, y) { '1' } else { '0' }).collect()).collect();
         Self::changed(&e).await?;
-        Ok(json!({"url": url, "code": code, "qr": rows, "seconds": hub::PAIRING_TIME.as_secs()}).to_string())
+        Ok(json!({"url": url, "code": code, "qr": rows(&qr), "seconds": hub::PAIRING_TIME.as_secs()}).to_string())
+    }
+
+    /// Any text as a code to scan: rows of 0 and 1.
+    fn qr_code(&self, text: &str) -> Result<String> {
+        let qr = qrcodegen::QrCode::encode_text(text, qrcodegen::QrCodeEcc::Medium).map_err(|_| Error::InvalidArgument("too long".into()))?;
+        Ok(json!(rows(&qr)).to_string())
     }
 
     async fn stop_pairing(&self, #[zbus(signal_emitter)] e: SignalEmitter<'_>) -> Result<()> {

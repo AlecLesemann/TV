@@ -187,6 +187,13 @@ def news(tv):
     tv.shell1("ShowOverlay", "whats-new"); tv.shot("whats-new", 1); tv.expect("OK"); tv.keys("ok", .6); assert tv.overlay() == ""
     tv.shell1("ShowOverlay", "quick-settings"); time.sleep(.6); tv.keys("down " * 8, .1); tv.expect("Take a screenshot"); tv.keys("ok", 1.8)
     got = [f for f in os.listdir(tv.env["TVOS_MEDIA_DIR"] + "/Photos") if f.startswith("Screenshot")]; assert len(got) == 1, got; tv.expect_call("Media1", "Scan", "local")
+def rings(tv):
+    """A timer rings over an app, one more minute is added, and an alarm that was missed long ago stays quiet."""
+    now = time.time() * 1000
+    setting(tv, "tools.rings", [dict(id="a", kind="alarm", name="Alarm", at=now - 3600e3, days=[], on=True), dict(id="t", kind="timer", name="Pizza", at=now + 1500, days=[], on=True, length=60000)])
+    time.sleep(.5); assert tv.focus()[0] == "TV", tv.focus(); tv.emit("Apps1", "ForegroundChanged", "youtube"); tv.expect("Stop"); tv.shot("ring"); tv.keys("right", .2); tv.expect("One more minute"); tv.keys("ok", .6)
+    last = json.loads([c for c in tv.calls("Settings1", "Set") if c[2] == "tools.rings"][-1][3]); kinds = {r["kind"]: r for r in last}
+    assert kinds["alarm"]["on"] is False and len(last) == 2 and 50 < kinds["timer"]["at"] / 1000 - time.time() <= 60, last
 def family(tv):
     tv.emit("Profiles1", "ActiveChanged", "p2"); time.sleep(1.5); setting(tv, "family.limits", [["p2", 60, -1, 7]]); time.sleep(.5)
     setting(tv, "family.used", [["p2", time.strftime("%Y-%m-%d"), 60]]); tv.shot("time-up", 1.5); tv.expect("30 more minutes"); tv.keys("ok", .5); tv.type("1234"); time.sleep(1)
@@ -217,7 +224,7 @@ def monkey(tv):
     before = tv.focus(); tv.keys("back back back back", .4); tv.keys("down", .4); tv.keys("up", .4); assert tv.focus() != ("", "", ""), before; tv.shot("monkey")
 
 MOCK = dict(family=["--profiles", "3"], install=["--profiles", "2"], profiles=["--profiles", "3"], restart=["--profiles", "2"], setup=["--fresh"], setup_wired=["--fresh", "--wired"], setup_offline=["--fresh", "--wired"], empty=["--empty"])
-TESTS = [rows, topbar, launch, media, browser, install, move, designs, backgrounds, search, quick, profiles, setup, setup_wired, setup_offline, screensaver, savers, weather, home_extras, news, family, sleep_after_video, restart, empty, monkey]
+TESTS = [rows, topbar, launch, media, browser, install, move, designs, backgrounds, search, quick, profiles, setup, setup_wired, setup_offline, screensaver, savers, weather, home_extras, news, rings, family, sleep_after_video, restart, empty, monkey]
 
 def run(test):
     start = time.time(); tv = None

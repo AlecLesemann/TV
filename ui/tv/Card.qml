@@ -12,6 +12,7 @@ Focusable {
     property string shape: "wide"
     property string badge
     property bool showCaption: true
+    property real corner: Theme.radius    // of the artwork
     implicitWidth: shape === "wide" ? 384 : shape === "poster" ? 220 : 260
     readonly property real artHeight: shape === "wide" ? width * 9 / 16 : shape === "poster" ? width * 1.5 : width
     implicitHeight: artHeight + (showCaption ? caption.height + 20 : 0)
@@ -25,10 +26,10 @@ Focusable {
         scale: root.pressed ? 1.02 : root.focused ? Theme.focusScale : 1
         Behavior on scale { NumberAnimation { duration: Theme.fast; easing.type: Theme.easing } }
 
-        FocusRing { shown: root.focused }
+        FocusRing { shown: root.focused; radius: root.corner }
         Rectangle {
             anchors.fill: parent
-            radius: Theme.radius
+            radius: root.corner
             visible: !picture.ready
             gradient: Gradient {
                 GradientStop { position: 0; color: Qt.lighter(root.tint, 1.15) }
@@ -42,7 +43,7 @@ Focusable {
                 color: "#d9ffffff"
             }
         }
-        RoundedImage { id: picture; anchors.fill: parent; source: root.image }
+        RoundedImage { id: picture; anchors.fill: parent; radius: root.corner; source: root.image }
         Rectangle {
             visible: root.badge !== ""
             anchors { right: parent.right; top: parent.top; margins: 12 }

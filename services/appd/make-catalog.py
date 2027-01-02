@@ -18,7 +18,7 @@ font = TTFont(sys.argv[1])
 icons = pathlib.Path(sys.argv[2]) / "icons"
 glyphs, cmap, advance = font.getGlyphSet(), font.getBestCmap(), font["hmtx"]
 
-GLYPHS = {"plex": ("plex", "#ebaf00"), "jellyfin": ("jellyfin", "#00a4dc"), "spotify": ("spotify", "#1ed760")}
+GLYPHS = {"plex": ("plex", "#ebaf00"), "jellyfin": ("jellyfin", "#00a4dc"), "spotify-web": ("spotify", "#1ed760")}
 
 
 def lettering(text, x, y, w, h, fill):
@@ -80,7 +80,7 @@ APPS = [
     dict(web, id="twitch", name="Twitch", url="https://www.twitch.tv/", description="Live streams of games, music and conversation.",
          limitations=["Works without signing in. Sign in to chat and follow channels."],
          search_url="https://www.twitch.tv/search?term={query}", colors=("#9146ff", "#3b1480", "#ffffff")),
-    dict(web, id="spotify", name="Spotify", category="music", url="https://open.spotify.com/", description="Music and podcasts. Keeps playing while you use the home screen.",
+    dict(web, id="spotify-web", name="Spotify website", category="music", preinstalled=False, url="https://open.spotify.com/", description="The Spotify website in a browser, for accounts without Premium.",
          drm="widevine", limitations=["Requires a Spotify account. Premium removes adverts.", "Uses the Spotify web player.", "Not yet tested with an account on this TV."],
          search_url="https://open.spotify.com/search/{query}", colors=("#1c1c1c", "#000000", "#ffffff")),
     dict(id="plex", name="Plex", kind="flatpak", ref="tv.plex.PlexHTPC", category="video", description="Your own films, series and music from a Plex server.",
@@ -92,7 +92,7 @@ APPS = [
          limitations=["Streaming apps do not open without it."], colors=("#2b3a55", "#0c111c", "#ffffff")),
 ]
 logos = json.loads((pathlib.Path(__file__).parent / "logos.json").read_text())
-# apps/youtube (native) and apps/catalog/youtube-player are kept by hand.
+# apps/youtube and apps/spotify (native) and apps/catalog/youtube-player are kept by hand.
 for app in APPS:
     d = ROOT / app["id"]
     d.mkdir(parents=True, exist_ok=True)

@@ -61,6 +61,15 @@ settings service, using Chrome for Testing 159. No GPU, sound, AppArmor or real 
 | Automatic updates | Code only |
 | Any streaming service signed in | Not tested |
 
+## Spotify app (apps/spotify)
+
+Spotify and its player are stand-ins: their sites could not be reached.
+
+| Part | State |
+|---|---|
+| Keys, sign-in, download of the player, pairing, home, search, library, album, playlist, artist, playing, queue, background, renewal after 90 days, sign-in ended by Spotify | Tested with `apps/spotify/tests/test_spotify.py` |
+| A real sign-in, the real player and its sound | Not tested |
+
 ## YouTube app (apps/youtube)
 
 Run with the tests in `apps/youtube/tests`. YouTube and Google are stand-ins everywhere: their sites could not be reached.

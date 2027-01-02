@@ -1,0 +1,19 @@
+{
+  "id": "spotify",
+  "name": "Spotify",
+  "description": "Music and podcasts. Keeps playing while you use the home screen.",
+  "kind": "native",
+  "exec": ["/usr/libexec/tvos/tvos-spotify"],
+  "category": "music",
+  "keymap": "native",
+  "preinstalled": true,
+  "limitations": [
+    "Requires Spotify Premium.",
+    "Needs two free keys from Spotify, set up once.",
+    "Spotify asks you to sign in again every 6 months."
+  ],
+  "search_url": "https://open.spotify.com/search/{query}",
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "color": "#1c1c1c"
+}

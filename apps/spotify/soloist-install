@@ -1,0 +1,23 @@
+#!/bin/bash
+# Installs or renews Soloist, Spotify's headless player, in /var/lib/tvos/runtimes/soloist, straight from Spotify.
+# Prints "PERCENT MESSAGE" lines. Spotify publishes no checksum or signature, so the trust is in HTTPS to its own server.
+# Spotify does not allow passing the program on, so it must never be put in the image or the repository.
+set -euo pipefail
+url=${TVOS_SOLOIST_URL:-https://soloist-builds.spotifycdn.com/soloist_release_x86_64.tar.gz}
+dest=${TVOS_RUNTIMES:-${TVOS_STATE_DIR:-/var/lib/tvos}/runtimes}
+fail() { echo "soloist-install: $*" >&2; exit 1; }
+mkdir -p "$dest/soloist"
+exec 9>"$dest/soloist/.lock"; flock -n 9 || fail "another install is already running"
+tmp=$(mktemp -d "$dest/.soloist.XXXXXX"); trap 'rm -rf --one-file-system "$tmp"' EXIT
+echo "5 Downloading Spotify's player"
+curl --fail --silent --show-error --location --retry 3 --connect-timeout 20 --max-filesize 300000000 -o "$tmp/a.tar.gz" "$url" || fail "could not reach Spotify's download server"
+echo "80 Installing Spotify's player"
+mkdir "$tmp/x"
+tar -xzf "$tmp/a.tar.gz" -C "$tmp/x" --no-same-owner || fail "the download is damaged"
+new=$(find "$tmp/x" -type f -name soloist | head -1)
+[ -n "$new" ] || fail "the download has an unexpected layout"
+chmod 755 "$new"
+"$new" --version >/dev/null 2>"$tmp/err" || [ $? = 10 ] || fail "it does not run on this TV: $(tail -1 "$tmp/err")"   # 10: expired, which the app reports
+touch "$new"                                # its date says when it was installed
+mv -f "$new" "$dest/soloist/soloist"        # a running one keeps the old file
+echo "100 Spotify's player is ready"

@@ -17,7 +17,7 @@ fonts-inter fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji fontconfig gri
 pipewire pipewire-alsa pipewire-pulse pipewire-bin wireplumber rtkit alsa-utils
 
 ## UI
-qt6-qpa-plugins qt6-wayland libqt6svg6 qt6-svg-plugins liblayershellqtinterface6
+qt6-qpa-plugins qt6-wayland libqt6svg6 libqt6websockets6 qt6-svg-plugins liblayershellqtinterface6
 qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-layouts qml6-module-qtquick-effects
 qml6-module-qtquick-shapes qml6-module-qtquick-controls qml6-module-qtqml qml6-module-qtqml-models qml6-module-qtqml-workerscript
 qml6-module-org-kde-layershell qml-qt6

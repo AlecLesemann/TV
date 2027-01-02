@@ -11,6 +11,17 @@
       chrome.runtime.sendMessage({ type: "wheel", down: e.deltaY > 0 }).catch(() => {});
     }, { capture: true, passive: true });
 
+    // Whether the picture moves, and how well, for the page's watch over videos that stop loading.
+    let last = -1;
+    setInterval(() => {
+      const v = [...document.querySelectorAll("video")].find((v) => v.readyState > 0) || document.querySelector("video");
+      if (!v) return;
+      const moving = !v.paused && v.currentTime !== last, q = v.getVideoPlaybackQuality();
+      last = v.currentTime;
+      const ahead = v.buffered.length ? Math.max(0, v.buffered.end(v.buffered.length - 1) - v.currentTime) : 0;
+      chrome.runtime.sendMessage({ type: "moved", stats: { moving, size: `${v.videoWidth}x${v.videoHeight}`, buffer: Math.round(ahead), dropped: q.droppedVideoFrames, frames: q.totalVideoFrames, ready: v.readyState, network: v.networkState, error: v.error ? v.error.message : "" } }).catch(() => {});
+    }, 2000);
+
     // YouTube's settings menu by remote: the viewer's keys press its own entries, nothing is chosen for them.
     const KEYS = { ArrowUp: "up", ArrowDown: "down", Enter: "ok", ArrowRight: "ok", Escape: "back", BrowserBack: "back", GoBack: "back", ArrowLeft: "back", ContextMenu: "back" };
     const tell = (type) => chrome.runtime.sendMessage({ type }).catch(() => {});
@@ -79,7 +90,7 @@
   });
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     if (msg.type === "ping") reply("ok");
-    else if (msg.type === "wheel" || msg.type === "codecs" || msg.type === "nomenu") window.postMessage({ tv: msg.type, down: msg.down }, location.origin);
+    else if (msg.type === "wheel" || msg.type === "codecs" || msg.type === "nomenu" || msg.type === "moved") window.postMessage({ tv: msg.type, down: msg.down, stats: msg.stats }, location.origin);
     else if (msg.type === "childLeft") window.postMessage({ tv: "returned" }, location.origin);
   });
   const connect = () => { try { chrome.runtime.connect().onDisconnect.addListener(() => setTimeout(connect, 1000)); } catch (_) { /* the extension was updated */ } };

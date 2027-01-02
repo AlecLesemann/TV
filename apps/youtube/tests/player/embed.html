@@ -20,7 +20,8 @@ window.h264Only = !MediaSource.isTypeSupported('video/webm; codecs="vp9"');
 window.signedIn = document.cookie.includes("premium=1");
 window.skipped = 0; skip.onclick = () => skipped++;
 v.onclick = () => (v.paused ? v.play() : v.pause());
-if (id === "owner") up({ error: 150 }); else if (id === "gone") up({ error: 100 }); else {
+const visits = +(sessionStorage[id] || 0) + 1; sessionStorage[id] = visits;
+if (id === "stuck" || (id === "stuckonce" && visits === 1)) { up({ ready: 1 }); addEventListener("message", ({ data: d }) => d.name === "play" && set(3)); } else if (id === "owner") up({ error: 150 }); else if (id === "gone") up({ error: 100 }); else {
   v.src = "/video.webm";
   v.onloadedmetadata = () => { v.currentTime = +q.get("start") || 0; info(); up({ ready: 1 }); };
   v.onplay = () => { set(1); if (!window.told) { told = 1; up({ quality: "large" }); } }; v.onpause = () => v.ended || set(2); v.onended = () => set(0);

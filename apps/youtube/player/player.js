@@ -12,6 +12,9 @@ const clock = (s) => {
 let player = null, ready = false, api = null;
 let video = null; // what the app asked for: {id, title, by, channel, start, live, hasNext, hasPrevious, captions}
 let captions = false, speed = 1, hideAt = 0, seekTo = null, seekTimer = 0, reported = 0, failTimer = 0, lent = false, quality = "";
+// A video that stays still although it should play is loaded again once, then reported. own.js sees the picture move, also in
+// adverts, which the API says nothing about.
+let stall = 20000, movedAt = 0, moves = 0, retried = false, tickAt = 0, toldAt = 0, stats = null;
 
 // ---- YouTube's player ----
 
@@ -33,7 +36,8 @@ async function play(v, start = v.start || 0, { again = false, keep = false } = {
   document.body.classList.remove("message");
   $("title").textContent = v.title || "";
   $("by").textContent = v.by || "";
-  if (!keep) { panel(false); more(null); }
+  if (!keep) { panel(false); more(null); retried = false; }
+  movedAt = Date.now(); moves = 0; stats = null;
   draw();
   clearTimeout(failTimer);
   failTimer = setTimeout(() => video === mine && !ready && failed("offline"), 25000);
@@ -75,6 +79,7 @@ function report(ended = false) {
   if (!ready || !video || !length()) return;
   reported = Date.now();
   if (!ended) remember(at());
+  if (stats && Date.now() - toldAt > 60000) { toldAt = Date.now(); post({ type: "playing", quality, stats }); } // for the log
   post({ type: "progress", id: video.id, position: ended ? 0 : at(), duration: length(), ended });
 }
 const remember = (start) => sessionStorage.setItem("video", JSON.stringify({ ...video, start, captions }));
@@ -214,10 +219,15 @@ function message(title, text, buttons) {
 }
 const leave = () => { const v = video; stop(); video = null; panel(false); post({ type: "left", id: v && v.id }); };
 function failed(code) {
-  const v = video, more = v.hasNext ? [["Play the next one", () => post({ type: "next" })]] : [];
+  const v = video, at0 = at(), more = v.hasNext ? [["Play the next one", () => post({ type: "next" })]] : [];
   stop();
   clearTimeout(failTimer);
   if (code === "offline") return message("YouTube can't be reached", "Check the TV's internet connection, then try again.", [["Try again", () => play(v)], ["Go back", leave]]);
+  if (code === "stalled") {
+    const from = at0 || v.start || 0;
+    return message("The video stopped loading", "The TV gets too little data from YouTube for this quality, or none at all. A lower quality often helps.", [
+      ["Try again", () => play(v, from)], ["Choose the quality", () => play(v, from).then(() => { const t = setInterval(() => { if (video !== v || ready) { clearInterval(t); if (video === v) setTimeout(menu, 500); } }, 100); setTimeout(() => clearInterval(t), 20000); })], ...more, ["Go back", leave]]);
+  }
   const website = ["Open on YouTube's website", () => { post({ type: "website", id: v.id }); }];
   if (code === 101 || code === 150) return message("The owner only allows this on YouTube itself", "You can open it on YouTube's website.", [website, ...more, ["Go back", leave]]);
   if (code === 100) return message("This video isn't available", "It was removed or is private.", [...more, ["Go back", leave]]);
@@ -270,10 +280,23 @@ addEventListener("message", (e) => {
   if (e.data.tv === "wheel" && !lent && video && !document.body.classList.contains("message")) { wheel(e.data.down); }
   // The H.264 choice was made after this video's frame had loaded: load it again.
   if (e.data.tv === "codecs" && video && player) play(video, at() || video.start || 0);
+  if (e.data.tv === "moved") { stats = e.data.stats; if (stats.moving) { movedAt = Date.now(); if (++moves > 10) retried = false; } }
   if (e.data.tv === "nomenu") pointer(); // YouTube changed its menu: the pointer still reaches it
   if (e.data.tv === "returned") { lent = false; if (document.activeElement) document.activeElement.blur(); window.focus(); }
 });
+function watch() {
+  const now = Date.now(), slept = now - tickAt > 3000; // the browser was frozen in the background
+  tickAt = now;
+  if (slept || !video || !ready || document.body.classList.contains("message") || ![-1, YT.PlayerState.PLAYING, YT.PlayerState.BUFFERING].includes(player.getPlayerState())) { movedAt = now; return; }
+  if (now - movedAt < stall) return;
+  movedAt = now; moves = 0;
+  post({ type: "stalled", id: video.id, position: at(), quality, retried, stats });
+  if (retried) return failed("stalled");
+  retried = true;
+  play(video, at() || video.start || 0, { keep: true });
+}
 setInterval(() => {
+  watch();
   if (document.body.classList.contains("panel")) { draw(); if (playing() && !document.body.classList.contains("about") && Date.now() > hideAt) panel(false); }
   if (playing() && Date.now() - reported > 5000) report();
 }, 250);
